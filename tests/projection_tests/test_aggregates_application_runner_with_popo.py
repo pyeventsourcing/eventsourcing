@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from eventsourcing.tests.projection import AggregatesApplicationRunnerTestCase
+from eventsourcing.tests.projection import AggregatesToAggregatesTestCase
 
 
-class TestAggregatesApplicationRunnerWithPOPO(AggregatesApplicationRunnerTestCase):
+class TestAggregatesToAggregatesWithPOPO(AggregatesToAggregatesTestCase):
     env: ClassVar[dict[str, str]] = {
         "PERSISTENCE_MODULE": "eventsourcing.popo",
     }
 
 
-del AggregatesApplicationRunnerTestCase
+del AggregatesToAggregatesTestCase

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import os
 import re
 from collections.abc import Callable, Iterator, Mapping
 from functools import wraps
@@ -255,6 +256,17 @@ class Environment(dict[str, str]):
     def __init__(self, name: str = "", env: EnvType | None = None):
         super().__init__(env or {})
         self.name = name
+
+    @staticmethod
+    def with_os_environ(name: str, env: EnvType | None = None) -> Environment:
+        """
+        Constructs a named environment, giving precedence to given env over os.environ.
+        """
+        _env: dict[str, str] = {}
+        _env.update(os.environ)
+        if env is not None:
+            _env.update(env)
+        return Environment(name, _env)
 
     @overload
     def get(self, key: str, default: None = None, /) -> str | None:

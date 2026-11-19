@@ -8,10 +8,10 @@ from eventsourcing.msgspec.transcoder import Transcoder
 from eventsourcing.persistence import StreamEventMapper
 from eventsourcing.popo import POPOTrackingRecorder
 from eventsourcing.tests.projection import (
-    AggregatesReadModelTestCase,
-    DcbReadModelTestCase,
+    AggregatesApplicationToReadModelTestCase,
+    DcbApplicationToReadModelTestCase,
     StudentAnalyticsReadModel,
-    StudentAnalyticsViewTestCase,
+    StudentAnalyticsReadModelTestCase,
 )
 from eventsourcing.utils import get_topic
 
@@ -48,14 +48,14 @@ class POPOStudentAnalyticsReadModel(POPOTrackingRecorder, StudentAnalyticsReadMo
             self._subsequent_event_counter += 1
 
 
-class TestPOPOStudentAnalytics(StudentAnalyticsViewTestCase):
+class TestPOPOStudentAnalyticsReadModel(StudentAnalyticsReadModelTestCase):
     @override
-    def construct_event_counters_view(self) -> StudentAnalyticsReadModel:
+    def construct_read_model(self) -> StudentAnalyticsReadModel:
         return POPOStudentAnalyticsReadModel()
 
 
-class TestAggregatesReadModelWithPOPO(
-    AggregatesReadModelTestCase[POPOStudentAnalyticsReadModel]
+class TestAggregatesApplicationToReadModelWithPOPO(
+    AggregatesApplicationToReadModelTestCase[POPOStudentAnalyticsReadModel]
 ):
     env: ClassVar[dict[str, str]] = {
         "MAPPER_TOPIC": get_topic(StreamEventMapper),
@@ -69,15 +69,15 @@ class TestAggregatesReadModelWithPOPO(
 #  - was happening when run alone when DcbSpannerThrown has no attributes
 #  - maybe something to do with deepcopy() in InMemoryRecorder?
 @skipIf(sys.version_info[0:2] == (3, 13), "Weird occasional segmentation violation")
-class TestDcbReadModelWithPOPO(DcbReadModelTestCase):
+class TestDcbApplicationToReadModelWithPOPO(DcbApplicationToReadModelTestCase):
 
     env: ClassVar[dict[str, str]] = {
         # "MAPPER_TOPIC": get_topic(TaggedEventMapper),
         # "TRANSCODER_TOPIC": get_topic(Transcoder),
     }
-    view_class: type[StudentAnalyticsReadModel] = POPOStudentAnalyticsReadModel
+    read_model_class: type[StudentAnalyticsReadModel] = POPOStudentAnalyticsReadModel
 
 
-del DcbReadModelTestCase
-del AggregatesReadModelTestCase
-del StudentAnalyticsViewTestCase
+del DcbApplicationToReadModelTestCase
+del AggregatesApplicationToReadModelTestCase
+del StudentAnalyticsReadModelTestCase

@@ -161,7 +161,7 @@ class ClosingContextManager(ABC):
         pass
 
     def __del__(self) -> None:
-        """Calls stop()."""
+        """Calls close()."""
         with contextlib.suppress(Exception):
             self.close()
 

@@ -9,10 +9,10 @@ from uuid import uuid4
 
 from eventsourcing.errors import OperationalError
 from eventsourcing.msgspec import AggregatesApplication
-from eventsourcing.projection import AggregatesApplicationRunner
+from eventsourcing.projection import run_application_policy
 from eventsourcing.tests.postgres_utils import drop_tables, pg_close_all_connections
 from eventsourcing.tests.projection import (
-    AggregatesApplicationRunnerTestCase,
+    AggregatesToAggregatesTestCase,
     CounterAggregatesApplication,
     StudentAggregate,
     StudentNameChanged,
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
 
 
-class TestAggregatesApplicationRunnerWithPostgres(AggregatesApplicationRunnerTestCase):
+class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
     env: ClassVar[dict[str, str]] = {
         "PERSISTENCE_MODULE": "eventsourcing.postgres",
         "POSTGRES_DBNAME": "eventsourcing",
@@ -46,43 +46,39 @@ class TestAggregatesApplicationRunnerWithPostgres(AggregatesApplicationRunnerTes
         super().test_event_sourced_projection()
 
     def test_server_closes_connections_before_run_forever(self) -> None:
-        with AggregatesApplicationRunner(
+        with run_application_policy(
             upstream_class=AggregatesApplication,
             downstream_class=CounterAggregatesApplication,
             env=self.env,
-        ) as runner:
-            notification_id = runner.upstream.save(
-                StudentAggregate(student_id=str(uuid4()))
-            )
-            runner.wait(notification_id)
-            self.assertEqual(1, runner.downstream.get_count(StudentRegistered))
-            self.assertEqual(0, runner.downstream.get_count(StudentNameChanged))
+        ) as p:
+            notification_id = p.upstream.save(StudentAggregate(student_id=str(uuid4())))
+            p.wait(notification_id)
+            self.assertEqual(1, p.downstream.get_count(StudentRegistered))
+            self.assertEqual(0, p.downstream.get_count(StudentNameChanged))
 
             pg_close_all_connections()
 
             with self.assertRaises(OperationalError) as cm:
-                runner.run_forever(timeout=1)
+                p.run_forever(timeout=1)
 
             self.assertIn("server closed the connection", str(cm.exception))
 
     def test_server_closes_connections_with_run_forever_in_thread(self) -> None:
-        with AggregatesApplicationRunner(
+        with run_application_policy(
             upstream_class=AggregatesApplication,
             downstream_class=CounterAggregatesApplication,
             env=self.env,
-        ) as runner:
-            notification_id = runner.upstream.save(
-                StudentAggregate(student_id=str(uuid4()))
-            )
-            runner.wait(notification_id)
-            self.assertEqual(1, runner.downstream.get_count(StudentRegistered))
-            self.assertEqual(0, runner.downstream.get_count(StudentNameChanged))
+        ) as p:
+            notification_id = p.upstream.save(StudentAggregate(student_id=str(uuid4())))
+            p.wait(notification_id)
+            self.assertEqual(1, p.downstream.get_count(StudentRegistered))
+            self.assertEqual(0, p.downstream.get_count(StudentNameChanged))
 
             errors = []
 
             def thread_target() -> None:
                 try:
-                    runner.run_forever(timeout=5)
+                    p.run_forever(timeout=5)
                 except BaseException as e:
                     errors.append(e)
 
@@ -104,13 +100,13 @@ class TestAggregatesApplicationRunnerWithPostgres(AggregatesApplicationRunnerTes
         errors = []
 
         def thread_target() -> None:
-            with AggregatesApplicationRunner(
+            with run_application_policy(
                 upstream_class=AggregatesApplication,
                 downstream_class=CounterAggregatesApplication,
                 env=self.env,
-            ) as runner:
+            ) as p:
                 try:
-                    runner.run_forever(timeout=5)
+                    p.run_forever(timeout=5)
                 except BaseException as e:
                     errors.append(e)
 
@@ -137,13 +133,13 @@ class TestAggregatesApplicationRunnerWithPostgres(AggregatesApplicationRunnerTes
         projection_stopped: multiprocessing.synchronize.Event,
     ) -> None:
         try:
-            with AggregatesApplicationRunner(
+            with run_application_policy(
                 upstream_class=AggregatesApplication,
                 downstream_class=CounterAggregatesApplication,
-                env=TestAggregatesApplicationRunnerWithPostgres.env,
-            ) as runner:
+                env=TestAggregatesToAggregatesWithPostgres.env,
+            ) as p:
                 projection_started.set()
-                runner.run_forever(timeout=5)
+                p.run_forever(timeout=5)
         except BaseException:
             projection_errored.set()
             raise
@@ -217,4 +213,4 @@ class TestAggregatesApplicationRunnerWithPostgres(AggregatesApplicationRunnerTes
             self.assertTrue(projection_stopped.is_set())
 
 
-del AggregatesApplicationRunnerTestCase
+del AggregatesToAggregatesTestCase

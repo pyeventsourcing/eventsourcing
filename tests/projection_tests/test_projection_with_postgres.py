@@ -14,17 +14,15 @@ from eventsourcing.postgres import (
     PostgresDatastore,
     PostgresTrackingRecorder,
 )
-from eventsourcing.projection import (
-    ReadModelRunner,
-)
+from eventsourcing.projection import run_read_model_policy
 from eventsourcing.tests.postgres_utils import drop_tables
 from eventsourcing.tests.projection import (
-    AggregatesReadModelTestCase,
+    AggregatesApplicationToReadModelTestCase,
     SpannerThrownError,
     StudentAggregate,
     StudentAnalyticsPolicy,
     StudentAnalyticsReadModel,
-    StudentAnalyticsViewTestCase,
+    StudentAnalyticsReadModelTestCase,
 )
 from eventsourcing.utils import Environment
 
@@ -109,7 +107,7 @@ class PostgresStudentAnalyticsReadModel(
             )
 
 
-class TestPostgresStudentAnalytics(StudentAnalyticsViewTestCase):
+class TestPostgresStudentAnalyticsReadModel(StudentAnalyticsReadModelTestCase):
     expected_factory_topic = "eventsourcing.postgres:PostgresFactory"
     env: ClassVar[dict[str, str]] = {
         "PERSISTENCE_MODULE": "eventsourcing.postgres",
@@ -133,12 +131,12 @@ class TestPostgresStudentAnalytics(StudentAnalyticsViewTestCase):
         drop_tables()
 
     @override
-    def construct_event_counters_view(self) -> StudentAnalyticsReadModel:
+    def construct_read_model(self) -> StudentAnalyticsReadModel:
         return self.factory.tracking_recorder(PostgresStudentAnalyticsReadModel)
 
 
-class TestAggregatesReadModelWithPostgres(
-    AggregatesReadModelTestCase[PostgresStudentAnalyticsReadModel]
+class TestAggregatesApplicaationToReadModelWithPostgres(
+    AggregatesApplicationToReadModelTestCase[PostgresStudentAnalyticsReadModel]
 ):
     read_model_class = PostgresStudentAnalyticsReadModel
     env: ClassVar[dict[str, str]] = {
@@ -165,22 +163,21 @@ class TestAggregatesReadModelWithPostgres(
         super().test_event_counters_projection()
 
         # Resume....
-        with ReadModelRunner(
-            upstream_class=AggregatesApplication,
-            policy_class=StudentAnalyticsPolicy,
-            read_model_class=self.read_model_class,
-            env=self.env,
+        # Construct separate instances of "write model" and "read model".
+        with (
+            run_read_model_policy(
+                upstream_class=AggregatesApplication,
+                policy_class=StudentAnalyticsPolicy,
+                read_model_class=self.read_model_class,
+                env=self.env,
+            ),
+            AggregatesApplication(env=self.env) as write_model,
+            InfrastructureFactory[StudentAnalyticsReadModel].construct(
+                env=Environment(name=StudentAnalyticsPolicy.name, env=self.env)
+            ) as factory,
         ):
 
-            # Construct separate instance of "write model".
-            write_model = AggregatesApplication(env=self.env)
-
             # Construct separate instance of "read model".
-            factory: InfrastructureFactory[StudentAnalyticsReadModel] = (
-                InfrastructureFactory.construct(
-                    env=Environment(name=StudentAnalyticsPolicy.name, env=self.env)
-                )
-            )
             read_model = factory.tracking_recorder(self.read_model_class)
 
             # Write some events.
@@ -220,12 +217,12 @@ class TestAggregatesReadModelWithPostgres(
         super().test_run_forever_raises_projection_error()
 
         # Resume...
-        with ReadModelRunner(
+        with run_read_model_policy(
             upstream_class=AggregatesApplication,
             policy_class=StudentAnalyticsPolicy,
             read_model_class=self.read_model_class,
             env=self.env,
-        ) as runner:
+        ) as p:
 
             # Construct separate instance of "write model".
             write_model = AggregatesApplication(env=self.env)
@@ -242,7 +239,7 @@ class TestAggregatesReadModelWithPostgres(
 
             # Still terminates with projection error.
             with self.assertRaises(SpannerThrownError):
-                runner.run_forever(timeout=5)
+                p.run_forever(timeout=5)
 
             # Wait times out (event has not been processed).
             with self.assertRaises(TimeoutError):
@@ -252,5 +249,5 @@ class TestAggregatesReadModelWithPostgres(
                 )
 
 
-del AggregatesReadModelTestCase
-del StudentAnalyticsViewTestCase
+del AggregatesApplicationToReadModelTestCase
+del StudentAnalyticsReadModelTestCase

@@ -26,9 +26,9 @@ from eventsourcing.persistence import (
     TrackingRecorder,
 )
 from eventsourcing.projection import (
-    AggregatesApplicationRunner,
     ReadModelPolicy,
-    ReadModelRunner,
+    run_application_policy,
+    run_read_model_policy,
 )
 from eventsourcing.utils import get_topic
 
@@ -56,69 +56,69 @@ class StudentAnalyticsReadModel(TrackingRecorder):
         pass
 
 
-class StudentAnalyticsViewTestCase(TestCase):
-    def construct_event_counters_view(self) -> StudentAnalyticsReadModel:
+class StudentAnalyticsReadModelTestCase(TestCase):
+    def construct_read_model(self) -> StudentAnalyticsReadModel:
         raise NotImplementedError
 
     def test(self) -> None:
-        # Construct materialised view object.
-        view = self.construct_event_counters_view()
+        # Construct read model object.
+        r = self.construct_read_model()
 
-        # Check the view object is a tracking recorder.
-        self.assertIsInstance(view, TrackingRecorder)
+        # Check the read model object is a tracking recorder.
+        self.assertIsInstance(r, TrackingRecorder)
 
-        # Check the view has processed no events.
-        self.assertIsNone(view.max_tracking_id("upstream"))
+        # Check the read model has processed no events.
+        self.assertIsNone(r.max_tracking_id("upstream"))
 
         # Check the event counters are zero.
-        self.assertEqual(view.get_student_registered_counter(), 0)
-        self.assertEqual(view.get_student_name_changed_counter(), 0)
+        self.assertEqual(r.get_student_registered_counter(), 0)
+        self.assertEqual(r.get_student_name_changed_counter(), 0)
 
         # Increment the "created" event counter.
-        view.incr_student_registered_counter(Tracking("upstream", 1))
+        r.incr_student_registered_counter(Tracking("upstream", 1))
 
         # Check the counted number of events.
-        self.assertEqual(view.get_student_registered_counter(), 1)
-        self.assertEqual(view.get_student_name_changed_counter(), 0)
+        self.assertEqual(r.get_student_registered_counter(), 1)
+        self.assertEqual(r.get_student_name_changed_counter(), 0)
 
         # Increment the subsequent event counter.
-        view.incr_student_name_changed_counter(Tracking("upstream", 2))
+        r.incr_student_name_changed_counter(Tracking("upstream", 2))
 
         # Check the counted number of events.
-        self.assertEqual(view.get_student_registered_counter(), 1)
-        self.assertEqual(view.get_student_name_changed_counter(), 1)
+        self.assertEqual(r.get_student_registered_counter(), 1)
+        self.assertEqual(r.get_student_name_changed_counter(), 1)
 
         # Increment the subsequent event counter again.
-        view.incr_student_name_changed_counter(Tracking("upstream", 3))
+        r.incr_student_name_changed_counter(Tracking("upstream", 3))
 
         # Check the counted number of events.
-        self.assertEqual(view.get_student_registered_counter(), 1)
-        self.assertEqual(view.get_student_name_changed_counter(), 2)
+        self.assertEqual(r.get_student_registered_counter(), 1)
+        self.assertEqual(r.get_student_name_changed_counter(), 2)
 
         # Check the tracking objects have been recorded.
-        self.assertEqual(view.max_tracking_id("upstream"), 3)
+        self.assertEqual(r.max_tracking_id("upstream"), 3)
 
         # Check the tracking objects are recorded uniquely and atomically.
         with self.assertRaises(IntegrityError):
-            view.incr_student_registered_counter(Tracking("upstream", 3))
+            r.incr_student_registered_counter(Tracking("upstream", 3))
 
         # Check the counted number of events.
-        self.assertEqual(view.get_student_registered_counter(), 1)
+        self.assertEqual(r.get_student_registered_counter(), 1)
 
         with self.assertRaises(IntegrityError):
-            view.incr_student_name_changed_counter(Tracking("upstream", 3))
+            r.incr_student_name_changed_counter(Tracking("upstream", 3))
 
         # Check the counted number of events.
-        self.assertEqual(view.get_student_name_changed_counter(), 2)
+        self.assertEqual(r.get_student_name_changed_counter(), 2)
 
         # Check the wait() method returns normally when
         # we wait for a position that has been recorded.
-        view.wait("upstream", 3)
+        r.wait("upstream", 3)
 
         # Check the wait() method raises a TimeoutError when
         # we wait for a postion that has not been recorded.
         with self.assertRaises(TimeoutError):
-            view.wait("upstream", 4, timeout=0.5)
+            r.wait("upstream", 4, timeout=0.5)
 
 
 class SpannerThrownError(Exception):
@@ -205,163 +205,144 @@ class StudentAnalyticsPolicy(
                 self.read_model.insert_tracking(tracking)
 
 
-class AggregatesReadModelTestCase[TTrackingRecorder: StudentAnalyticsReadModel](
+class AggregatesApplicationToReadModelTestCase[TReadModel: StudentAnalyticsReadModel](
     TestCase, ABC
 ):
-    read_model_class: type[TTrackingRecorder]
+    read_model_class: type[TReadModel]
     env: ClassVar[dict[str, str]] = {}
 
     def test_event_counters_projection(self) -> None:
-        # Construct runner with application, projection, and recorder.
-        with ReadModelRunner(
+        with run_read_model_policy(
             upstream_class=AggregatesApplication,
             policy_class=StudentAnalyticsPolicy,
             read_model_class=self.read_model_class,
             env=self.env,
-        ) as runner:
-
-            # Get "read" and "write" model instances from the runner.
-            upstream = runner.upstream
-            read_model = runner.read_model
+        ) as p:
 
             # Write some events.
             aggregate = StudentAggregate(student_id=str(uuid4()))
             aggregate.change_name()
             aggregate.change_name()
-            notication_id = upstream.save(aggregate)
+            notication_id = p.upstream.save(aggregate)
 
             # Wait for the events to be processed.
-            read_model.wait(
-                context_name=upstream.context_name,
+            p.downstream.wait(
+                context_name=p.upstream.context_name,
                 notification_id=notication_id,
                 timeout=100,
             )
 
             # Query the read model.
-            self.assertEqual(read_model.get_student_registered_counter(), 1)
-            self.assertEqual(read_model.get_student_name_changed_counter(), 2)
+            self.assertEqual(p.downstream.get_student_registered_counter(), 1)
+            self.assertEqual(p.downstream.get_student_name_changed_counter(), 2)
 
             # Write some more events.
             aggregate = StudentAggregate(student_id=str(uuid4()))
             aggregate.change_name()
             aggregate.change_name()
-            notification_id = upstream.save(aggregate)
+            notification_id = p.upstream.save(aggregate)
 
             # Wait for the events to be processed.
-            read_model.wait(
-                context_name=upstream.context_name,
+            p.downstream.wait(
+                context_name=p.upstream.context_name,
                 notification_id=notification_id,
                 timeout=100,
             )
 
             # Query the read model.
-            self.assertEqual(read_model.get_student_registered_counter(), 2)
-            self.assertEqual(read_model.get_student_name_changed_counter(), 4)
+            self.assertEqual(p.downstream.get_student_registered_counter(), 2)
+            self.assertEqual(p.downstream.get_student_name_changed_counter(), 4)
 
     def test_run_forever_raises_projection_error(self) -> None:
-        # Construct runner with application, projection, and recorder.
-        with ReadModelRunner(
+        with run_read_model_policy(
             upstream_class=AggregatesApplication,
             policy_class=StudentAnalyticsPolicy,
             read_model_class=self.read_model_class,
             env=self.env,
-        ) as runner:
-            upstream = runner.upstream
-            read_model = runner.read_model
-
+        ) as p:
             # Write some events.
             aggregate = StudentAggregate(student_id=str(uuid4()))
             aggregate.trigger_event(SpannerThrown, student_id=aggregate.id)
-            notification_id = upstream.save(aggregate)
+            notification_id = p.upstream.save(aggregate)
 
             # Projection runner terminates with projection error.
             with self.assertRaises(SpannerThrownError):
-                runner.run_forever(timeout=5)
+                p.run_forever(timeout=5)
 
             # Wait times out (event has not been processed).
             with self.assertRaises(TimeoutError):
-                read_model.wait(
-                    context_name=upstream.context_name,
+                p.downstream.wait(
+                    context_name=p.upstream.context_name,
                     notification_id=notification_id,
                 )
 
 
-class DcbReadModelTestCase(TestCase, ABC):
-    view_class: type[StudentAnalyticsReadModel]
+class DcbApplicationToReadModelTestCase(TestCase, ABC):
+    read_model_class: type[StudentAnalyticsReadModel]
     env: ClassVar[dict[str, str]]
 
     def test_event_counters_projection(self) -> None:
-
-        # Construct runner with application, projection, and recorder.
-        with ReadModelRunner(
+        with run_read_model_policy(
             upstream_class=DcbApplication,
             policy_class=StudentAnalyticsPolicy,
-            read_model_class=self.view_class,
+            read_model_class=self.read_model_class,
             env=self.env,
-        ) as runner:
-
-            # Get "read" and "write" model instances from the runner.
-            upstream = runner.upstream
-            read_model = runner.read_model
+        ) as p:
 
             # Write some events.
             student = StudentEntity()
             student.change_name()
             student.change_name()
             self.assertEqual(3, len(student.new_decisions))
-            position = upstream.repository.save(student)
+            position = p.upstream.repository.save(student)
 
             # Wait for the events to be processed.
-            read_model.wait(
-                context_name=upstream.context_name,
+            p.downstream.wait(
+                context_name=p.upstream.context_name,
                 notification_id=position,
             )
 
             # Query the read model.
-            self.assertEqual(read_model.get_student_registered_counter(), 1)
-            self.assertEqual(read_model.get_student_name_changed_counter(), 2)
+            self.assertEqual(p.downstream.get_student_registered_counter(), 1)
+            self.assertEqual(p.downstream.get_student_name_changed_counter(), 2)
 
             # Write some more events.
             student = StudentEntity()
             student.change_name()
             student.change_name()
-            position = upstream.repository.save(student)
+            position = p.upstream.repository.save(student)
 
             # Wait for the events to be processed.
-            read_model.wait(
-                context_name=upstream.context_name,
+            p.downstream.wait(
+                context_name=p.upstream.context_name,
                 notification_id=position,
             )
 
             # Query the read model.
-            self.assertEqual(read_model.get_student_registered_counter(), 2)
-            self.assertEqual(read_model.get_student_name_changed_counter(), 4)
+            self.assertEqual(p.downstream.get_student_registered_counter(), 2)
+            self.assertEqual(p.downstream.get_student_name_changed_counter(), 4)
 
     def test_run_forever_raises_projection_error(self) -> None:
-        # Construct runner with application, projection, and recorder.
-        with ReadModelRunner(
+        with run_read_model_policy(
             upstream_class=DcbApplication,
             policy_class=StudentAnalyticsPolicy,
-            read_model_class=self.view_class,
+            read_model_class=self.read_model_class,
             env=self.env,
-        ) as runner:
-            upstream = runner.upstream
-            read_model = runner.read_model
-
+        ) as p:
             # Write some events.
             student = StudentEntity()
             student.change_name()
             student.trigger_event(SpannerThrown, student_id=student.id)
-            position = upstream.repository.save(student)
+            position = p.upstream.repository.save(student)
 
             # Runner terminates with projection error.
             with self.assertRaises(SpannerThrownError):
-                runner.run_forever(timeout=5)
+                p.run_forever(timeout=5)
 
             # Wait times out (event has not been processed).
             with self.assertRaises(TimeoutError):
-                read_model.wait(
-                    context_name=upstream.context_name,
+                p.downstream.wait(
+                    context_name=p.upstream.context_name,
                     notification_id=position,
                 )
 
@@ -413,17 +394,17 @@ class CounterAggregatesApplication(AggregatesApplicationPolicy):
         return counter.count
 
 
-class AggregatesApplicationRunnerTestCase(TestCase):
+class AggregatesToAggregatesTestCase(TestCase):
     env: ClassVar[dict[str, str]] = {}
 
     def test_event_sourced_projection(self) -> None:
-        with AggregatesApplicationRunner(
+        with run_application_policy(
             upstream_class=AggregatesApplication,
             downstream_class=CounterAggregatesApplication,
             env=self.env,
-        ) as runner:
-            app_max_id = runner.upstream.recorder.max_notification_id()
-            projection_max_id = runner.downstream.recorder.max_notification_id()
+        ) as p:
+            app_max_id = p.upstream.recorder.max_notification_id()
+            projection_max_id = p.downstream.recorder.max_notification_id()
 
             def fresh_metadata() -> dict[str, str]:
                 correlation_id = uuid4()
@@ -433,57 +414,57 @@ class AggregatesApplicationRunnerTestCase(TestCase):
                 }
 
             with put_metadata_in_context(fresh_metadata()):
-                notification_id = runner.upstream.save(
+                notification_id = p.upstream.save(
                     StudentAggregate(student_id=str(uuid4()))
                 )
-            runner.wait(notification_id)
-            self.assertEqual(1, runner.downstream.get_count(StudentRegistered))
-            self.assertEqual(0, runner.downstream.get_count(StudentNameChanged))
+            p.wait(notification_id)
+            self.assertEqual(1, p.downstream.get_count(StudentRegistered))
+            self.assertEqual(0, p.downstream.get_count(StudentNameChanged))
 
             with put_metadata_in_context(fresh_metadata()):
-                notification_id = runner.upstream.save(
+                notification_id = p.upstream.save(
                     StudentAggregate(student_id=str(uuid4()))
                 )
-            runner.wait(notification_id)
-            self.assertEqual(2, runner.downstream.get_count(StudentRegistered))
-            self.assertEqual(0, runner.downstream.get_count(StudentNameChanged))
+            p.wait(notification_id)
+            self.assertEqual(2, p.downstream.get_count(StudentRegistered))
+            self.assertEqual(0, p.downstream.get_count(StudentNameChanged))
 
             with put_metadata_in_context(fresh_metadata()):
-                notification_id = runner.upstream.save(
+                notification_id = p.upstream.save(
                     StudentAggregate(student_id=str(uuid4()))
                 )
-            runner.wait(notification_id)
-            self.assertEqual(3, runner.downstream.get_count(StudentRegistered))
-            self.assertEqual(0, runner.downstream.get_count(StudentNameChanged))
+            p.wait(notification_id)
+            self.assertEqual(3, p.downstream.get_count(StudentRegistered))
+            self.assertEqual(0, p.downstream.get_count(StudentNameChanged))
 
             with put_metadata_in_context(fresh_metadata()):
                 aggregate = StudentAggregate(student_id=str(uuid4()))
                 aggregate.change_name()
-            notification_id = runner.upstream.save(aggregate)
-            runner.wait(notification_id)
-            self.assertEqual(4, runner.downstream.get_count(StudentRegistered))
-            self.assertEqual(1, runner.downstream.get_count(StudentNameChanged))
+            notification_id = p.upstream.save(aggregate)
+            p.wait(notification_id)
+            self.assertEqual(4, p.downstream.get_count(StudentRegistered))
+            self.assertEqual(1, p.downstream.get_count(StudentNameChanged))
 
             # Check the correlation and causation IDs.
             original_events: dict[str, StreamEventProtocol[Decision]] = {}
-            for notification in runner.upstream.notification_log.select(
+            for notification in p.upstream.notification_log.select(
                 start=app_max_id,
                 limit=10,
                 inclusive_of_start=False,
             ):
-                domain_event = runner.downstream.mapper.to_domain_event(notification)
+                domain_event = p.downstream.mapper.to_domain_event(notification)
                 self.assertEqual(
                     domain_event.metadata["correlation_id"],
                     domain_event.metadata["causation_id"],
                 )
                 original_events[str(domain_event.event_id)] = domain_event
 
-            for notification in runner.downstream.notification_log.select(
+            for notification in p.downstream.notification_log.select(
                 start=projection_max_id,
                 limit=10,
                 inclusive_of_start=False,
             ):
-                domain_event = runner.downstream.mapper.to_domain_event(notification)
+                domain_event = p.downstream.mapper.to_domain_event(notification)
                 self.assertIn(domain_event.metadata["causation_id"], original_events)
                 causal_event = original_events[domain_event.metadata["causation_id"]]
                 self.assertEqual(

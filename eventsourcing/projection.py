@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import contextlib
-import os
 import threading
 import weakref
 from abc import ABC, abstractmethod
@@ -28,7 +27,7 @@ from eventsourcing.types import ClosingContextManager
 from eventsourcing.utils import Environment, EnvType
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
 
 class AbstractPolicy[TEvent](ABC):
@@ -138,21 +137,27 @@ class AggregatesApplicationPolicy[TUpstreamDecision, TDownstreamDecision](
         """
 
 
-class EventConsumer[TApplication: SupportsApplicationSubscriptions[Any, Any]](
-    ClosingContextManager
-):
+class EventProcessor[
+    TUpstream: SupportsApplicationSubscriptions[Any, Any],
+    TDownstream,
+](ClosingContextManager):
     def __init__(
         self,
         *,
-        upstream: TApplication,
+        upstream: TUpstream,
         policy: AbstractPolicy[Any],
+        downstream: TDownstream,
         tracking_recorder: TrackingRecorder,
         topics: Sequence[str],
+        on_close: Callable[[], None] = lambda: None,
     ) -> None:
         self.upstream = upstream
+        self._policy = policy
+        self.downstream = downstream
         self._is_interrupted = threading.Event()
         self._has_called_stop = False
         self._tracking_recorder = tracking_recorder
+        self._on_close = on_close
 
         # Subscribe to the upstream application.
         try:
@@ -173,16 +178,16 @@ class EventConsumer[TApplication: SupportsApplicationSubscriptions[Any, Any]](
             self._stop_thread.start()
 
             # Start a thread to iterate over the subscription.
-            self._consumer_thread = threading.Thread(
-                target=self._consumer_loop,
+            self._event_processing_thread = threading.Thread(
+                target=self._event_processing_loop,
                 kwargs={
                     "subscription": self._subscription,
-                    "policy": policy,
+                    "policy": self._policy,
                     "is_stopping": self._is_interrupted,
-                    "consumer": weakref.ref(self),
+                    "event_processor": weakref.ref(self),
                 },
             )
-            self._consumer_thread.start()
+            self._event_processing_thread.start()
         except BaseException:
             self.stop()
             if hasattr(self, "_stop_thread") and self._stop_thread.is_alive():
@@ -195,17 +200,6 @@ class EventConsumer[TApplication: SupportsApplicationSubscriptions[Any, Any]](
     @property
     def is_interrupted(self) -> threading.Event:
         return self._is_interrupted
-
-    @staticmethod
-    def _construct_env(name: str, env: EnvType | None = None) -> Environment:
-        """
-        Constructs environment from which the policy and application will be configured.
-        """
-        _env: dict[str, str] = {}
-        _env.update(os.environ)
-        if env is not None:
-            _env.update(env)
-        return Environment(name, _env)
 
     def stop(self) -> None:
         """Sets the "interrupted" event."""
@@ -227,22 +221,22 @@ class EventConsumer[TApplication: SupportsApplicationSubscriptions[Any, Any]](
             subscription.stop()
 
     @staticmethod
-    def _consumer_loop(
+    def _event_processing_loop(
         subscription: AbstractApplicationSubscription[Any],
         policy: AbstractPolicy[Any],
         is_stopping: threading.Event,
-        consumer: weakref.ReferenceType[Any],
+        event_processor: weakref.ReferenceType[Any],
     ) -> None:
         """Iterates over the subscription and calls process_event()."""
         try:
             for envelope, tracking in subscription:
                 policy.process_event(envelope, tracking)
         except BaseException as e:
-            _consumer = consumer()  # get reference from weakref
-            if _consumer is not None:
-                _consumer.thread_error = e
+            p = event_processor()  # get reference from weakref
+            if p is not None:
+                p.thread_error = e
             else:
-                msg = "Event consumer was deleted before error could be assigned:\n"
+                msg = "Event processor was deleted before error could be assigned:\n"
                 msg += format_exc()
                 warn(
                     msg,
@@ -284,103 +278,88 @@ class EventConsumer[TApplication: SupportsApplicationSubscriptions[Any, Any]](
     @override
     def close(self) -> None:
         try:
-            self.stop()
-            if hasattr(self, "_stop_thread"):
-                self._stop_thread.join()
-            if hasattr(self, "_consumer_thread"):
-                self._consumer_thread.join()
-        finally:
             try:
-                self.upstream.close()
-            except Exception:
-                if getattr(self, "thread_error", None) is None:
-                    raise
-            thread_error = getattr(self, "thread_error", None)
-            if thread_error is not None:
-                self.thread_error = None
-                raise thread_error
+                self.stop()
+                if hasattr(self, "_stop_thread"):
+                    self._stop_thread.join()
+                if hasattr(self, "_consumer_thread"):
+                    self._event_processing_thread.join()
+            finally:
+                try:
+                    self.upstream.close()
+                except Exception:
+                    if getattr(self, "thread_error", None) is None:
+                        raise
+                thread_error = getattr(self, "thread_error", None)
+                if thread_error is not None:
+                    self.thread_error = None
+                    raise thread_error
+        finally:
+            self._on_close()
 
 
-class ReadModelRunner[
+def run_read_model_policy[
     TUpstream: SupportsApplicationSubscriptions[Any, Any],
     TPolicy: ReadModelPolicy[Any, Any],
     TReadModel: TrackingRecorder,
 ](
-    EventConsumer[TUpstream],
-):
-    def __init__(
-        self,
-        *,
-        upstream_class: type[TUpstream],
-        policy_class: type[TPolicy],
-        read_model_class: type[TReadModel],
-        env: EnvType | None = None,
-    ):
-        """Constructs application from given application class with given environment.
-        Also constructs a materialised view from given class using an infrastructure
-        factory constructed with an environment named after the policy. Also
-        constructs a policy with the constructed materialised view object.
-        Starts a subscription to application and, in a separate event-processing
-        thread, calls policy's process_event() method for each event and tracking
-        object pair received from the subscription.
-        """
-        # Construct the materialised view using an infrastructure factory.
-        self._factory = InfrastructureFactory[TReadModel].construct(
-            env=self._construct_env(name=policy_class.name, env=env)
+    *,
+    upstream_class: type[TUpstream],
+    policy_class: type[TPolicy],
+    read_model_class: type[TReadModel],
+    env: EnvType | None = None,
+) -> EventProcessor[TUpstream, TReadModel]:
+    """Constructs application from given application class with given environment.
+    Also constructs a materialised view from given class using an infrastructure
+    factory constructed with an environment named after the policy. Also
+    constructs a policy with the constructed materialised view object.
+    Starts a subscription to application and, in a separate event-processing
+    thread, calls policy's process_event() method for each event and tracking
+    object pair received from the subscription.
+    """
+    # Construct the materialised view using an infrastructure factory.
+    factory = InfrastructureFactory[TReadModel].construct(
+        env=Environment.with_os_environ(name=policy_class.name, env=env)
+    )
+    try:
+        # Construct the policy.
+        policy = policy_class(read_model=factory.tracking_recorder(read_model_class))
+
+        # Construct the consumer.
+        return EventProcessor(
+            upstream=upstream_class(env=env),
+            policy=policy,
+            downstream=policy.read_model,
+            tracking_recorder=policy.read_model,
+            topics=policy.topics,
+            on_close=factory.close,
         )
-        try:
-            # Construct the policy.
-            self.read_model = self._factory.tracking_recorder(read_model_class)
-            self.policy = policy_class(read_model=self.read_model)
-
-            super().__init__(
-                upstream=upstream_class(env=env),
-                policy=self.policy,
-                tracking_recorder=self.read_model,
-                topics=self.policy.topics,
-            )
-        except BaseException:
-            self._factory.close()
-            raise
-
-    @override
-    def close(self) -> None:
-        try:
-            super().close()
-        finally:
-            self._factory.close()
+    except BaseException:
+        factory.close()
+        raise
 
 
-class AggregatesApplicationRunner[
+def run_application_policy[
     TUpstream: SupportsApplicationSubscriptions[Any, Any],
     TDownstream: AggregatesApplicationPolicy[Any, Any],
 ](
-    EventConsumer[TUpstream],
-):
-    def __init__(
-        self,
-        *,
-        upstream_class: type[TUpstream],
-        downstream_class: type[TDownstream],
-        env: EnvType | None = None,
-    ):
-        self.downstream = downstream_class(
-            env=self._construct_env(name=downstream_class.context_name, env=env)
+    *,
+    upstream_class: type[TUpstream],
+    downstream_class: type[TDownstream],
+    env: EnvType | None = None,
+) -> EventProcessor[TUpstream, TDownstream]:
+    downstream = downstream_class(
+        env=Environment.with_os_environ(name=downstream_class.context_name, env=env)
+    )
+    try:
+        return EventProcessor(
+            upstream=upstream_class(env=env),
+            policy=downstream,
+            downstream=downstream,
+            tracking_recorder=downstream.recorder,
+            topics=downstream.topics,
+            on_close=downstream.close,
         )
-        try:
-            super().__init__(
-                upstream=upstream_class(env=env),
-                policy=self.downstream,
-                tracking_recorder=self.downstream.recorder,
-                topics=self.downstream.topics,
-            )
-        except BaseException:
-            self.downstream.close()
-            raise
-
-    @override
-    def close(self) -> None:
-        try:
-            super().close()
-        finally:
-            self.downstream.close()
+    except BaseException:
+        downstream.close()
+        raise

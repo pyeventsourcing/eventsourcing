@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from eventsourcing.metadata import put_metadata_in_context
 from eventsourcing.postgres import PostgresDatastore
-from eventsourcing.projection import ReadModelRunner
+from eventsourcing.projection import run_read_model_policy
 from eventsourcing.tests.postgres_utils import drop_tables
 from examples.contentmanagement.application import ContentManagement
 from examples.ftsprojection.projection import FtsPolicy, PostgresFtsReadModel
@@ -65,7 +65,7 @@ class TestFtsProjection(unittest.TestCase):
         self.assertEqual(0, len(read_model.search("zinc")))
 
         # Run the projection (independently of read and write model objects).
-        _ = ReadModelRunner(
+        _ = run_read_model_policy(
             upstream_class=ContentManagement,
             policy_class=FtsPolicy,
             read_model_class=PostgresFtsReadModel,
