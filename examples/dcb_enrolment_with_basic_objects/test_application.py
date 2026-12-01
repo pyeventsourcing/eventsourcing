@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from eventsourcing_umadb.server_fixture import temp_umadb_server
+from umadb.testing import umadb_server
 
 from eventsourcing.tests.postgres_utils import drop_tables
 from examples.dcb_enrolment.test_enrolment import EnrolmentTestCase
@@ -30,7 +30,7 @@ class TestEnrolmentWithBasicDcbObjects(EnrolmentTestCase):
             drop_tables()
 
     def test_enrolment_with_umadb(self) -> None:
-        with temp_umadb_server() as url:
+        with umadb_server() as url:
             env = {
                 "PERSISTENCE_MODULE": "eventsourcing_umadb",
                 "UMADB_URI": url,

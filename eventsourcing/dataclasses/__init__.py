@@ -3,6 +3,7 @@ from eventsourcing.dataclasses.application import (
     AggregatesApplication,
     AggregatesApplicationPolicy,
     DcbApplication,
+    DcbApplicationPolicy,
     ProcessApplication,
 )
 from eventsourcing.dataclasses.immutable import (
@@ -36,6 +37,7 @@ __all__ = [
     "AggregatesApplicationPolicy",
     "CommandSlice",
     "DcbApplication",
+    "DcbApplicationPolicy",
     "Decision",
     "EnduringObject",
     "Group",

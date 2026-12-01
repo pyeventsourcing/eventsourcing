@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import cast
+from typing import override
+from unittest import skip
 from uuid import uuid4
 
 from psycopg.types.json import Jsonb
@@ -8,20 +9,29 @@ from psycopg.types.json import Jsonb
 from eventsourcing.dcb.tests import DcbRecorderTestCase
 from eventsourcing.errors import ProgrammingError
 from examples.dcb_enrolment_with_basic_objects.postgres_ts import PostgresDcbRecorderTS
-from tests.dcb_tests.test_dcb import ConcurrentAppendTestCase, WithPostgres
+from tests.dcb_tests.test_dcb import DcbConcurrentAppendTestCase, WithPostgres
 
 
-class TestPostgresDcbRecorderTS(DcbRecorderTestCase, WithPostgres):
+class TestPostgresDcbRecorderTS(
+    DcbRecorderTestCase[PostgresDcbRecorderTS], WithPostgres[PostgresDcbRecorderTS]
+):
     postgres_dcb_recorder_class = PostgresDcbRecorderTS
 
-    def test_append_read(self) -> None:
-        self._test_append_read(self.recorder)
+    @skip("Subscribptions not implemented on PostgresDcbRecorderTS")
+    @override
+    def test_append_subscribe(self) -> None:
+        pass
+
+    @skip("Tracking not implemented on PostgresDcbRecorderTS")
+    @override
+    def test_insert_tracking(self) -> None:
+        pass
 
     def test_pg_type_dcb_event(self) -> None:
         # Check "dcb_event" type.
         uuid = uuid4()
         metadata = {"correlation_id": str(uuid4())}
-        event = cast(PostgresDcbRecorderTS, self.recorder).construct_pg_dcb_event(
+        event = self.recorder.construct_pg_dcb_event(
             type="EventType1",
             data=b"data",
             tags=["tag1", "tag2"],
@@ -75,8 +85,8 @@ class TestPostgresDcbRecorderTS(DcbRecorderTestCase, WithPostgres):
         )
 
 
-class TestPostgresDcbRecorderStoreTSCommitOrderVsInsertOrder(
-    ConcurrentAppendTestCase, WithPostgres
+class TestPostgresDcbRecorderTSCommitOrderVsInsertOrder(
+    DcbConcurrentAppendTestCase, WithPostgres[PostgresDcbRecorderTS]
 ):
     postgres_dcb_recorder_class = PostgresDcbRecorderTS
 

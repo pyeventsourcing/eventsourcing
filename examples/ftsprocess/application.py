@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar, cast, override
+from typing import TYPE_CHECKING, cast, override
 
-from eventsourcing.persistence import Recorder
+from eventsourcing.dcb.api import Recorder
 from eventsourcing.pydantic import Decision, ProcessApplication
 from examples.contentmanagement.domainmodel import Page
 from examples.contentmanagement.utils import apply_diff
@@ -14,9 +14,9 @@ if TYPE_CHECKING:
 
 
 class FtsProcess(ProcessApplication):
-    env: ClassVar[dict[str, str]] = {
-        "COMPRESSOR_TOPIC": "gzip",
-    }
+    # env: ClassVar[dict[str, str]] = {
+    #     "COMPRESSOR_TOPIC": "gzip",
+    # }
 
     @override
     def policy(

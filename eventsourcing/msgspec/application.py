@@ -25,9 +25,9 @@ class AggregatesApplication(
     pass
 
 
-class AggregatesApplicationPolicy(
+class AggregatesApplicationPolicy[TUpstreamDecision](
     WithTranscoder,
-    eventsourcing.projection.AggregatesApplicationPolicy[Decision, Decision],
+    eventsourcing.projection.AggregatesApplicationPolicy[TUpstreamDecision, Decision],
 ):
     pass
 
@@ -40,5 +40,12 @@ class ProcessApplication(
 
 class DcbApplication(
     WithTranscoder, eventsourcing.dcb.application.DcbApplication[Decision]
+):
+    pass
+
+
+class DcbApplicationPolicy[TUpstreamDecision](
+    WithTranscoder,
+    eventsourcing.projection.DcbApplicationPolicy[TUpstreamDecision, Decision],
 ):
     pass

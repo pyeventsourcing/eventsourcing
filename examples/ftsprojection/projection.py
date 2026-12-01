@@ -3,8 +3,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, override
 
+from eventsourcing.dcb.api import TrackingRecorder
 from eventsourcing.domain import StreamEvent
-from eventsourcing.persistence import Tracking, TrackingRecorder
 from eventsourcing.postgres import PostgresTrackingRecorder
 from eventsourcing.projection import ReadModelPolicy
 from eventsourcing.pydantic import Decision
@@ -15,6 +15,8 @@ from examples.ftscontentmanagement.postgres import PostgresFtsRecorder
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+    from eventsourcing.persistence import Tracking
 
 
 class FtsReadModel(FtsRecorder, TrackingRecorder, ABC):

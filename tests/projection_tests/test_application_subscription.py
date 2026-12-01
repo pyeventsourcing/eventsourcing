@@ -40,21 +40,21 @@ class TestApplicationSubscription(TestCase):
                 gt=max_notification_id,
             ),
             mapper=app.mapper,
-            context_name=app.context_name,
+            context_name=app.environment.name,
         )
 
         # Catch up.
         event, tracking = next(subscription)
         self.assertIsInstance(event.decision, SubscriptionFixture.Created)
         self.assertIsInstance(tracking, Tracking)
-        self.assertEqual(tracking.context_name, app.context_name)
+        self.assertEqual(tracking.context_name, app.environment.name)
         if max_notification_id is not None:
             self.assertGreater(tracking.notification_id, max_notification_id)
 
         for event, tracking in subscription:
             self.assertIsInstance(event.decision, SubscriptionFixture.Next)
             self.assertIsInstance(tracking, Tracking)
-            self.assertEqual(tracking.context_name, app.context_name)
+            self.assertEqual(tracking.context_name, app.environment.name)
             if max_notification_id is not None:
                 self.assertGreater(tracking.notification_id, max_notification_id)
             if tracking.notification_id == app.recorder.max_notification_id():
@@ -71,7 +71,7 @@ class TestApplicationSubscription(TestCase):
         for event, tracking in subscription:
             self.assertIsInstance(event.decision, SubscriptionFixture.Next)
             self.assertIsInstance(tracking, Tracking)
-            self.assertEqual(tracking.context_name, app.context_name)
+            self.assertEqual(tracking.context_name, app.environment.name)
             if max_notification_id is not None:
                 self.assertGreater(tracking.notification_id, max_notification_id)
             if tracking.notification_id == app.recorder.max_notification_id():
@@ -90,7 +90,7 @@ class TestApplicationSubscription(TestCase):
                 topics=[get_topic(FilteredEvent)],
             ),
             mapper=app.mapper,
-            context_name=app.context_name,
+            context_name=app.environment.name,
         )
 
         for event, _ in subscription:

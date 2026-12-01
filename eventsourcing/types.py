@@ -3,7 +3,7 @@ from __future__ import annotations
 import contextlib
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Sequence
-from typing import TYPE_CHECKING, Any, Protocol, Self, runtime_checkable
+from typing import TYPE_CHECKING, Any, ClassVar, Protocol, Self, runtime_checkable
 
 from eventsourcing.utils import resolve_multi_generic_target
 
@@ -105,7 +105,7 @@ class PerspectiveProtocol[
 
 
 class WorksWithDecisions[TDecision]:
-    works_with_decision_type: type[Any] | None = None
+    works_with_decision_type: ClassVar[type[Any] | None] = None
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """

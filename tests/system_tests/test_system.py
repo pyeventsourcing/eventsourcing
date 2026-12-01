@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, override
+from typing import TYPE_CHECKING, Any, ClassVar, override
 from unittest.case import TestCase
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
@@ -274,12 +274,12 @@ class TestFollower(TestCase):
         notification_id = bank_accounts.save(account)
         assert isinstance(notification_id, int)
 
-        tracking = Tracking(bank_accounts.context_name, notification_id)
+        tracking = Tracking(bank_accounts.environment.name, notification_id)
 
         # Process the event.
         email_process.process_event(aggregate_event, tracking)
         self.assertEqual(
-            email_process.recorder.max_tracking_id(bank_accounts.context_name),
+            email_process.recorder.max_tracking_id(bank_accounts.environment.name),
             notification_id,
         )
 
@@ -287,7 +287,7 @@ class TestFollower(TestCase):
         with self.assertRaises(IntegrityError):
             email_process.process_event(aggregate_event, tracking)
         self.assertEqual(
-            email_process.recorder.max_tracking_id(bank_accounts.context_name),
+            email_process.recorder.max_tracking_id(bank_accounts.environment.name),
             notification_id,
         )
 
@@ -301,13 +301,13 @@ class TestFollower(TestCase):
         assert isinstance(notification_id, int)
 
         # Process the event and expect an integrity error.
-        tracking = Tracking(bank_accounts.context_name, notification_id)
+        tracking = Tracking(bank_accounts.environment.name, notification_id)
         with self.assertRaises(IntegrityError):
             email_process.process_event(aggregate_event, tracking)
 
     def test_filter_received_notifications(self) -> None:
         class MyFollower(Follower[dataclasses.Decision]):
-            topics: Sequence[str] = ()
+            topics: ClassVar[Sequence[str]] = ()
 
             @override
             def policy(self, *args: Any, **kwargs: Any) -> None:
@@ -333,7 +333,7 @@ class TestFollower(TestCase):
             )
         ]
         self.assertEqual(len(follower.filter_received_notifications(notifications)), 1)
-        type(follower).topics = ["topic1"]
+        type(follower).topics = ("topic1",)
         self.assertEqual(len(follower.filter_received_notifications(notifications)), 1)
-        type(follower).topics = ["topic2"]
+        type(follower).topics = ("topic2",)
         self.assertEqual(len(follower.filter_received_notifications(notifications)), 0)

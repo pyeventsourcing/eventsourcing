@@ -263,16 +263,18 @@ class EnduringObject[
         assert cls.continuity_id_name.endswith("_id")
 
     @classmethod
-    def create_id(cls, **_: Any) -> str:
-        return f"{cls.continuity_id_name[:-3].replace('_', '-')}-{uuid4()!s}"
-
-    @classmethod
     @override
     def _create(cls: type[Self], *args: Any, **kwargs: Any) -> Self:
         obj = cls.__new__(cls)
+
+        def default_create_id() -> str:
+            return f"{cls.continuity_id_name[:-3].replace('_', '-')}-{uuid4()!s}"
+
+        create_id = getattr(cls, "create_id", default_create_id)
+
         init_kwargs = coerce_args_to_kwargs(obj.__init__, args, kwargs)  # type: ignore[misc]
-        id_kwargs = filter_kwargs_for_method_params(init_kwargs, cls.create_id)
-        obj.id = init_kwargs.get(cls.continuity_id_name) or cls.create_id(**id_kwargs)
+        id_kwargs = filter_kwargs_for_method_params(init_kwargs, create_id)
+        obj.id = init_kwargs.get(cls.continuity_id_name) or create_id(**id_kwargs)
         # Calling __init__ should trigger an event that
         # calls the original decorated __init__ method.
         obj.__init__(*args, **kwargs)  # type: ignore[misc]

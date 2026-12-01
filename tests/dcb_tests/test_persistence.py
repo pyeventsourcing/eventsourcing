@@ -5,9 +5,8 @@ from eventsourcing.dcb.persistence import (
     DcbEventStore,
     NotFoundError,
 )
-from eventsourcing.dcb.popo import InMemoryDcbRecorder
+from eventsourcing.dcb.popo import POPODcbRecorder
 from eventsourcing.domain import EnduringObject, TaggedEvent
-from eventsourcing.errors import ProgrammingError
 from eventsourcing.msgspec.immutable import Decision
 from eventsourcing.msgspec.transcoder import Transcoder
 from eventsourcing.persistence import TaggedEventMapper
@@ -18,7 +17,7 @@ class TestRepository(TestCase):
         repo = DcbRepository[Decision](
             DcbEventStore(
                 mapper=TaggedEventMapper(transcoder=Transcoder()),
-                recorder=InMemoryDcbRecorder(),
+                recorder=POPODcbRecorder(),
             )
         )
         with self.assertRaises(NotFoundError):
@@ -29,7 +28,7 @@ class TestEventStore(TestCase):
     def test_event_store(self) -> None:
         event_store = DcbEventStore[Decision](
             mapper=TaggedEventMapper(Transcoder()),
-            recorder=InMemoryDcbRecorder(),
+            recorder=POPODcbRecorder(),
         )
         event_store.read()  # no args
         self.assertEqual(0, event_store.append([]))  # no events
@@ -51,10 +50,3 @@ class TestEventStore(TestCase):
         self.assertEqual(copy.tags, event.tags)
         self.assertEqual(copy.decision, event.decision)
         self.assertEqual(copy.event_id, event.event_id)
-
-
-class TestInMemoryDcbRecorder(TestCase):
-    def test_recorder(self) -> None:
-        recorder = InMemoryDcbRecorder()
-        with self.assertRaises(ProgrammingError):
-            recorder.append([])  # no events

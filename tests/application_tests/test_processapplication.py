@@ -30,7 +30,7 @@ class TestProcessApplication(TestCase):
         accounts = leader_cls()
         email_process = EmailProcess()
         email_process.follow(
-            accounts.context_name,
+            accounts.environment.name,
             accounts.notification_log,
         )
 

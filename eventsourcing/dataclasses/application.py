@@ -42,3 +42,10 @@ class DcbApplication(
     WithTranscoder, eventsourcing.dcb.application.DcbApplication[Decision]
 ):
     pass
+
+
+class DcbApplicationPolicy[TUpstreamDecision](
+    WithTranscoder,
+    eventsourcing.projection.DcbApplicationPolicy[TUpstreamDecision, Decision],
+):
+    pass

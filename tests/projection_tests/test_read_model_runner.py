@@ -9,9 +9,10 @@ from typing import TYPE_CHECKING, Any, ClassVar, override
 from unittest import TestCase
 from uuid import uuid4
 
+from eventsourcing.dcb.api import TrackingRecorder
 from eventsourcing.errors import WaitInterruptedError
 from eventsourcing.msgspec import AggregatesApplication, Transcoder
-from eventsourcing.persistence import StreamEventMapper, TrackingRecorder
+from eventsourcing.persistence import StreamEventMapper
 from eventsourcing.projection import (
     EventProcessor,
     ReadModelPolicy,
@@ -21,16 +22,18 @@ from eventsourcing.tests.projection import (
     SpannerThrown,
     SpannerThrownError,
     StudentAggregate,
-    StudentAnalyticsPolicy,
     StudentAnalyticsReadModel,
+    StudentAnalyticsReadModelPolicy,
     StudentNameChanged,
 )
 from eventsourcing.utils import get_topic
 from tests.projection_tests.test_projection_with_popo import (
-    POPOStudentAnalyticsReadModel,
+    StudentAnalyticsReadModelWithPOPO,
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from eventsourcing.persistence import Tracking
 
 
@@ -44,8 +47,8 @@ class TestEventProcessor(TestCase):
     def test_run_read_model(self) -> None:
         p = run_read_model_policy(
             upstream_class=AggregatesApplication,
-            policy_class=StudentAnalyticsPolicy,
-            read_model_class=POPOStudentAnalyticsReadModel,
+            policy_class=StudentAnalyticsReadModelPolicy,
+            read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
         )
 
@@ -85,8 +88,8 @@ class TestEventProcessor(TestCase):
 
         p = run_read_model_policy(
             upstream_class=AggregatesApplication,
-            policy_class=StudentAnalyticsPolicy,
-            read_model_class=POPOStudentAnalyticsReadModel,
+            policy_class=StudentAnalyticsReadModelPolicy,
+            read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
         )
         aggregate = StudentAggregate(student_id=str(uuid4()))
@@ -99,13 +102,15 @@ class TestEventProcessor(TestCase):
         self.assertTrue(p.is_interrupted.is_set())
 
     def test_run_read_model_with_topics(self) -> None:
-        class StudentAnalyticsPolicyWithTopics(StudentAnalyticsPolicy):
-            topics = (get_topic(StudentNameChanged),)
+        class StudentAnalyticsReadModelPolicyWithTopics(
+            StudentAnalyticsReadModelPolicy
+        ):
+            topics: ClassVar[Sequence[str]] = (get_topic(StudentNameChanged),)
 
         p = run_read_model_policy(
             upstream_class=AggregatesApplication,
-            policy_class=StudentAnalyticsPolicyWithTopics,
-            read_model_class=POPOStudentAnalyticsReadModel,
+            policy_class=StudentAnalyticsReadModelPolicyWithTopics,
+            read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
         )
 
@@ -124,8 +129,8 @@ class TestEventProcessor(TestCase):
         # Call stop() before run_forever().
         p = run_read_model_policy(
             upstream_class=AggregatesApplication,
-            policy_class=StudentAnalyticsPolicy,
-            read_model_class=POPOStudentAnalyticsReadModel,
+            policy_class=StudentAnalyticsReadModelPolicy,
+            read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
         )
         p.stop()
@@ -134,8 +139,8 @@ class TestEventProcessor(TestCase):
         # Call stop() before wait().
         p = run_read_model_policy(
             upstream_class=AggregatesApplication,
-            policy_class=StudentAnalyticsPolicy,
-            read_model_class=POPOStudentAnalyticsReadModel,
+            policy_class=StudentAnalyticsReadModelPolicy,
+            read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
         )
         p.stop()
@@ -182,8 +187,8 @@ class TestEventProcessor(TestCase):
         # Call stop() after run_forever().
         p = run_read_model_policy(
             upstream_class=AggregatesApplication,
-            policy_class=StudentAnalyticsPolicy,
-            read_model_class=POPOStudentAnalyticsReadModel,
+            policy_class=StudentAnalyticsReadModelPolicy,
+            read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
         )
         thread = threading.Thread(target=call_runforever, args=(p,))
@@ -198,8 +203,8 @@ class TestEventProcessor(TestCase):
         # Call stop() after wait().
         p = run_read_model_policy(
             upstream_class=AggregatesApplication,
-            policy_class=StudentAnalyticsPolicy,
-            read_model_class=POPOStudentAnalyticsReadModel,
+            policy_class=StudentAnalyticsReadModelPolicy,
+            read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
         )
         thread = threading.Thread(target=call_wait, args=(p,))
@@ -214,8 +219,8 @@ class TestEventProcessor(TestCase):
     def test_context_manager_is_an_event_processor(self) -> None:
         with run_read_model_policy(
             upstream_class=AggregatesApplication,
-            policy_class=StudentAnalyticsPolicy,
-            read_model_class=POPOStudentAnalyticsReadModel,
+            policy_class=StudentAnalyticsReadModelPolicy,
+            read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
         ) as p:
             self.assertIsInstance(p, EventProcessor)
@@ -223,8 +228,8 @@ class TestEventProcessor(TestCase):
     def test_exit_stops_event_processor(self) -> None:
         p = run_read_model_policy(
             upstream_class=AggregatesApplication,
-            policy_class=StudentAnalyticsPolicy,
-            read_model_class=POPOStudentAnalyticsReadModel,
+            policy_class=StudentAnalyticsReadModelPolicy,
+            read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
         )
         self.assertFalse(p.is_interrupted.is_set())
@@ -240,8 +245,8 @@ class TestEventProcessor(TestCase):
             self.assertRaises(TestError),
             run_read_model_policy(
                 upstream_class=AggregatesApplication,
-                policy_class=StudentAnalyticsPolicy,
-                read_model_class=POPOStudentAnalyticsReadModel,
+                policy_class=StudentAnalyticsReadModelPolicy,
+                read_model_class=StudentAnalyticsReadModelWithPOPO,
                 env=self.env,
             ),
         ):
@@ -253,7 +258,7 @@ class TestEventProcessor(TestCase):
             run_read_model_policy(
                 upstream_class=AggregatesApplication,
                 policy_class=BrokenReadModelPolicy,
-                read_model_class=POPOStudentAnalyticsReadModel,
+                read_model_class=StudentAnalyticsReadModelWithPOPO,
                 env=self.env,
             ) as p,
         ):
@@ -267,7 +272,7 @@ class TestEventProcessor(TestCase):
         p = run_read_model_policy(
             upstream_class=AggregatesApplication,
             policy_class=BrokenReadModelPolicy,
-            read_model_class=POPOStudentAnalyticsReadModel,
+            read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
         )
 
@@ -326,7 +331,7 @@ class TestEventProcessor(TestCase):
         p = run_read_model_policy(
             upstream_class=AggregatesApplication,
             policy_class=VerySlowReadModelPolicy,
-            read_model_class=POPOStudentAnalyticsReadModel,
+            read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
         )
         p.upstream.save(StudentAggregate(student_id=str(uuid4())))
@@ -338,7 +343,7 @@ class TestEventProcessor(TestCase):
         p = run_read_model_policy(
             upstream_class=AggregatesApplication,
             policy_class=VerySlowReadModelPolicy,
-            read_model_class=POPOStudentAnalyticsReadModel,
+            read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
         )
         p.upstream.save(StudentAggregate(student_id=str(uuid4())))
@@ -351,7 +356,7 @@ class TestEventProcessor(TestCase):
         p = run_read_model_policy(
             upstream_class=AggregatesApplication,
             policy_class=VerySlowReadModelPolicy,
-            read_model_class=POPOStudentAnalyticsReadModel,
+            read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
         )
         p.upstream.save(StudentAggregate(student_id=str(uuid4())))
@@ -362,7 +367,7 @@ class TestEventProcessor(TestCase):
         p = run_read_model_policy(
             upstream_class=AggregatesApplication,
             policy_class=VerySlowReadModelPolicy,
-            read_model_class=POPOStudentAnalyticsReadModel,
+            read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
         )
         p.upstream.save(StudentAggregate(student_id=str(uuid4())))
@@ -376,14 +381,14 @@ class BrokenPolicyError(Exception):
 
 
 # Define a policy that raises an exception.
-class BrokenReadModelPolicy(ReadModelPolicy[TrackingRecorder, Any]):
+class BrokenReadModelPolicy(ReadModelPolicy[Any, TrackingRecorder]):
     @override
     def process_event(self, envelope: Any, tracking: Tracking) -> None:
         raise BrokenPolicyError
 
 
 # Define a policy that stalls.
-class VerySlowReadModelPolicy(ReadModelPolicy[TrackingRecorder, Any]):
+class VerySlowReadModelPolicy(ReadModelPolicy[Any, TrackingRecorder]):
     @override
     def process_event(self, envelope: Any, tracking: Tracking) -> None:
         sleep(2)

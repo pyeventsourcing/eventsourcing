@@ -7,7 +7,7 @@ from collections import deque
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from threading import Condition, Event, Lock, Semaphore, Thread, Timer
-from time import monotonic, sleep, time
+from time import time
 from types import GenericAlias, ModuleType
 from typing import (
     TYPE_CHECKING,
@@ -17,7 +17,7 @@ from typing import (
     override,
 )
 
-from eventsourcing.dcb.api import DcbEvent
+from eventsourcing.dcb.api import DcbEvent, Recorder, TrackingRecorder
 from eventsourcing.domain import (
     NIL_UUID,
     StreamEvent,
@@ -32,7 +32,6 @@ from eventsourcing.errors import (
     MapperDeserialisationError,
     ProgrammingError,
     RecordConflictError,
-    WaitInterruptedError,
 )
 from eventsourcing.metadata import null_metadata_in_context
 from eventsourcing.types import (
@@ -43,7 +42,6 @@ from eventsourcing.types import (
 )
 from eventsourcing.utils import (
     Environment,
-    EnvType,
     TopicError,
     get_topic,
     resolve_topic,
@@ -291,10 +289,6 @@ class InternalError(DatabaseError):
     """
 
 
-class Recorder:
-    pass
-
-
 class AggregateRecorder(Recorder, ABC):
     """Abstract base class for inserting and selecting stored events."""
 
@@ -368,75 +362,6 @@ class ApplicationRecorder(AggregateRecorder):
         """
 
 
-class TrackingRecorder(Recorder, ABC):
-    """Abstract base class for recorders that record tracking
-    objects atomically with other state.
-    """
-
-    @abstractmethod
-    def insert_tracking(self, tracking: Tracking) -> None:
-        """Records a tracking object."""
-
-    @abstractmethod
-    def max_tracking_id(self, context_name: str) -> int | None:
-        """Returns the largest notification ID across all recorded tracking objects
-        for the named application, or None if no tracking objects have been recorded.
-        """
-
-    def has_tracking_id(self, context_name: str, notification_id: int | None) -> bool:
-        """Returns True if given notification_id is None or a tracking
-        object with the given context_name and a notification ID greater
-        than or equal to the given notification_id has been recorded.
-        """
-        if notification_id is None:
-            return True
-        max_tracking_id = self.max_tracking_id(context_name)
-        return max_tracking_id is not None and max_tracking_id >= notification_id
-
-    def wait(
-        self,
-        context_name: str,
-        notification_id: int | None,
-        timeout: float = 1.0,
-        interrupt: Event | None = None,
-    ) -> None:
-        """Block until a tracking object with the given application name and a
-        notification ID greater than equal to the given value has been recorded.
-
-        Polls max_tracking_id() with exponential backoff until the timeout
-        is reached, or until the optional interrupt event is set.
-
-        The timeout argument should be a floating point number specifying a
-        timeout for the operation in seconds (or fractions thereof). The default
-        is 1.0 seconds.
-
-        Raises TimeoutError if the timeout is reached.
-
-        Raises WaitInterruptError if the `interrupt` is set before `timeout` is reached.
-        """
-        deadline = monotonic() + timeout
-        sleep_interval_ms = 100.0
-        max_sleep_interval_ms = 800.0
-        while True:
-            if self.has_tracking_id(context_name, notification_id):
-                break
-            if interrupt:
-                if interrupt.wait(timeout=sleep_interval_ms / 1000):
-                    raise WaitInterruptedError
-            else:
-                sleep(sleep_interval_ms / 1000)
-            remaining = deadline - monotonic()
-            if remaining < 0:
-                msg = (
-                    f"Timed out waiting for notification {notification_id} "
-                    f"from application '{context_name}' to be processed"
-                )
-                raise TimeoutError(msg)
-            sleep_interval_ms = min(
-                sleep_interval_ms * 2, remaining * 1000, max_sleep_interval_ms
-            )
-
-
 class ProcessRecorder(TrackingRecorder, ApplicationRecorder, ABC):
     pass
 
@@ -500,40 +425,33 @@ class BaseInfrastructureFactory(ClosingContextManager, ABC):
     CIPHER_TOPIC = "CIPHER_TOPIC"
     COMPRESSOR_TOPIC = "COMPRESSOR_TOPIC"
 
-    def __init__(self, env: Environment | EnvType | None):
-        """Initialises infrastructure factory object with given application name."""
-        self.env = env if isinstance(env, Environment) else Environment(env=env)
+    def __init__(self, env: Environment):
+        """Initialises infrastructure factory object with given environment."""
+        assert isinstance(env, Environment), env
+        self.env = env
 
     @classmethod
-    def construct(
-        cls: type[Self],
-        env: Environment | EnvType | None = None,
-    ) -> Self:
-        """Constructs concrete infrastructure factory for given
-        named application. Reads and resolves persistence
-        topic from environment variable 'PERSISTENCE_MODULE'.
+    def construct(cls: type[Self], environment: Environment) -> Self:
         """
+        Constructs concrete infrastructure factory for environment.
+        """
+        assert isinstance(environment, Environment), environment
+        cls.set_defaults(environment)
         factory_cls: type
-        if env is None:
-            env = Environment()
-        elif not isinstance(env, Environment):
-            env = Environment(env=env)
-        topic = (
-            env.get(
-                cls.PERSISTENCE_MODULE,
-                "",
+        topic = environment.get(cls.PERSISTENCE_MODULE)
+        if topic is None:
+            msg = (
+                "Failed to find persistence module topic in environment "
+                "with keys: "
+                f"{', '.join(environment.create_keys(cls.PERSISTENCE_MODULE))}"
             )
-            or "eventsourcing.popo"
-        )
+            raise InfrastructureFactoryError(msg)
+
         try:
             obj = resolve_topic(topic)
-        except TopicError as e:
-            msg = (
-                "Failed to resolve persistence module topic: "
-                f"'{topic}' from environment "
-                f"variable '{cls.PERSISTENCE_MODULE}'"
-            )
-            raise InfrastructureFactoryError(msg) from e
+        except TopicError:
+            msg = f"Failed to resolve persistence module topic: '{topic}'"
+            raise InfrastructureFactoryError(msg) from None
 
         if isinstance(obj, ModuleType):
             # Find the factory in the module.
@@ -555,8 +473,8 @@ class BaseInfrastructureFactory(ClosingContextManager, ABC):
                 factory_cls = next(iter(factory_classes))
             else:
                 msg = (
-                    f"Found {len(factory_classes)} infrastructure factory classes in"
-                    f" '{topic}', expected 1."
+                    f"Found {len(factory_classes)} {cls.__name__} classes in"
+                    f" '{topic}', expected 1: {[f.__name__ for f in factory_classes]}"
                 )
                 raise InfrastructureFactoryError(msg)
         elif isinstance(obj, type) and issubclass(obj, cls):
@@ -567,7 +485,11 @@ class BaseInfrastructureFactory(ClosingContextManager, ABC):
                 f"or infrastructure factory class: {obj}"
             )
             raise InfrastructureFactoryError(msg)
-        return factory_cls(env=env)
+        return factory_cls(env=environment)
+
+    @classmethod
+    def set_defaults(cls, env: Environment) -> None:
+        pass
 
     def transcoder(
         self,
@@ -625,6 +547,13 @@ class InfrastructureFactory[TTrackingRecorder: TrackingRecorder](
     APPLICATION_RECORDER_TOPIC = "APPLICATION_RECORDER_TOPIC"
     TRACKING_RECORDER_TOPIC = "TRACKING_RECORDER_TOPIC"
     PROCESS_RECORDER_TOPIC = "PROCESS_RECORDER_TOPIC"
+
+    @override
+    @classmethod
+    def set_defaults(cls: type[Self], env: Environment) -> None:
+        super().set_defaults(env)
+        if env.get(cls.PERSISTENCE_MODULE) is None:
+            env[cls.PERSISTENCE_MODULE] = "eventsourcing.popo"
 
     def mapper[TDecision](
         self,

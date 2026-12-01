@@ -33,7 +33,6 @@ from eventsourcing.persistence import (
     StoredEvent,
     StreamEventMapper,
     Tracking,
-    TrackingRecorder,
 )
 from eventsourcing.postgres import (
     PostgresAggregateRecorder,
@@ -61,6 +60,8 @@ from tests.persistence_tests.test_connection_pool import TestConnectionPool
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
+
+    from eventsourcing.dcb.api import TrackingRecorder
 
 
 class TestPostgresDatastore(TestCase):

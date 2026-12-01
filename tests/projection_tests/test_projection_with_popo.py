@@ -8,8 +8,10 @@ from eventsourcing.msgspec.transcoder import Transcoder
 from eventsourcing.persistence import StreamEventMapper
 from eventsourcing.popo import POPOTrackingRecorder
 from eventsourcing.tests.projection import (
-    AggregatesApplicationToReadModelTestCase,
-    DcbApplicationToReadModelTestCase,
+    AggregatesToAggregatesTestCase,
+    AggregatesToReadModelTestCase,
+    DcbToDcbTestCase,
+    DcbToReadModelTestCase,
     StudentAnalyticsReadModel,
     StudentAnalyticsReadModelTestCase,
 )
@@ -19,7 +21,9 @@ if TYPE_CHECKING:
     from eventsourcing.persistence import Tracking
 
 
-class POPOStudentAnalyticsReadModel(POPOTrackingRecorder, StudentAnalyticsReadModel):
+class StudentAnalyticsReadModelWithPOPO(
+    POPOTrackingRecorder, StudentAnalyticsReadModel
+):
     def __init__(self) -> None:
         super().__init__()
         self._created_event_counter = 0
@@ -48,20 +52,20 @@ class POPOStudentAnalyticsReadModel(POPOTrackingRecorder, StudentAnalyticsReadMo
             self._subsequent_event_counter += 1
 
 
-class TestPOPOStudentAnalyticsReadModel(StudentAnalyticsReadModelTestCase):
+class TestStudentAnalyticsReadModelWithPOPO(StudentAnalyticsReadModelTestCase):
     @override
     def construct_read_model(self) -> StudentAnalyticsReadModel:
-        return POPOStudentAnalyticsReadModel()
+        return StudentAnalyticsReadModelWithPOPO()
 
 
-class TestAggregatesApplicationToReadModelWithPOPO(
-    AggregatesApplicationToReadModelTestCase[POPOStudentAnalyticsReadModel]
+class TestAggregatesToReadModelWithPOPO(
+    AggregatesToReadModelTestCase[StudentAnalyticsReadModelWithPOPO]
 ):
     env: ClassVar[dict[str, str]] = {
         "MAPPER_TOPIC": get_topic(StreamEventMapper),
         "TRANSCODER_TOPIC": get_topic(Transcoder),
     }
-    read_model_class = POPOStudentAnalyticsReadModel
+    read_model_class = StudentAnalyticsReadModelWithPOPO
 
 
 # TODO: Figure out actually what is causing segmentation violations with Python3.13.
@@ -69,15 +73,24 @@ class TestAggregatesApplicationToReadModelWithPOPO(
 #  - was happening when run alone when DcbSpannerThrown has no attributes
 #  - maybe something to do with deepcopy() in InMemoryRecorder?
 @skipIf(sys.version_info[0:2] == (3, 13), "Weird occasional segmentation violation")
-class TestDcbApplicationToReadModelWithPOPO(DcbApplicationToReadModelTestCase):
+class TestDcbToReadModelWithPOPO(DcbToReadModelTestCase):
+    read_model_class: type[StudentAnalyticsReadModel] = (
+        StudentAnalyticsReadModelWithPOPO
+    )
 
+
+class TestAggregatesToAggregatesWithPOPO(AggregatesToAggregatesTestCase):
     env: ClassVar[dict[str, str]] = {
-        # "MAPPER_TOPIC": get_topic(TaggedEventMapper),
-        # "TRANSCODER_TOPIC": get_topic(Transcoder),
+        "PERSISTENCE_MODULE": "eventsourcing.popo",
     }
-    read_model_class: type[StudentAnalyticsReadModel] = POPOStudentAnalyticsReadModel
 
 
-del DcbApplicationToReadModelTestCase
-del AggregatesApplicationToReadModelTestCase
+class TestDcbToDcbWithPOPO(DcbToDcbTestCase):
+    pass
+
+
+del AggregatesToAggregatesTestCase
+del DcbToDcbTestCase
+del DcbToReadModelTestCase
+del AggregatesToReadModelTestCase
 del StudentAnalyticsReadModelTestCase

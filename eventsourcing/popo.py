@@ -5,6 +5,7 @@ from collections import defaultdict
 from threading import Event, RLock
 from typing import TYPE_CHECKING, Any, override
 
+from eventsourcing.dcb.api import TrackingRecorder
 from eventsourcing.persistence import (
     AggregateRecorder,
     ApplicationRecorder,
@@ -16,7 +17,6 @@ from eventsourcing.persistence import (
     ProcessRecorder,
     StoredEvent,
     Tracking,
-    TrackingRecorder,
 )
 from eventsourcing.utils import resolve_topic, reversed_keys
 

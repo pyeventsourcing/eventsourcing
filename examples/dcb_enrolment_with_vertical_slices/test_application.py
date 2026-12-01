@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import override
 
-from eventsourcing_umadb.server_fixture import temp_umadb_server
+from umadb.testing import umadb_server
 
 from eventsourcing.errors import ProgrammingError
 from eventsourcing.persistence import IntegrityError
@@ -41,7 +41,7 @@ class TestEnrolmentWithVerticalSlices(EnrolmentTestCase):
             drop_tables()
 
     def test_enrolment_with_umadb(self) -> None:
-        with temp_umadb_server() as url:
+        with umadb_server() as url:
             env = {
                 "PERSISTENCE_MODULE": "eventsourcing_umadb",
                 "UMADB_URI": url,

@@ -97,18 +97,18 @@ class RunnerTestCase[TRunner: RunnerProtocol[Any]](TestCase, ABC):
 
             # Check leaders get the environment.
             bank_accounts = runner.get(BankAccountsWithPydantic)
-            self.assertEqual(bank_accounts.env.get("MY_ENV_VAR"), "my_env_val")
+            self.assertEqual(bank_accounts.environment.get("MY_ENV_VAR"), "my_env_val")
 
             # Check followers get the environment.
             email_process = runner.get(EmailProcess)
-            self.assertEqual(email_process.env.get("MY_ENV_VAR"), "my_env_val")
+            self.assertEqual(email_process.environment.get("MY_ENV_VAR"), "my_env_val")
 
         # Check singles get the environment.
         system = System(pipes=[[BankAccountsWithPydantic]])
         env = {"MY_ENV_VAR": "my_env_val"}
         with self.construct_runner(system, env) as runner:
             bank_accounts = runner.get(BankAccountsWithPydantic)
-            self.assertEqual(bank_accounts.env.get("MY_ENV_VAR"), "my_env_val")
+            self.assertEqual(bank_accounts.environment.get("MY_ENV_VAR"), "my_env_val")
 
     def test_starts_with_single_app(self) -> None:
         with self.construct_runner(

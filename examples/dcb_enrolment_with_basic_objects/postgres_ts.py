@@ -20,12 +20,11 @@ from eventsourcing.dcb.persistence import (
 )
 from eventsourcing.dcb.popo import SimpleDcbReadResponse
 from eventsourcing.domain import NIL_UUID
-from eventsourcing.errors import ProgrammingError
-from eventsourcing.persistence import IntegrityError
+from eventsourcing.persistence import IntegrityError, Tracking
 from eventsourcing.postgres import (
     BasePostgresFactory,
     PostgresDatastore,
-    PostgresRecorder,
+    PostgresTrackingRecorder,
 )
 
 if TYPE_CHECKING:
@@ -253,7 +252,7 @@ $BODY$
 """)
 
 
-class PostgresDcbRecorderTS(DcbRecorder, PostgresRecorder):
+class PostgresDcbRecorderTS(DcbRecorder, PostgresTrackingRecorder):
     def __init__(
         self,
         datastore: PostgresDatastore,
@@ -339,6 +338,7 @@ class PostgresDcbRecorderTS(DcbRecorder, PostgresRecorder):
         self,
         query: DcbQuery | None = None,
         *,
+        backwards: bool = False,
         after: int | None = None,
         limit: int | None = None,
     ) -> DcbReadResponse:
@@ -386,12 +386,11 @@ class PostgresDcbRecorderTS(DcbRecorder, PostgresRecorder):
 
     @override
     def append(
-        self, events: Sequence[DcbEvent], condition: DcbAppendCondition | None = None
+        self,
+        events: Sequence[DcbEvent],
+        condition: DcbAppendCondition | None = None,
+        tracking: Tracking | None = None,
     ) -> int:
-        if len(events) == 0:
-            msg = "Should be at least one event. Avoid this elsewhere"
-            raise ProgrammingError(msg)
-
         # Prepare 'events' argument.
         pg_dcb_events = [
             self.construct_pg_dcb_event(
@@ -422,7 +421,7 @@ class PostgresDcbRecorderTS(DcbRecorder, PostgresRecorder):
                 [pg_dcb_events, text_query, after],
             ).fetchone()
             assert result is not None
-            max_position = result["after"]
+            max_position = result["after"] or 0
             assert isinstance(max_position, int)
 
             if max_position == -1:  # Indicates "fail condition" failed.

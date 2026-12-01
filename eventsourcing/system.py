@@ -65,7 +65,7 @@ class Follower[TDecision](AggregatesApplicationPolicy[TDecision, TDecision]):
         """
         assert isinstance(self.recorder, ProcessRecorder)
         reader = NotificationLogReader(log, section_size=self.pull_section_size)
-        env = self.construct_env(name=name, env=self.env)
+        env = self.construct_environment(name=name, env=self.environment)
         factory = self.construct_factory(env)
         transcoder = self.construct_transcoder()
         transcoder.check_decision_type(self)
@@ -194,7 +194,7 @@ class Leader[
         if notification_id:
             for follower in self.followers:
                 follower.receive_prompt(
-                    context_name=self.context_name, notification_id=notification_id
+                    context_name=self.environment.name, notification_id=notification_id
                 )
 
 

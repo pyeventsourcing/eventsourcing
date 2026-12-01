@@ -11,7 +11,7 @@ from eventsourcing.dcb.application import BasicDcbApplication
 from eventsourcing.dcb.persistence import NotFoundError
 from eventsourcing.decorator import event, triggers
 from eventsourcing.metadata import get_metadata_from_context, put_metadata_in_context
-from eventsourcing.utils import Environment, get_topic
+from eventsourcing.utils import get_topic
 
 
 class TestBasicDcbApplication(TestCase):
@@ -21,25 +21,24 @@ class TestBasicDcbApplication(TestCase):
 
     def test_construct_with_env(self) -> None:
         with BasicDcbApplication(env={"NAME": "value"}) as app:
-            self.assertIn("NAME", app.env)
+            self.assertIn("NAME", app.environment)
 
     def test_construct_with_name(self) -> None:
         with BasicDcbApplication(context_name="my_context") as app:
-            self.assertEqual(app.context_name, "my_context")
-            self.assertIn(cast(Environment, app.env).name, "my_context")
+            self.assertEqual(app.environment.name, "my_context")
 
     def test_can_subclass(self) -> None:
         class MyApp1(BasicDcbApplication):
             pass
 
         app1 = MyApp1()
-        self.assertEqual("MyApp1", app1.context_name)
+        self.assertEqual("MyApp1", app1.environment.name)
 
         class MyApp2(BasicDcbApplication):
             context_name = "name1"
 
         app2 = MyApp2()
-        self.assertEqual("name1", app2.context_name)
+        self.assertEqual("name1", app2.environment.name)
 
 
 class TestDcbApplication(TestCase):

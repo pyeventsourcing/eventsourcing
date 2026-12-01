@@ -9,18 +9,18 @@ from eventsourcing.persistence import (
     EventStore,
     InfrastructureFactory,
     StreamEventMapper,
-    TrackingRecorder,
 )
 from eventsourcing.utils import Environment, get_topic
 
 if TYPE_CHECKING:
     from eventsourcing.dataclasses import Decision
+    from eventsourcing.dcb.api import TrackingRecorder
 
 
 class TestInfrastructureFactory(TestCase):
     def test_constructs_popo_factory_by_default(self) -> None:
         factory: InfrastructureFactory[TrackingRecorder] = (
-            InfrastructureFactory.construct()
+            InfrastructureFactory.construct(Environment())
         )
         self.assertIsInstance(factory, InfrastructureFactory)
         self.assertIsInstance(factory, eventsourcing.popo.POPOFactory)
@@ -45,15 +45,17 @@ class TestInfrastructureFactory(TestCase):
     def test_construct_mapper(self) -> None:
         # No environment variables.
         factory: InfrastructureFactory[TrackingRecorder] = (
-            InfrastructureFactory.construct()
+            InfrastructureFactory.construct(Environment())
         )
         with self.assertRaises(ProgrammingError) as cm:
             factory.mapper()
         self.assertIn("Please set TRANSCODER_TOPIC", str(cm.exception))
 
-        env = {
-            InfrastructureFactory.TRANSCODER_TOPIC: get_topic(LegacyJSONTranscoder),
-        }
+        env = Environment(
+            env={
+                InfrastructureFactory.TRANSCODER_TOPIC: get_topic(LegacyJSONTranscoder),
+            }
+        )
 
         factory = InfrastructureFactory.construct(env)
         mapper: StreamEventMapper[Any] = factory.mapper()
@@ -62,13 +64,17 @@ class TestInfrastructureFactory(TestCase):
         self.assertIsInstance(mapper.transcoder, LegacyJSONTranscoder)
 
         # MYAPP_MAPPER_TOPIC set to MyMapper.
-        env = {
-            "MYAPP_" + InfrastructureFactory.MAPPER_TOPIC: get_topic(StreamEventMapper),
-            "MYAPP_" + InfrastructureFactory.TRANSCODER_TOPIC: get_topic(
-                LegacyJSONTranscoder
-            ),
-        }
-        factory = InfrastructureFactory.construct(env=Environment("MyApp", env))
+        env = Environment(
+            env={
+                "MYAPP_" + InfrastructureFactory.MAPPER_TOPIC: get_topic(
+                    StreamEventMapper
+                ),
+                "MYAPP_" + InfrastructureFactory.TRANSCODER_TOPIC: get_topic(
+                    LegacyJSONTranscoder
+                ),
+            }
+        )
+        factory = InfrastructureFactory.construct(environment=Environment("MyApp", env))
         mapper = factory.mapper()
         self.assertIsInstance(mapper, StreamEventMapper)
         self.assertIsInstance(mapper.transcoder, LegacyJSONTranscoder)
@@ -76,10 +82,12 @@ class TestInfrastructureFactory(TestCase):
     def test_construct_event_store(self) -> None:
         factory: InfrastructureFactory[TrackingRecorder] = (
             InfrastructureFactory.construct(
-                env={
-                    "MAPPER_TOPIC": get_topic(StreamEventMapper),
-                    "TRANSCODER_TOPIC": get_topic(LegacyJSONTranscoder),
-                }
+                Environment(
+                    env={
+                        "MAPPER_TOPIC": get_topic(StreamEventMapper),
+                        "TRANSCODER_TOPIC": get_topic(LegacyJSONTranscoder),
+                    }
+                )
             )
         )
         event_store: EventStore[Decision] = factory.event_store()

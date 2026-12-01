@@ -5,7 +5,7 @@ import threading
 import weakref
 from abc import ABC, abstractmethod
 from traceback import format_exc
-from typing import TYPE_CHECKING, Any, override
+from typing import TYPE_CHECKING, Any, ClassVar, override
 from warnings import warn
 
 from eventsourcing.application import (
@@ -14,24 +14,25 @@ from eventsourcing.application import (
     ProcessingEvent,
     SupportsApplicationSubscriptions,
 )
-from eventsourcing.domain import StreamEvent
+from eventsourcing.dcb.api import TrackingRecorder
+from eventsourcing.dcb.application import DcbApplication
+from eventsourcing.domain import Perspective, StreamEvent, TaggedEvent
 from eventsourcing.errors import WaitInterruptedError
 from eventsourcing.metadata import put_metadata_in_context
 from eventsourcing.persistence import (
     InfrastructureFactory,
     ProcessRecorder,
     Tracking,
-    TrackingRecorder,
 )
-from eventsourcing.types import ClosingContextManager
+from eventsourcing.types import ClosingContextManager, EventEnvelopeProtocol
 from eventsourcing.utils import Environment, EnvType
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
 
-class AbstractPolicy[TEvent](ABC):
-    topics: Sequence[str] = ()
+class AbstractPolicy[TEvent: EventEnvelopeProtocol[Any]](ABC):
+    topics: ClassVar[Sequence[str]] = ()
     """
     Event topics, used to filter events in database when subscribing to an application.
     """
@@ -40,9 +41,25 @@ class AbstractPolicy[TEvent](ABC):
     def process_event(self, envelope: TEvent, tracking: Tracking) -> None:
         """Process a domain event and track it."""
 
+    def inject_metadata(
+        self,
+        metadata: dict[str, str],
+        envelope: TEvent,
+        tracking: Tracking,
+    ) -> dict[str, str]:
+        """
+        Supplement metadata.
+        """
+        with contextlib.suppress(KeyError):
+            metadata["correlation_id"] = envelope.metadata["correlation_id"]
+            metadata["causation_id"] = str(envelope.event_id)
+        return metadata
 
-class ReadModelPolicy[TEvent, TReadModel](AbstractPolicy[TEvent], ABC):
-    name: str = ""
+
+class ReadModelPolicy[TEvent: EventEnvelopeProtocol[Any], TReadModel](
+    AbstractPolicy[TEvent], ABC
+):
+    name: ClassVar[str] = ""
     """
     Name of policy, used to pick prefixed environment
     variables and define database table names.
@@ -109,12 +126,9 @@ class AggregatesApplicationPolicy[TUpstreamDecision, TDownstreamDecision](
         :py:func:`~eventsourcing.application.Application._notify`.
         """
         processing_event = ProcessingEvent[TDownstreamDecision](tracking=tracking)
-        metadata = {}
-        with contextlib.suppress(KeyError):
-            metadata["correlation_id"] = envelope.metadata["correlation_id"]
-            metadata["causation_id"] = str(envelope.event_id)
-        with put_metadata_in_context(metadata):
+        with put_metadata_in_context(self.inject_metadata({}, envelope, tracking)):
             self.policy(envelope, processing_event)
+        # TODO: Performance: checkpoint only at intervals when perspective is None.
         notification_id = self._record(processing_event)
         self._take_snapshots(processing_event)
         self._notify(notification_id)
@@ -132,6 +146,48 @@ class AggregatesApplicationPolicy[TUpstreamDecision, TDownstreamDecision](
         method of the given :py:class:`~ProcessingEvent` object (not
         the application's :func:`~eventsourcing.application.Application.save`
         method) so that the new domain events will be recorded atomically
+        and uniquely with tracking information about the position of the processed
+        event in its application sequence.
+        """
+
+
+class DcbApplicationPolicy[TUpstreamDecision, TDownstreamDecision](
+    DcbApplication[TDownstreamDecision],
+    AbstractPolicy[TaggedEvent[TUpstreamDecision]],
+):
+    """Extends the :py:class:`~eventsourcing.dcb.application.DcbApplication`
+    by  processing domain events through a :py:func:`policy` method.
+    """
+
+    @override
+    def process_event(
+        self, envelope: TaggedEvent[TUpstreamDecision], tracking: Tracking
+    ) -> None:
+        """
+        Calls :func:`~eventsourcing.projection.DcbApplicationPolicy.policy`
+        method with the given domain event.
+
+        The policy method should return a perspective object that will be
+        saved along with tracking information that describes the sequence
+        position of the upstream event.
+        """
+        with put_metadata_in_context(self.inject_metadata({}, envelope, tracking)):
+            perspective = self.policy(envelope)
+        # TODO: Performance: checkpoint only at intervals when perspective is None.
+        self.repository.save(perspective, tracking=tracking)
+
+    @abstractmethod
+    def policy(
+        self,
+        envelope: TaggedEvent[TUpstreamDecision],
+    ) -> Perspective[TDownstreamDecision] | None:
+        """Abstract domain event processing policy method. Must be
+        implemented by event processing applications. When
+        processing the given domain event, event processing
+        applications must return a perspective (and not call
+        the application repository's
+        :func:`~eventsourcing.application.dcb.DcbRepository.save`
+        method directly) so that the new domain events will be recorded atomically
         and uniquely with tracking information about the position of the processed
         event in its application sequence.
         """
@@ -158,16 +214,16 @@ class EventProcessor[
         self._has_called_stop = False
         self._tracking_recorder = tracking_recorder
         self._on_close = on_close
+        self.thread_error: BaseException | None = None
 
         # Subscribe to the upstream application.
         try:
             self._subscription = upstream.application_subscription(
-                gt=tracking_recorder.max_tracking_id(upstream.context_name),
+                gt=tracking_recorder.max_tracking_id(upstream.environment.name),
                 topics=topics,
             )
 
             # Start a thread to stop the subscription when the runner is interrupted.
-            self.thread_error: BaseException | None = None
             self._stop_thread = threading.Thread(
                 target=self._stop_subscription_when_stopping,
                 kwargs={
@@ -190,10 +246,12 @@ class EventProcessor[
             self._event_processing_thread.start()
         except BaseException:
             self.stop()
-            if hasattr(self, "_stop_thread") and self._stop_thread.is_alive():
-                self._stop_thread.join()
-            elif hasattr(self, "_subscription"):
-                self._subscription.stop()
+            try:
+                if self._stop_thread.is_alive():
+                    self._stop_thread.join()
+            except AttributeError:
+                with contextlib.suppress(AttributeError):
+                    self._subscription.stop()
             self.upstream.close()
             raise
 
@@ -261,7 +319,7 @@ class EventProcessor[
         """
         try:
             self._tracking_recorder.wait(
-                context_name=self.upstream.context_name,
+                context_name=self.upstream.environment.name,
                 notification_id=notification_id,
                 timeout=timeout,
                 interrupt=self._is_interrupted,
@@ -280,17 +338,17 @@ class EventProcessor[
         try:
             try:
                 self.stop()
-                if hasattr(self, "_stop_thread"):
+                with contextlib.suppress(AttributeError):
                     self._stop_thread.join()
-                if hasattr(self, "_consumer_thread"):
+                with contextlib.suppress(AttributeError):
                     self._event_processing_thread.join()
             finally:
                 try:
                     self.upstream.close()
                 except Exception:
-                    if getattr(self, "thread_error", None) is None:
+                    if self.thread_error is None:
                         raise
-                thread_error = getattr(self, "thread_error", None)
+                thread_error = self.thread_error
                 if thread_error is not None:
                     self.thread_error = None
                     raise thread_error
@@ -319,7 +377,7 @@ def run_read_model_policy[
     """
     # Construct the materialised view using an infrastructure factory.
     factory = InfrastructureFactory[TReadModel].construct(
-        env=Environment.with_os_environ(name=policy_class.name, env=env)
+        environment=Environment.with_os_environ(name=policy_class.name, env=env)
     )
     try:
         # Construct the policy.
@@ -341,7 +399,7 @@ def run_read_model_policy[
 
 def run_application_policy[
     TUpstream: SupportsApplicationSubscriptions[Any, Any],
-    TDownstream: AggregatesApplicationPolicy[Any, Any],
+    TDownstream: AggregatesApplicationPolicy[Any, Any] | DcbApplicationPolicy[Any, Any],
 ](
     *,
     upstream_class: type[TUpstream],

@@ -15,21 +15,21 @@ from eventsourcing.dcb.api import (
     DcbSequencedEvent,
     DcbSubscription,
 )
-from eventsourcing.persistence import IntegrityError
+from eventsourcing.persistence import IntegrityError, Tracking
 
 
-class DcbRecorderTestCase(TestCase):
+class DcbRecorderTestCase[TRecorder: DcbRecorder](TestCase):
+    recorder: TRecorder
 
-    def _test_append_read(
-        self, recorder: DcbRecorder, initial_position: int = 0
-    ) -> None:
+    def test_append_read(self) -> None:
+        initial_position = self.recorder.head() or 0
+
         # Read all, expect no results.
-        read_response = recorder.read()
+        read_response = self.recorder.read()
         result = list(read_response)
-        self.assertEqual(initial_position, len(list(result)))
-        self.assertEqual(initial_position, read_response.head or 0)
+        self.assertEqual(0, len(list(result)))
 
-        self.assertEqual(read_response.head, recorder.head())
+        self.assertEqual(read_response.head, self.recorder.head())
 
         # Append one event.
         event1 = DcbEvent(
@@ -39,13 +39,13 @@ class DcbRecorderTestCase(TestCase):
             event_id=uuid4(),
             metadata={"correlation_id": str(uuid4())},
         )
-        position = recorder.append(events=[event1])
+        position = self.recorder.append(events=[event1])
 
         # Check the returned position is 1.
         self.assertEqual(1 + initial_position, position)
 
         # Read all, expect one event.
-        read_response = recorder.read(after=initial_position)
+        read_response = self.recorder.read(after=initial_position)
         result = list(read_response)
         self.assertEqual(1, len(result))
         self.assertEqual(event1.event_id, result[0].event.event_id)
@@ -53,16 +53,16 @@ class DcbRecorderTestCase(TestCase):
         self.assertEqual(event1.metadata, result[0].event.metadata)
         self.assertEqual(1 + initial_position, read_response.head)
 
-        self.assertEqual(read_response.head, recorder.head())
+        self.assertEqual(read_response.head, self.recorder.head())
 
         # Read all after 1, expect no events.
-        read_response = recorder.read(after=1 + initial_position)
+        read_response = self.recorder.read(after=1 + initial_position)
         result = list(read_response)
         self.assertEqual(0, len(result))
-        self.assertEqual(1 + initial_position, read_response.head)
+        self.assertEqual(None, read_response.head)
 
         # Read all limit 1, expect one event.
-        read_response = recorder.read(after=initial_position, limit=1)
+        read_response = self.recorder.read(after=initial_position, limit=1)
         result = list(read_response)
         self.assertEqual(1, len(result))
         self.assertEqual(event1.event_id, result[0].event.event_id)
@@ -71,14 +71,14 @@ class DcbRecorderTestCase(TestCase):
         self.assertEqual(1 + initial_position, read_response.head)
 
         # Read all limit 0, expect no events (and read_response.head is None).
-        read_response = recorder.read(limit=0)
+        read_response = self.recorder.read(limit=0)
         result = list(read_response)
         self.assertEqual(0, len(result))
         self.assertEqual(None, read_response.head)
 
         # Read events with type1, expect 1 event.
         query_type1 = DcbQuery(items=[DcbQueryItem(types=["type1"])])
-        read_response = recorder.read(query_type1, after=initial_position)
+        read_response = self.recorder.read(query_type1, after=initial_position)
         result = list(read_response)
         self.assertEqual(1, len(result))
         self.assertEqual(event1.event_id, result[0].event.event_id)
@@ -88,14 +88,14 @@ class DcbRecorderTestCase(TestCase):
 
         # Read events with type2, expect no events.
         query_type2 = DcbQuery(items=[DcbQueryItem(types=["type2"])])
-        read_response = recorder.read(query_type2, after=initial_position)
+        read_response = self.recorder.read(query_type2, after=initial_position)
         result = list(read_response)
         self.assertEqual(0, len(result))
         self.assertEqual(1 + initial_position, read_response.head)
 
         # Read events with tagX, expect one event.
         query_tag_x = DcbQuery(items=[DcbQueryItem(tags=["tagX"])])
-        read_response = recorder.read(query_tag_x, after=initial_position)
+        read_response = self.recorder.read(query_tag_x, after=initial_position)
         result = list(read_response)
         self.assertEqual(1, len(result))
         self.assertEqual(event1.event_id, result[0].event.event_id)
@@ -105,7 +105,7 @@ class DcbRecorderTestCase(TestCase):
 
         # Read events with tagY, expect no events.
         query_tag_y = DcbQuery(items=[DcbQueryItem(tags=["tagY"])])
-        read_response = recorder.read(query=query_tag_y, after=initial_position)
+        read_response = self.recorder.read(query=query_tag_y, after=initial_position)
         result = list(read_response)
         self.assertEqual(0, len(result), result)
         self.assertEqual(1 + initial_position, read_response.head)
@@ -114,7 +114,7 @@ class DcbRecorderTestCase(TestCase):
         query_type1_tag_x = DcbQuery(
             items=[DcbQueryItem(types=["type1"], tags=["tagX"])]
         )
-        read_response = recorder.read(query_type1_tag_x, after=initial_position)
+        read_response = self.recorder.read(query_type1_tag_x, after=initial_position)
         result = list(read_response)
         self.assertEqual(1, len(result))
         self.assertEqual(1 + initial_position, read_response.head)
@@ -123,7 +123,7 @@ class DcbRecorderTestCase(TestCase):
         query_type1_tag_y = DcbQuery(
             items=[DcbQueryItem(types=["type1"], tags=["tagY"])]
         )
-        read_response = recorder.read(query_type1_tag_y, after=initial_position)
+        read_response = self.recorder.read(query_type1_tag_y, after=initial_position)
         result = list(read_response)
         self.assertEqual(0, len(result))
         self.assertEqual(1 + initial_position, read_response.head)
@@ -132,7 +132,7 @@ class DcbRecorderTestCase(TestCase):
         query_type2_tag_x = DcbQuery(
             items=[DcbQueryItem(types=["type2"], tags=["tagX"])]
         )
-        read_response = recorder.read(query_type2_tag_x, after=initial_position)
+        read_response = self.recorder.read(query_type2_tag_x, after=initial_position)
         result = list(read_response)
         self.assertEqual(0, len(result))
         self.assertEqual(1 + initial_position, read_response.head)
@@ -152,13 +152,13 @@ class DcbRecorderTestCase(TestCase):
             event_id=uuid4(),
             metadata={},
         )
-        position = recorder.append(events=[event2, event3])
+        position = self.recorder.append(events=[event2, event3])
 
         # Check the returned position is 3
         self.assertEqual(3 + initial_position, position)
 
         # Read all, expect 3 events (in ascending order).
-        read_response = recorder.read(after=initial_position)
+        read_response = self.recorder.read(after=initial_position)
         result = list(read_response)
         self.assertEqual(3, len(result))
         self.assertEqual(event1.event_id, result[0].event.event_id)
@@ -172,8 +172,9 @@ class DcbRecorderTestCase(TestCase):
         self.assertEqual(event3.metadata, result[2].event.metadata)
         self.assertEqual(3 + initial_position, read_response.head)
 
+
         # Read all after 1, expect two events.
-        read_response = recorder.read(after=1 + initial_position)
+        read_response = self.recorder.read(after=1 + initial_position)
         result = list(read_response)
         self.assertEqual(2, len(result))
         self.assertEqual(event2.event_id, result[0].event.event_id)
@@ -182,47 +183,49 @@ class DcbRecorderTestCase(TestCase):
         self.assertEqual(event3.event_id, result[1].event.event_id)
         self.assertEqual(event3.data, result[1].event.data)
         self.assertEqual(event3.metadata, result[1].event.metadata)
-        self.assertEqual(3 + initial_position, read_response.head)
+        self.assertEqual(None, read_response.head)
 
         # Read all after 2, expect one event.
-        read_response = recorder.read(after=2 + initial_position)
+        read_response = self.recorder.read(after=2 + initial_position)
         result = list(read_response)
         self.assertEqual(1, len(result))
         self.assertEqual(event3.event_id, result[0].event.event_id)
         self.assertEqual(event3.data, result[0].event.data)
         self.assertEqual(event3.metadata, result[0].event.metadata)
-        self.assertEqual(3 + initial_position, read_response.head)
+        self.assertEqual(None, read_response.head)
 
         # Read all after 1, limit 1, expect one event.
-        read_response = recorder.read(after=1 + initial_position, limit=1)
+        read_response = self.recorder.read(after=1 + initial_position, limit=1)
         result = list(read_response)
         self.assertEqual(1, len(result))
         self.assertEqual(event2.event_id, result[0].event.event_id)
         self.assertEqual(event2.data, result[0].event.data)
         self.assertEqual(event2.metadata, result[0].event.metadata)
-        self.assertEqual(2 + initial_position, read_response.head)
+        self.assertEqual(None, read_response.head)
 
         # Read type1 after 1, expect no events.
-        read_response = recorder.read(query_type1, after=1 + initial_position)
+        read_response = self.recorder.read(query_type1, after=1 + initial_position)
         result = list(read_response)
         self.assertEqual(0, len(result))
-        self.assertEqual(3 + initial_position, read_response.head)
+        self.assertEqual(None, read_response.head)
 
         # Read tagX after 1, expect no events.
-        read_response = recorder.read(query_tag_x, after=1 + initial_position)
+        read_response = self.recorder.read(query_tag_x, after=1 + initial_position)
         result = list(read_response)
         self.assertEqual(0, len(result))
-        self.assertEqual(3 + initial_position, read_response.head)
+        self.assertEqual(None, read_response.head)
 
         # Read type1 and tagX after 1, expect no events.
-        read_response = recorder.read(query_type1_tag_x, after=1 + initial_position)
+        read_response = self.recorder.read(
+            query_type1_tag_x, after=1 + initial_position
+        )
         result = list(read_response)
         self.assertEqual(0, len(result))
-        self.assertEqual(3 + initial_position, read_response.head)
+        self.assertEqual(None, read_response.head)
 
         # Read events with tagA, expect two events.
         query_tag_a = DcbQuery(items=[DcbQueryItem(tags=["tagA"])])
-        read_response = recorder.read(query_tag_a, after=initial_position)
+        read_response = self.recorder.read(query_tag_a, after=initial_position)
         result = list(read_response)
         self.assertEqual(2, len(result))
         self.assertEqual(event2.event_id, result[0].event.event_id)
@@ -235,7 +238,7 @@ class DcbRecorderTestCase(TestCase):
 
         # Read events with tagA and tagB, expect one event.
         query_tag_a_and_b = DcbQuery(items=[DcbQueryItem(tags=["tagA", "tagB"])])
-        read_response = recorder.read(query_tag_a_and_b, after=initial_position)
+        read_response = self.recorder.read(query_tag_a_and_b, after=initial_position)
         result = list(read_response)
         self.assertEqual(1, len(result))
         self.assertEqual(event2.event_id, result[0].event.event_id)
@@ -250,7 +253,7 @@ class DcbRecorderTestCase(TestCase):
                 DcbQueryItem(tags=["tagC"]),
             ]
         )
-        read_response = recorder.read(query_tag_b_or_c, after=initial_position)
+        read_response = self.recorder.read(query_tag_b_or_c, after=initial_position)
         result = list(read_response)
         self.assertEqual(2, len(result))
         self.assertEqual(event2.event_id, result[0].event.event_id)
@@ -268,7 +271,7 @@ class DcbRecorderTestCase(TestCase):
                 DcbQueryItem(tags=["tagY"]),
             ]
         )
-        read_response = recorder.read(query_tag_x_or_y, after=initial_position)
+        read_response = self.recorder.read(query_tag_x_or_y, after=initial_position)
         result = list(read_response)
         self.assertEqual(1, len(result))
         self.assertEqual(event1.event_id, result[0].event.event_id)
@@ -280,7 +283,7 @@ class DcbRecorderTestCase(TestCase):
         query_type2_tag_a = DcbQuery(
             items=[DcbQueryItem(types=["type2"], tags=["tagA"])]
         )
-        read_response = recorder.read(query_type2_tag_a, after=initial_position)
+        read_response = self.recorder.read(query_type2_tag_a, after=initial_position)
         result = list(read_response)
         self.assertEqual(1, len(result))
         self.assertEqual(event2.event_id, result[0].event.event_id)
@@ -292,16 +295,18 @@ class DcbRecorderTestCase(TestCase):
         query_type2_tag_a = DcbQuery(
             items=[DcbQueryItem(types=["type2"], tags=["tagA"])]
         )
-        read_response = recorder.read(query_type2_tag_a, after=2 + initial_position)
+        read_response = self.recorder.read(
+            query_type2_tag_a, after=2 + initial_position
+        )
         result = list(read_response)
         self.assertEqual(0, len(result))
-        self.assertEqual(3 + initial_position, read_response.head)
+        self.assertEqual(None, read_response.head)
 
         # Read events with type2 and tagA, expect one event.
         query_type2_tag_a = DcbQuery(
             items=[DcbQueryItem(types=["type2"], tags=["tagA"])]
         )
-        read_response = recorder.read(query_type2_tag_a, after=initial_position)
+        read_response = self.recorder.read(query_type2_tag_a, after=initial_position)
         result = list(read_response)
         self.assertEqual(1, len(result))
         self.assertEqual(event2.event_id, result[0].event.event_id)
@@ -316,7 +321,7 @@ class DcbRecorderTestCase(TestCase):
                 DcbQueryItem(types=["type3"], tags=["tagC"]),
             ]
         )
-        read_response = recorder.read(
+        read_response = self.recorder.read(
             query_type2_tag_b_or_type3_tagc, after=initial_position
         )
         result = list(read_response)
@@ -336,7 +341,7 @@ class DcbRecorderTestCase(TestCase):
                 DcbQueryItem(types=["type2"], tags=["tagB"]),
             ]
         )
-        read_response = recorder.read(
+        read_response = self.recorder.read(
             query_type3_tag_c_or_type2_tag_b, after=initial_position
         )
         result = list(read_response)
@@ -349,85 +354,132 @@ class DcbRecorderTestCase(TestCase):
         self.assertEqual(event3.metadata, result[1].event.metadata)
         self.assertEqual(3 + initial_position, read_response.head)
 
+        # Read backwards from end, expect 3 events.
+        read_response = self.recorder.read(backwards=True)
+        result = list(read_response)
+        self.assertEqual(3, len(result))
+        self.assertEqual(event3.event_id, result[0].event.event_id)
+        self.assertEqual(event3.data, result[0].event.data)
+        self.assertEqual(event3.metadata, result[0].event.metadata)
+        self.assertEqual(event2.event_id, result[1].event.event_id)
+        self.assertEqual(event2.data, result[1].event.data)
+        self.assertEqual(event2.metadata, result[1].event.metadata)
+        self.assertEqual(event1.event_id, result[2].event.event_id)
+        self.assertEqual(event1.data, result[2].event.data)
+        self.assertEqual(event1.metadata, result[2].event.metadata)
+        self.assertEqual(3, read_response.head)
+
+        # Read backwards from end, limit 1, expect 3 events.
+        read_response = self.recorder.read(backwards=True, limit=1)
+        result = list(read_response)
+        self.assertEqual(1, len(result))
+        self.assertEqual(event3.event_id, result[0].event.event_id)
+        self.assertEqual(event3.data, result[0].event.data)
+        self.assertEqual(event3.metadata, result[0].event.metadata)
+        self.assertEqual(None, read_response.head)
+
+        # Read backwards from one before end, expect 2 events.
+        read_response = self.recorder.read(backwards=True, after=position)
+        result = list(read_response)
+        self.assertEqual(2, len(result))
+        self.assertEqual(event2.event_id, result[0].event.event_id)
+        self.assertEqual(event2.data, result[0].event.data)
+        self.assertEqual(event2.metadata, result[0].event.metadata)
+        self.assertEqual(event1.event_id, result[1].event.event_id)
+        self.assertEqual(event1.data, result[1].event.data)
+        self.assertEqual(event1.metadata, result[1].event.metadata)
+        self.assertEqual(position - 1, read_response.head)
+
+        # Read backwards from two before end, expect 1 events.
+        read_response = self.recorder.read(backwards=True, after=position - 1)
+        result = list(read_response)
+        self.assertEqual(1, len(result))
+        self.assertEqual(event1.event_id, result[0].event.event_id)
+        self.assertEqual(event1.data, result[0].event.data)
+        self.assertEqual(event1.metadata, result[0].event.metadata)
+        self.assertEqual(position - 2, read_response.head)
+
         # Append must fail if recorded events match condition.
         event4 = DcbEvent(type="type4", data=b"data4", event_id=uuid4(), metadata={})
 
         # Fail because condition matches all.
         new = [event4]
         with self.assertRaises(IntegrityError):
-            recorder.append(new, DcbAppendCondition())
+            self.recorder.append(new, DcbAppendCondition())
 
         # Fail because condition matches all after 1.
         with self.assertRaises(IntegrityError):
-            recorder.append(new, DcbAppendCondition(after=1))
+            self.recorder.append(new, DcbAppendCondition(after=1))
 
         # Fail because condition matches type1.
         with self.assertRaises(IntegrityError):
-            recorder.append(new, DcbAppendCondition(query_type1))
+            self.recorder.append(new, DcbAppendCondition(query_type1))
 
         # Fail because condition matches type2 after 1.
         with self.assertRaises(IntegrityError):
-            recorder.append(new, DcbAppendCondition(query_type2, after=1))
+            self.recorder.append(new, DcbAppendCondition(query_type2, after=1))
 
         # Fail because condition matches tagX.
         with self.assertRaises(IntegrityError):
-            recorder.append(new, DcbAppendCondition(query_tag_x))
+            self.recorder.append(new, DcbAppendCondition(query_tag_x))
 
         # Fail because condition matches tagA after 1.
         with self.assertRaises(IntegrityError):
-            recorder.append(new, DcbAppendCondition(query_tag_a, after=1))
+            self.recorder.append(new, DcbAppendCondition(query_tag_a, after=1))
 
         # Fail because condition matches type1 and tagX.
         with self.assertRaises(IntegrityError):
-            recorder.append(new, DcbAppendCondition(query_type1_tag_x))
+            self.recorder.append(new, DcbAppendCondition(query_type1_tag_x))
 
         # Fail because condition matches type2 and tagA after 1.
         with self.assertRaises(IntegrityError):
-            recorder.append(new, DcbAppendCondition(query_type2_tag_a, after=1))
+            self.recorder.append(new, DcbAppendCondition(query_type2_tag_a, after=1))
 
         # Fail because condition matches tagA and tagB.
         with self.assertRaises(IntegrityError):
-            recorder.append(new, DcbAppendCondition(query_tag_a_and_b))
+            self.recorder.append(new, DcbAppendCondition(query_tag_a_and_b))
 
         # Fail because condition matches tagB or tagC.
         with self.assertRaises(IntegrityError):
-            recorder.append(new, DcbAppendCondition(query_tag_b_or_c))
+            self.recorder.append(new, DcbAppendCondition(query_tag_b_or_c))
 
         # Fail because condition matches tagX or tagY.
         with self.assertRaises(IntegrityError):
-            recorder.append(new, DcbAppendCondition(query_tag_x_or_y))
+            self.recorder.append(new, DcbAppendCondition(query_tag_x_or_y))
 
         # Fail because condition matches with type2 and tagB, or with type3 and tagC.
         with self.assertRaises(IntegrityError):
-            recorder.append(new, DcbAppendCondition(query_type2_tag_b_or_type3_tagc))
+            self.recorder.append(
+                new, DcbAppendCondition(query_type2_tag_b_or_type3_tagc)
+            )
 
         # Can append after 3.
-        recorder.append(new)
+        self.recorder.append(new)
 
         # Can append match type_n.
         query_type_n = DcbQuery(items=[DcbQueryItem(types=["typeN"])])
-        recorder.append(new, DcbAppendCondition(query_type_n))
+        self.recorder.append(new, DcbAppendCondition(query_type_n))
 
         # Can append match tagY.
-        recorder.append(new, DcbAppendCondition(query_tag_y))
+        self.recorder.append(new, DcbAppendCondition(query_tag_y))
 
         # Can append match type1 after 1.
-        recorder.append(
+        self.recorder.append(
             new, DcbAppendCondition(query_type1, after=1 + initial_position)
         )
 
         # Can append match tagX after 1.
-        recorder.append(
+        self.recorder.append(
             new, DcbAppendCondition(query_tag_x, after=1 + initial_position)
         )
 
         # Can append match type1 and tagX after 1.
-        recorder.append(
+        self.recorder.append(
             new, DcbAppendCondition(query_type1_tag_x, after=1 + initial_position)
         )
 
         # Can append match tagX, after 1.
-        recorder.append(
+        self.recorder.append(
             new, DcbAppendCondition(query_tag_x, after=1 + initial_position)
         )
 
@@ -458,7 +510,7 @@ class DcbRecorderTestCase(TestCase):
             metadata={},
         )
 
-        recorder.append(
+        self.recorder.append(
             events=[student_registered],
             condition=DcbAppendCondition(
                 fail_if_events_match=DcbQuery(
@@ -471,7 +523,7 @@ class DcbRecorderTestCase(TestCase):
                 after=3,
             ),
         )
-        recorder.append(
+        self.recorder.append(
             events=[course_registered],
             condition=DcbAppendCondition(
                 fail_if_events_match=DcbQuery(
@@ -480,7 +532,7 @@ class DcbRecorderTestCase(TestCase):
                 after=3,
             ),
         )
-        recorder.append(
+        self.recorder.append(
             events=[student_joined_course],
             condition=DcbAppendCondition(
                 fail_if_events_match=DcbQuery(
@@ -490,7 +542,7 @@ class DcbRecorderTestCase(TestCase):
             ),
         )
 
-        read_response = recorder.read(after=initial_position)
+        read_response = self.recorder.read(after=initial_position)
         result = list(read_response)
         self.assertEqual(13, len(result))
         self.assertEqual(result[-3].event.type, student_registered.type)
@@ -504,7 +556,7 @@ class DcbRecorderTestCase(TestCase):
         self.assertEqual(result[-1].event.tags, student_joined_course.tags)
         self.assertEqual(13 + initial_position, read_response.head)
 
-        read_response = recorder.read(
+        read_response = self.recorder.read(
             query=DcbQuery(
                 items=[DcbQueryItem(tags=student_registered.tags)],
             ),
@@ -513,7 +565,7 @@ class DcbRecorderTestCase(TestCase):
         self.assertEqual(2, len(list(read_response)))
         self.assertEqual(13 + initial_position, read_response.head)
 
-        read_response = recorder.read(
+        read_response = self.recorder.read(
             query=DcbQuery(
                 items=[DcbQueryItem(tags=course_registered.tags)],
             ),
@@ -522,7 +574,7 @@ class DcbRecorderTestCase(TestCase):
         self.assertEqual(2, len(list(read_response)))
         self.assertEqual(13 + initial_position, read_response.head)
 
-        read_response = recorder.read(
+        read_response = self.recorder.read(
             query=DcbQuery(
                 items=[DcbQueryItem(tags=student_joined_course.tags)],
             ),
@@ -531,34 +583,34 @@ class DcbRecorderTestCase(TestCase):
         self.assertEqual(1, len(list(read_response)))
         self.assertEqual(13 + initial_position, read_response.head)
 
-        read_response = recorder.read(
+        read_response = self.recorder.read(
             query=DcbQuery(
                 items=[DcbQueryItem(tags=student_registered.tags)],
             ),
             after=2 + initial_position,
         )
         self.assertEqual(2, len(list(read_response)))
-        self.assertEqual(13 + initial_position, read_response.head)
+        self.assertEqual(None, read_response.head)
 
-        read_response = recorder.read(
+        read_response = self.recorder.read(
             query=DcbQuery(
                 items=[DcbQueryItem(tags=course_registered.tags)],
             ),
             after=2 + initial_position,
         )
         self.assertEqual(2, len(list(read_response)))
-        self.assertEqual(13 + initial_position, read_response.head)
+        self.assertEqual(None, read_response.head)
 
-        read_response = recorder.read(
+        read_response = self.recorder.read(
             query=DcbQuery(
                 items=[DcbQueryItem(tags=student_joined_course.tags)],
             ),
             after=2 + initial_position,
         )
         self.assertEqual(1, len(list(read_response)))
-        self.assertEqual(13 + initial_position, read_response.head)
+        self.assertEqual(None, read_response.head)
 
-        read_response = recorder.read(
+        read_response = self.recorder.read(
             query=DcbQuery(
                 items=[DcbQueryItem(tags=student_registered.tags)],
             ),
@@ -566,9 +618,9 @@ class DcbRecorderTestCase(TestCase):
             limit=1,
         )
         self.assertEqual(1, len(list(read_response)))
-        self.assertEqual(11 + initial_position, read_response.head)
+        self.assertEqual(None, read_response.head)
 
-        read_response = recorder.read(
+        read_response = self.recorder.read(
             query=DcbQuery(
                 items=[DcbQueryItem(tags=course_registered.tags)],
             ),
@@ -576,9 +628,9 @@ class DcbRecorderTestCase(TestCase):
             limit=1,
         )
         self.assertEqual(1, len(list(read_response)))
-        self.assertEqual(12 + initial_position, read_response.head)
+        self.assertEqual(None, read_response.head)
 
-        read_response = recorder.read(
+        read_response = self.recorder.read(
             query=DcbQuery(
                 items=[DcbQueryItem(tags=student_joined_course.tags)],
             ),
@@ -586,7 +638,7 @@ class DcbRecorderTestCase(TestCase):
             limit=1,
         )
         self.assertEqual(1, len(list(read_response)))
-        self.assertEqual(13 + initial_position, read_response.head)
+        self.assertEqual(None, read_response.head)
 
         consistency_boundary = DcbQuery(
             items=[
@@ -600,7 +652,7 @@ class DcbRecorderTestCase(TestCase):
                 ),
             ]
         )
-        read_response = recorder.read(
+        read_response = self.recorder.read(
             query=consistency_boundary,
             after=initial_position,
         )
@@ -641,9 +693,8 @@ class DcbRecorderTestCase(TestCase):
         #     )
         # print("Conflict detected:", datetime.datetime.now() - started)
 
-    def _test_append_subscribe(
-        self, recorder: DcbRecorder, initial_position: int = 0
-    ) -> None:
+    def test_append_subscribe(self) -> None:
+        initial_position = self.recorder.head() or 0
         # Append one event.
         event1 = DcbEvent(
             type="type1",
@@ -652,11 +703,11 @@ class DcbRecorderTestCase(TestCase):
             event_id=uuid4(),
             metadata={"correlation_id": str(uuid4())},
         )
-        position1 = recorder.append(events=[event1])
-        self.assertEqual(1 + initial_position, position1)
+        position1 = self.recorder.append(events=[event1])
+        self.assertEqual(1, position1)
 
         # Start subscription.
-        with recorder.subscribe(after=initial_position) as subscription:
+        with self.recorder.subscribe(after=initial_position) as subscription:
             sequenced1 = next(subscription)
             self.assertEqual(position1, sequenced1.position)
             self.assertEqual(event1.event_id, sequenced1.event.event_id)
@@ -674,12 +725,30 @@ class DcbRecorderTestCase(TestCase):
                 event_id=uuid4(),
                 metadata={},
             )
-            position2 = recorder.append(events=[event2])
+            position2 = self.recorder.append(events=[event2])
             self.assertEqual(2 + initial_position, position2)
 
             self.assertTrue(thread.has_received.wait(timeout=1))
             assert thread.received_event is not None  # for mypy
             self.assertEqual(position2, thread.received_event.position)
+
+    def test_insert_tracking(self) -> None:
+        max_tracking_id = self.recorder.max_tracking_id("some-context")
+        self.assertIsNone(max_tracking_id)
+        self.recorder.insert_tracking(
+            Tracking(context_name="some-context", notification_id=2)
+        )
+        max_tracking_id = self.recorder.max_tracking_id("some-context")
+        self.assertEqual(2, max_tracking_id)
+        self.recorder.append(
+            events=[],
+            tracking=Tracking(
+                context_name="some-context",
+                notification_id=4,
+            ),
+        )
+        max_tracking_id = self.recorder.max_tracking_id("some-context")
+        self.assertEqual(4, max_tracking_id)
 
 
 class EnsureSubscriptionBlockAndReceive(threading.Thread):

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import contextlib
-import os
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from copy import deepcopy
@@ -33,7 +32,6 @@ from eventsourcing.persistence import (
     Notification,
     StreamEventMapper,
     Tracking,
-    TrackingRecorder,
     Transcoder,
 )
 from eventsourcing.types import (
@@ -55,6 +53,8 @@ from eventsourcing.utils import (
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Self
+
+    from eventsourcing.dcb.api import TrackingRecorder
 
 
 class Cache[KT, VT]:
@@ -651,36 +651,29 @@ class AbstractApplicationSubscription[TEnvelope: EventEnvelopeProtocol[Any]](
 
 
 class BoundedContext:
-    context_name: str
-    env: ClassVar[dict[str, str]] = {}
+    context_name: ClassVar[str]
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         if "context_name" not in cls.__dict__:
             cls.context_name = cls.__name__
+        if "env" in cls.__dict__:
+            msg = f"Setting 'env' on {cls} is deprecated"
+            raise ProgrammingError(msg)
 
     def __init__(self, *, env: EnvType | None = None, context_name: str | None = None):
-        self.context_name = context_name or type(self).context_name
-        self.env = self.construct_env(name=self.context_name, env=env)  # type: ignore[misc]
+        self.environment = self.construct_environment(
+            name=context_name or self.context_name, env=env
+        )
 
-    def construct_env(self, *, name: str, env: EnvType | None = None) -> Environment:
+    def construct_environment(
+        self, *, name: str, env: EnvType | None = None
+    ) -> Environment:
         """
         Gathers environment attributes, prioritising given attributes over operating
         system environment variables over environment attributes defined on the class.
         """
-        # Start with environment variables defined on the class.
-        _env = dict(type(self).env)
-
-        # Override with environment variables defined in the OS environment.
-        _env.update(os.environ)
-
-        # Override with the given environment variables.
-        if env is not None:
-            _env.update(env)
-        _env.update(os.environ)
-        if env is not None:
-            _env.update(env)
-        return Environment(name, _env)
+        return Environment.with_os_environ(name, env)
 
 
 class SupportsTranscoding[TDecision](ABC):
@@ -782,11 +775,6 @@ class AggregatesApplication[
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         # Set the 'is snapshotting enabled' environment variable.
-        if cls.is_snapshotting_enabled or cls.snapshotting_intervals:
-            if "env" not in cls.__dict__:
-                cls.env = {}
-            if "IS_SNAPSHOTTING_ENABLED" not in cls.env:
-                cls.env["IS_SNAPSHOTTING_ENABLED"] = "y"
 
     def __init__(self, *, env: EnvType | None = None, context_name: str | None = None):
         """Initialises an application with an
@@ -799,7 +787,7 @@ class AggregatesApplication[
         """
         super().__init__(env=env, context_name=context_name)
         self.closing = Event()
-        self.factory = self.construct_factory(self.env)
+        self.factory = self.construct_factory(self.environment)
         self.mapper = self.construct_mapper()
         self.recorder = self.construct_recorder()
         self.events = self.construct_event_store()
@@ -823,12 +811,12 @@ class AggregatesApplication[
         return self._notification_log
 
     def construct_factory(
-        self, env: Environment | EnvType | None = None
+        self, environment: Environment
     ) -> InfrastructureFactory[TrackingRecorder]:
         """Constructs an :class:`~eventsourcing.persistence.InfrastructureFactory`
         for use by the application.
         """
-        return InfrastructureFactory.construct(env)
+        return InfrastructureFactory.construct(environment)
 
     def construct_mapper(self) -> StreamEventMapper[TDecision]:
         """Constructs a :class:`~eventsourcing.persistence.Mapper`
@@ -877,18 +865,20 @@ class AggregatesApplication[
 
     def construct_repository(self) -> Repository[TDecision]:
         """Constructs a :py:class:`Repository` for use by the application."""
-        cache_maxsize_envvar = self.env.get(self.AGGREGATE_CACHE_MAXSIZE)
+        cache_maxsize_envvar = self.environment.get(self.AGGREGATE_CACHE_MAXSIZE)
         cache_maxsize = int(cache_maxsize_envvar) if cache_maxsize_envvar else None
         return Repository[TDecision](
             event_store=self.events,
             snapshot_store=self.snapshots,
             cache_maxsize=cache_maxsize,
-            fastforward=strtobool(self.env.get(self.AGGREGATE_CACHE_FASTFORWARD, "y")),
+            fastforward=strtobool(
+                self.environment.get(self.AGGREGATE_CACHE_FASTFORWARD, "y")
+            ),
             fastforward_skipping=strtobool(
-                self.env.get(self.AGGREGATE_CACHE_FASTFORWARD_SKIPPING, "n")
+                self.environment.get(self.AGGREGATE_CACHE_FASTFORWARD_SKIPPING, "n")
             ),
             deepcopy_from_cache=strtobool(
-                self.env.get(self.DEEPCOPY_FROM_AGGREGATE_CACHE, "y")
+                self.environment.get(self.DEEPCOPY_FROM_AGGREGATE_CACHE, "y")
             ),
         )
 

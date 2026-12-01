@@ -9,6 +9,8 @@ from types import ModuleType
 from typing import override
 from unittest.case import TestCase
 
+from umadb.testing import umadb_server
+
 import eventsourcing
 from eventsourcing.tests.persistence import tmpfile_uris
 from eventsourcing.tests.postgres_utils import drop_tables
@@ -27,6 +29,8 @@ class TestDocs(TestCase):
         self.os_environ_copy = os.environ.copy()
         self.orig_main = sys.modules["__main__"]
         self.original_sigint_handler = signal.getsignal(signal.SIGINT)
+
+        self.umadb_url = self.enterContext(umadb_server())
 
         # Then, later...
 
@@ -260,6 +264,10 @@ class TestDocs(TestCase):
                         num_code_lines += 1
                 else:
                     line = ""
+
+                if "http://127.0.0.1:50051" in line:
+                    line = line.replace("http://127.0.0.1:50051", self.umadb_url)
+
                 lines.append(line)
                 # if orig_line.strip():
                 last_line = orig_line

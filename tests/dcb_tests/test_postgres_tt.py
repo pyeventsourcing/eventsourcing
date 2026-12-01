@@ -6,24 +6,28 @@ from unittest import TestCase
 from uuid import uuid4
 
 from eventsourcing.dcb.api import DcbAppendCondition, DcbEvent, DcbQuery, DcbQueryItem
+from eventsourcing.dcb.persistence import DcbInfrastructureFactory
 from eventsourcing.dcb.postgres_tt import (
     PostgresDcbRecorderTT,
     PostgresDcbSubscription,
-    PostgresTTDcbFactory,
 )
 from eventsourcing.dcb.tests import DcbRecorderTestCase
 from eventsourcing.errors import ProgrammingError
 from eventsourcing.postgres import PostgresDatastore
 from eventsourcing.tests.postgres_utils import drop_tables
-from tests.dcb_tests.test_dcb import ConcurrentAppendTestCase, WithPostgres
+from eventsourcing.utils import Environment
+from tests.dcb_tests.test_dcb import DcbConcurrentAppendTestCase, WithPostgres
 
 
-class TestPostgresDcbRecorderTT(DcbRecorderTestCase, WithPostgres):
+class TestPostgresDcbRecorderTT(
+    DcbRecorderTestCase[PostgresDcbRecorderTT], WithPostgres[PostgresDcbRecorderTT]
+):
     postgres_dcb_recorder_class = PostgresDcbRecorderTT
     pool_size = 2  # +1 for the subscription listen thread
 
+    @override
     def test_append_read(self) -> None:
-        self._test_append_read(self.recorder)
+        super().test_append_read()
 
         # Cover case of query with no tags not being supported.
         with self.assertRaises(ProgrammingError) as cm:
@@ -31,8 +35,9 @@ class TestPostgresDcbRecorderTT(DcbRecorderTestCase, WithPostgres):
 
         self.assertIn("Unsupported query", str(cm.exception))
 
+    @override
     def test_append_subscribe(self) -> None:
-        self._test_append_subscribe(self.recorder)
+        super().test_append_subscribe()
 
         # Also check subscription loop when select_limit is reached in pull loop.
         event = DcbEvent(
@@ -96,24 +101,27 @@ class TestPostgresTTDcbFactory(TestCase):
         drop_tables()
 
     def test_factory(self) -> None:
-        env = {
-            "PERSISTENCE_MODULE": "eventsourcing.postgres",
-            "POSTGRES_DBNAME": "eventsourcing",
-            "POSTGRES_HOST": "127.0.0.1",
-            "POSTGRES_USER": "eventsourcing",
-            "POSTGRES_PASSWORD": "eventsourcing",
-        }
-        factory = PostgresTTDcbFactory(env=env)
+        env = Environment(
+            env={
+                "PERSISTENCE_MODULE": "eventsourcing.dcb.postgres_tt",
+                "POSTGRES_DBNAME": "eventsourcing",
+                "POSTGRES_HOST": "127.0.0.1",
+                "POSTGRES_USER": "eventsourcing",
+                "POSTGRES_PASSWORD": "eventsourcing",
+            }
+        )
+        factory = DcbInfrastructureFactory.construct(environment=env)
 
         # create table is false
         factory.env["CREATE_TABLE"] = "f"
         recorder = factory.dcb_recorder()
+        self.assertIsInstance(recorder, PostgresDcbRecorderTT)
         with self.assertRaises(ProgrammingError):
             recorder.read()
 
 
 class TestPostgresDcbRecorderTTCommitOrderVsInsertOrder(
-    ConcurrentAppendTestCase, WithPostgres
+    DcbConcurrentAppendTestCase, WithPostgres[PostgresDcbRecorderTT]
 ):
     postgres_dcb_recorder_class = PostgresDcbRecorderTT
 
@@ -122,3 +130,6 @@ class TestPostgresDcbRecorderTTCommitOrderVsInsertOrder(
 
     def test_fail_condition_is_effective(self) -> None:
         self._test_fail_condition_is_effective(self.recorder)
+
+
+del DcbRecorderTestCase

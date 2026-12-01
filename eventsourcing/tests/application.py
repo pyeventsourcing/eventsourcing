@@ -200,7 +200,9 @@ class ApplicationTestCase(TestCase):
         self.assertEqual(MyAggregatesApplication2.context_name, my_context_name)
 
         self.assertEqual(
-            pydantic.AggregatesApplication(context_name=my_context_name).context_name,
+            pydantic.AggregatesApplication(
+                context_name=my_context_name
+            ).environment.name,
             my_context_name,
         )
 
@@ -224,20 +226,19 @@ class ApplicationTestCase(TestCase):
             AggregatesApplication(
                 env={"PERSISTENCE_MODULE": "eventsourcing.application"}
             )
-        self.assertEqual(
+        self.assertIn(
+            "Found 0 InfrastructureFactory classes in "
+            "'eventsourcing.application', expected 1:",
             cm.exception.args[0],
-            "Found 0 infrastructure factory classes in "
-            "'eventsourcing.application', expected 1.",
         )
 
         with self.assertRaises(InfrastructureFactoryError) as cm:
             AggregatesApplication(
                 env={"PERSISTENCE_MODULE": "eventsourcing.application:Application"}
             )
-        self.assertEqual(
+        self.assertIn(
             "Failed to resolve persistence module topic: "
-            "'eventsourcing.application:Application' from "
-            "environment variable 'PERSISTENCE_MODULE'",
+            "'eventsourcing.application:Application'",
             cm.exception.args[0],
         )
 

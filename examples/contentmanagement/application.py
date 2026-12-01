@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any
 from uuid import NAMESPACE_URL, uuid5
 
 from eventsourcing.application import (
@@ -19,7 +19,7 @@ PageDetailsType = dict[str, str | Any]
 
 
 class ContentManagement(AggregatesApplication):
-    env: ClassVar[dict[str, str]] = {"CONTENTMANAGEMENT_COMPRESSOR_TOPIC": "gzip"}
+    # env: ClassVar[dict[str, str]] = {"CONTENTMANAGEMENT_COMPRESSOR_TOPIC": "gzip"}
     # snapshotting_intervals: ClassVar[dict[type[MutableOrImmutableAggregate], int]] = {
     #     Page: 5
     # }

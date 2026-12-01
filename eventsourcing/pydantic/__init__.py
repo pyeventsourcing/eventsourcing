@@ -5,6 +5,7 @@ from eventsourcing.pydantic.application import (
     AggregatesApplication,
     AggregatesApplicationPolicy,
     DcbApplication,
+    DcbApplicationPolicy,
     ProcessApplication,
 )
 from eventsourcing.pydantic.immutable import (
@@ -39,6 +40,7 @@ __all__ = [
     "AggregatesApplicationPolicy",
     "CommandSlice",
     "DcbApplication",
+    "DcbApplicationPolicy",
     "Decision",
     "EnduringObject",
     "Group",

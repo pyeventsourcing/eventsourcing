@@ -94,7 +94,7 @@ def test_recorder_insert_events_1(
     env: str, num_events: int, benchmark: BenchmarkFixture
 ) -> None:
     factory = InfrastructureFactory[Any].construct(
-        env=Environment(name="benchmark", env=envs[env])
+        environment=Environment(name="benchmark", env=envs[env])
     )
     recorder = factory.application_recorder()
 
@@ -127,7 +127,7 @@ def test_recorder_insert_events_2(
     env: str, num_events: int, benchmark: BenchmarkFixture
 ) -> None:
     factory = InfrastructureFactory[Any].construct(
-        env=Environment(name="benchmark", env=envs[env])
+        environment=Environment(name="benchmark", env=envs[env])
     )
     recorder = factory.application_recorder()
 
@@ -163,7 +163,7 @@ def test_recorder_insert_events_100(
     env: str, num_events: int, benchmark: BenchmarkFixture
 ) -> None:
     factory = InfrastructureFactory[Any].construct(
-        env=Environment(name="benchmark", env=envs[env])
+        environment=Environment(name="benchmark", env=envs[env])
     )
     recorder = factory.application_recorder()
 
@@ -199,7 +199,7 @@ def test_recorder_select_events(
     env: str, num_events: int, benchmark: BenchmarkFixture
 ) -> None:
     factory = InfrastructureFactory[Any].construct(
-        env=Environment(name="benchmark", env=envs[env])
+        environment=Environment(name="benchmark", env=envs[env])
     )
     recorder = factory.application_recorder()
 

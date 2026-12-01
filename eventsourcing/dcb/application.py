@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import TYPE_CHECKING, Any, ClassVar, overload, override
+from typing import TYPE_CHECKING, Any, overload, override
 
 from eventsourcing.application import (
     AbstractApplicationSubscription,
@@ -87,11 +87,9 @@ class BasicDcbApplication(
     ClosingContextManager,
     BoundedContext,
 ):
-    env: ClassVar[dict[str, str]] = {"PERSISTENCE_MODULE": "eventsourcing.dcb.popo"}
-
     def __init__(self, *, env: EnvType | None = None, context_name: str | None = None):
         super().__init__(env=env, context_name=context_name)
-        self.factory = DcbInfrastructureFactory.construct(self.env)
+        self.factory = DcbInfrastructureFactory.construct(self.environment)
         self.recorder = self.factory.dcb_recorder()
 
     @override
@@ -156,7 +154,7 @@ class DcbApplication[TDecision](
                 after=gt,
             ),
             mapper=self.mapper,
-            context_name=self.context_name,
+            context_name=self.environment.name,
         )
 
 
@@ -164,11 +162,14 @@ class DcbRepository[TDecision]:
     def __init__(self, eventstore: DcbEventStore[TDecision]):
         self.eventstore = eventstore
 
-    def save(self, p: Perspective[TDecision]) -> int:
+    def save(
+        self, p: Perspective[TDecision] | None, tracking: Tracking | None = None
+    ) -> int:
         return self.eventstore.append(
-            events=p.collect_events(),
-            cb=p.consistency_boundary(),
-            after=p.last_known_position,
+            events=() if p is None else p.collect_events(),
+            cb=None if p is None else p.consistency_boundary(),
+            after=None if p is None else p.last_known_position,
+            tracking=tracking,
         )
 
     def get[TState: EnduringObject[Any]](
@@ -202,9 +203,7 @@ class DcbRepository[TDecision]:
         cb = [Selector[TDecision](tags=[id_]) for id_ in ids]
         objs: dict[str, EnduringObject[TDecision] | None] = {}
         for obj_id, obj_cls in zip(ids, classes, strict=True):
-            new_obj = obj_cls.__new__(  # pyrefly: ignore [bad-argument-count, bad-specialization]
-                obj_cls
-            )
+            new_obj = obj_cls.__new__(obj_cls)
             new_obj.id = obj_id
             objs[obj_id] = new_obj
         event_counts: dict[str, int] = defaultdict(int)

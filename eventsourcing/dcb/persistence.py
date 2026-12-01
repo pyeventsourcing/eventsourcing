@@ -20,9 +20,10 @@ from eventsourcing.persistence import (
     Queue,
     ShutDown,
     TaggedEventMapper,
+    Tracking,
 )
 from eventsourcing.types import SelectorProtocol, TaggedEventProtocol
-from eventsourcing.utils import get_topic
+from eventsourcing.utils import Environment, get_topic
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -40,9 +41,8 @@ class DcbEventStore[TDecision]:
             SelectorProtocol[TDecision] | Sequence[SelectorProtocol[TDecision]] | None
         ) = None,
         after: int | None = None,
+        tracking: Tracking | None = None,
     ) -> int:
-        if len(events) == 0:
-            return 0
         condition = (
             None
             if cb is None and after is None
@@ -54,6 +54,7 @@ class DcbEventStore[TDecision]:
         return self.recorder.append(
             events=[self.mapper.to_dcb_event(e) for e in events],
             condition=condition,
+            tracking=tracking,
         )
 
     def read(
@@ -63,11 +64,13 @@ class DcbEventStore[TDecision]:
         ) = None,
         *,
         after: int | None = None,
+        limit: int | None = None,
     ) -> DcbEventStoreReadResponse[TDecision]:
         query = self._cb_to_dcb_query(cb)
         read_response = self.recorder.read(
             query=query,
             after=after,
+            limit=limit,
         )
         return DcbEventStoreReadResponse(read_response, self.mapper)
 
@@ -114,6 +117,13 @@ class NotFoundError(Exception):
 
 
 class DcbInfrastructureFactory(BaseInfrastructureFactory, ABC):
+    @override
+    @classmethod
+    def set_defaults(cls, env: Environment) -> None:
+        super().set_defaults(env)
+        if env.get(cls.PERSISTENCE_MODULE) is None:
+            env[cls.PERSISTENCE_MODULE] = "eventsourcing.dcb.popo"
+
     @abstractmethod
     def dcb_recorder(self) -> DcbRecorder:
         pass  # pragma: no cover

@@ -11,7 +11,7 @@ from psycopg.sql import SQL, Identifier
 
 from eventsourcing.application import AggregatesApplication
 from eventsourcing.dcb.application import DcbApplication
-from eventsourcing.dcb.popo import InMemoryDcbRecorder
+from eventsourcing.dcb.popo import POPODcbRecorder
 from eventsourcing.dcb.postgres_tt import (
     DB_FUNCTION_NAME_DCB_CONDITIONAL_APPEND_TT,
     DB_FUNCTION_NAME_DCB_UNCONDITIONAL_APPEND_TT,
@@ -219,7 +219,7 @@ def count_events(app: EnrolmentInterface) -> int:
         elif isinstance(recorder, UmaDbDcbRecorder):
             count = recorder.umadb.head() or 0
         else:
-            assert isinstance(recorder, InMemoryDcbRecorder)
+            assert isinstance(recorder, POPODcbRecorder)
             count = len(recorder.events)
     else:
         msg = f"TODO implement counting rows for app type: {type(app)}"

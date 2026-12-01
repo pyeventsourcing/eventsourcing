@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from itertools import islice
 import contextlib
 from copy import deepcopy
 from typing import TYPE_CHECKING, override
@@ -16,16 +17,15 @@ from eventsourcing.dcb.persistence import (
     DcbInfrastructureFactory,
     DcbListenNotifySubscription,
 )
-from eventsourcing.errors import ProgrammingError
-from eventsourcing.persistence import IntegrityError
-from eventsourcing.popo import POPOFactory, POPORecorder
+from eventsourcing.persistence import IntegrityError, Tracking
+from eventsourcing.popo import POPOFactory, POPOTrackingRecorder
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
     from threading import Event
 
 
-class InMemoryDcbRecorder(DcbRecorder, POPORecorder):
+class POPODcbRecorder(DcbRecorder, POPOTrackingRecorder):
     def __init__(self) -> None:
         super().__init__()
         self.events: list[DcbSequencedEvent] = []
@@ -42,16 +42,26 @@ class InMemoryDcbRecorder(DcbRecorder, POPORecorder):
         self,
         query: DcbQuery | None = None,
         *,
+        backwards: bool = False,
         after: int | None = None,
         limit: int | None = None,
     ) -> DcbReadResponse:
         query = query or DcbQuery()
+        if after is None:
+            start = None
+        elif backwards is False:
+            start = after + 1
+        else:
+            start = after - 1
+
         with self._database_lock:
+            all_events = reversed(self.events) if backwards else self.events
             events_generator = (
                 event
-                for event in self.events
-                if (after is None or event.position > after)
-                and (
+                for event in all_events
+                if (start is None or (
+                    event.position <= start if backwards else event.position >= start)
+                ) and (
                     not query.items
                     or any(
                         (not item.types or event.event.type in item.types)
@@ -61,25 +71,33 @@ class InMemoryDcbRecorder(DcbRecorder, POPORecorder):
                 )
             )
 
-            events = []
-            for i, event in enumerate(events_generator):
-                if limit is not None and i >= limit:
-                    break
-                events.append(deepcopy(event))
-            if limit is None:
+            events = [deepcopy(event) for event in islice(events_generator, limit)]
+
+            head = None
+            if limit is None and start is None:
                 head = self.events[-1].position if self.events else None
-            else:
-                head = events[-1].position if events else None
+            elif backwards is False:
+                if start is not None and start >= 2:
+                    head = None
+                elif limit is not None:
+                    head = events[-1].position if events else None
+                elif start is not None and start < 2:
+                    head = self.events[-1].position if self.events else None
+            elif limit is not None:
+                head = None
+            elif start is not None:
+                head = max(0, min(start, self.events[-1].position)) if self.events else None
+
             # TODO: Change the previous few lines to actually be an iterator.
             return SimpleDcbReadResponse(iter(events), head)
 
     @override
     def append(
-        self, events: Sequence[DcbEvent], condition: DcbAppendCondition | None = None
+        self,
+        events: Sequence[DcbEvent],
+        condition: DcbAppendCondition | None = None,
+        tracking: Tracking | None = None,
     ) -> int:
-        if len(events) == 0:
-            msg = "Should be at least one event. Avoid this elsewhere"
-            raise ProgrammingError(msg)
         with self._database_lock:
             if condition is not None:
                 read_response = self.read(
@@ -93,15 +111,21 @@ class InMemoryDcbRecorder(DcbRecorder, POPORecorder):
                     pass
                 else:
                     raise IntegrityError(condition)
-            self.events.extend(
-                DcbSequencedEvent(
-                    position=next(self.position_sequence),
-                    event=deepcopy(event),
+            if tracking is not None:
+                self._assert_tracking_uniqueness(tracking)
+                self._insert_tracking(tracking)
+            if events:
+                sequenced_events = (
+                    DcbSequencedEvent(
+                        position=next(self.position_sequence),
+                        event=deepcopy(event),
+                    )
+                    for event in events
                 )
-                for event in events
-            )
-            self._notify_listeners()
-            return self.events[-1].position
+                self.events.extend(sequenced_events)
+                self._notify_listeners()
+                return self.events[-1].position
+            return 0
 
     def _position_sequence_generator(self) -> Iterator[int]:
         position = 1
@@ -130,10 +154,10 @@ class InMemoryDcbRecorder(DcbRecorder, POPORecorder):
             listener.set()
 
 
-class InMemorySubscription(DcbListenNotifySubscription[InMemoryDcbRecorder]):
+class InMemorySubscription(DcbListenNotifySubscription[POPODcbRecorder]):
     def __init__(
         self,
-        recorder: InMemoryDcbRecorder,
+        recorder: POPODcbRecorder,
         query: DcbQuery | None = None,
         after: int | None = None,
     ) -> None:
@@ -149,7 +173,6 @@ class InMemorySubscription(DcbListenNotifySubscription[InMemoryDcbRecorder]):
 class SimpleDcbReadResponse(DcbReadResponse):
     def __init__(self, events: Iterator[DcbSequencedEvent], head: int | None = None):
         self.events = events
-        self._head_was_given = head is not None
         self._head = head
 
     @property
@@ -159,10 +182,7 @@ class SimpleDcbReadResponse(DcbReadResponse):
 
     @override
     def __next__(self) -> DcbSequencedEvent:
-        event = next(self.events)
-        if not self._head_was_given:  # pragma: no cover
-            self._head = event.position
-        return event
+        return next(self.events)
 
     # def next_batch(self) -> list[DcbSequencedEvent]:
     #     """
@@ -184,11 +204,11 @@ class SimpleDcbReadResponse(DcbReadResponse):
     #     return result
 
 
-class InMemoryDcbFactory(POPOFactory, DcbInfrastructureFactory):
+class POPODcbFactory(POPOFactory, DcbInfrastructureFactory):
 
     @override
     def dcb_recorder(self) -> DcbRecorder:
-        return InMemoryDcbRecorder()
+        return POPODcbRecorder()
 
     @override
     def close(self) -> None:

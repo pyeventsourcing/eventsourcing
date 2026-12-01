@@ -25,6 +25,7 @@ from psycopg_pool.abc import (
 )
 from typing_extensions import TypeVar
 
+from eventsourcing.dcb.api import TrackingRecorder
 from eventsourcing.domain import NIL_UUID
 from eventsourcing.errors import (
     DatabaseError,
@@ -48,9 +49,8 @@ from eventsourcing.persistence import (
     ProcessRecorder,
     StoredEvent,
     Tracking,
-    TrackingRecorder,
 )
-from eventsourcing.utils import Environment, EnvType, resolve_topic, retry, strtobool
+from eventsourcing.utils import Environment, resolve_topic, retry, strtobool
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Sequence
@@ -1209,7 +1209,7 @@ class BasePostgresFactory(BaseInfrastructureFactory):
     POSTGRES_ENABLE_DB_FUNCTIONS = "POSTGRES_ENABLE_DB_FUNCTIONS"
     CREATE_TABLE = "CREATE_TABLE"
 
-    def __init__(self, env: Environment | EnvType | None):
+    def __init__(self, env: Environment):
         super().__init__(env)
         dbname = self.env.get(self.POSTGRES_DBNAME)
         if dbname is None:

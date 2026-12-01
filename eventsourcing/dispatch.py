@@ -57,7 +57,9 @@ class singledispatchmethod[T](_singledispatchmethod[T]):  # noqa: N801
             raise
 
     @override
-    def __get__[S](self, obj: S, cls: type[S] | None = None) -> Callable[..., T]:
+    def __get__[S](  # pyrefly: ignore[bad-override]
+        self, obj: S, cls: type[S] | None = None
+    ) -> Callable[..., T]:
         if self.deferred_registrations:
             with self.deferred_registrations_lock:
                 for deferred_callable in self.deferred_registrations:

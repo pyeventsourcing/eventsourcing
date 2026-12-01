@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from concurrent.futures.thread import ThreadPoolExecutor
-from typing import override
+from typing import TYPE_CHECKING, override
 from uuid import uuid4
 
 from eventsourcing.dataclasses import Transcoder
@@ -11,7 +11,6 @@ from eventsourcing.persistence import (
     ProcessRecorder,
     StoredEvent,
     StreamEventMapper,
-    TrackingRecorder,
 )
 from eventsourcing.popo import (
     POPOAggregateRecorder,
@@ -29,6 +28,9 @@ from eventsourcing.tests.persistence import (
 )
 from eventsourcing.timestamp import datetime_now_with_tzinfo
 from eventsourcing.utils import Environment, get_topic
+
+if TYPE_CHECKING:
+    from eventsourcing.dcb.api import TrackingRecorder
 
 
 class TestPOPOAggregateRecorder(AggregateRecorderTestCase):

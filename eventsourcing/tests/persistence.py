@@ -19,6 +19,7 @@ from eventsourcing import dataclasses, msgspec
 from eventsourcing.cipher import AESCipher
 from eventsourcing.compressor import ZlibCompressor
 from eventsourcing.dataclasses.legacy import Transcoding
+from eventsourcing.dcb.api import TrackingRecorder
 from eventsourcing.domain import (
     StreamEvent,
     TaggedEvent,
@@ -38,7 +39,6 @@ from eventsourcing.persistence import (
     StreamEventMapper,
     TaggedEventMapper,
     Tracking,
-    TrackingRecorder,
     Transcoder,
 )
 from eventsourcing.timestamp import datetime_now_with_tzinfo

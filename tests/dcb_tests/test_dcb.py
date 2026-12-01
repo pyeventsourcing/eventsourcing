@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from threading import Event, Thread
 from time import sleep
-from typing import TYPE_CHECKING, Any, override
+from typing import TYPE_CHECKING, Any, ClassVar, override
 from unittest import TestCase
 from uuid import uuid4
 
@@ -19,7 +19,7 @@ from eventsourcing.dcb.api import (
     DcbSubscription,
 )
 from eventsourcing.errors import ProgrammingError
-from eventsourcing.persistence import IntegrityError
+from eventsourcing.persistence import IntegrityError, Tracking
 from eventsourcing.postgres import PostgresDatastore, PostgresRecorder
 from eventsourcing.tests.postgres_utils import drop_tables
 from eventsourcing.utils import Environment
@@ -125,6 +125,7 @@ class TestDcbSubscription(TestCase):
                 self,
                 events: Sequence[DcbEvent],
                 condition: DcbAppendCondition | None = None,
+                tracking: Tracking | None = None,
             ) -> int:
                 raise NotImplementedError
 
@@ -133,6 +134,7 @@ class TestDcbSubscription(TestCase):
                 self,
                 query: DcbQuery | None = None,
                 *,
+                backwards: bool = False,
                 after: int | None = None,
                 limit: int | None = None,
             ) -> DcbReadResponse:
@@ -140,6 +142,14 @@ class TestDcbSubscription(TestCase):
 
             @override
             def head(self) -> int | None:
+                raise NotImplementedError
+
+            @override
+            def insert_tracking(self, tracking: Tracking) -> None:
+                raise NotImplementedError
+
+            @override
+            def max_tracking_id(self, context_name: str) -> int | None:
                 raise NotImplementedError
 
         class MySubscription(DcbSubscription[MyRecorder]):
@@ -163,8 +173,9 @@ class TestDcbSubscription(TestCase):
         self.assertEqual(s, iter(s))
 
 
-class WithPostgres(TestCase):
-    postgres_dcb_recorder_class: type[PostgresDcbRecorderTT | PostgresDcbRecorderTS]
+class WithPostgres[TRecorder: PostgresDcbRecorderTT | PostgresDcbRecorderTS](TestCase):
+    recorder: TRecorder
+    postgres_dcb_recorder_class: type[TRecorder]
     pool_size: int = 1
 
     @override
@@ -208,10 +219,10 @@ class TestDcbPostgresFactory(TestCase):
         self.assertIsInstance(recorder, PostgresRecorder)
 
 
-class ConcurrentAppendTestCase(TestCase):
+class DcbConcurrentAppendTestCase(TestCase):
     insert_num = 10000
 
-    def _test_commit_vs_insert_order(self, event_store: DcbRecorder) -> None:
+    def _test_commit_vs_insert_order(self, recorder: DcbRecorder) -> None:
         race_started = Event()
 
         tag1 = str(uuid4())
@@ -225,7 +236,7 @@ class ConcurrentAppendTestCase(TestCase):
         def append_stack(stack: list[DcbEvent]) -> None:
             try:
                 race_started.wait()
-                event_store.append(stack)
+                recorder.append(stack)
             except Exception as e:
                 errors.append(e)
 
@@ -246,7 +257,7 @@ class ConcurrentAppendTestCase(TestCase):
             raise errors[0]
 
         # sleep(1)  # Added to make eventsourcing-axon tests work.
-        sequenced_events = list(event_store.read())
+        sequenced_events = list(recorder.read())
         positions_for_tag1 = [
             s.position for s in sequenced_events if tag1 in s.event.tags
         ]
@@ -357,7 +368,7 @@ def test_recorder_append_one_event(
         return (events,), dict[Any, Any]()
 
     class Context:
-        position: int = 0
+        position: ClassVar[int] = 0
 
     def func(events: list[DcbEvent]) -> None:
         Context.position = eventstore.append(
@@ -383,7 +394,7 @@ def test_recorder_append_ten_events(
         return (events,), dict[Any, Any]()
 
     class Context:
-        position: int = 0
+        position: ClassVar[int] = 0
 
     def func(events: list[DcbEvent]) -> None:
         Context.position = eventstore.append(

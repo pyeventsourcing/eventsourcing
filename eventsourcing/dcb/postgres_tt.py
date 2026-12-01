@@ -22,11 +22,11 @@ from eventsourcing.dcb.persistence import (
 from eventsourcing.dcb.popo import SimpleDcbReadResponse
 from eventsourcing.domain import NIL_UUID
 from eventsourcing.errors import ProgrammingError
-from eventsourcing.persistence import IntegrityError, InternalError
+from eventsourcing.persistence import IntegrityError, InternalError, Tracking
 from eventsourcing.postgres import (
     BasePostgresFactory,
     PostgresDatastore,
-    PostgresRecorder,
+    PostgresTrackingRecorder,
 )
 
 if TYPE_CHECKING:
@@ -314,7 +314,7 @@ SQL_EXPLAIN = SQL("EXPLAIN")
 SQL_EXPLAIN_ANALYZE = SQL("EXPLAIN (ANALYZE, BUFFERS, VERBOSE)")
 
 
-class PostgresDcbRecorderTT(DcbRecorder, PostgresRecorder):
+class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
     def __init__(
         self,
         datastore: PostgresDatastore,
@@ -400,6 +400,7 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresRecorder):
         self,
         query: DcbQuery | None = None,
         *,
+        backwards: bool = False,
         after: int | None = None,
         limit: int | None = None,
     ) -> DcbReadResponse:
@@ -419,6 +420,7 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresRecorder):
         curs: Cursor[DictRow],
         query: DcbQuery | None = None,
         *,
+        backwards: bool = False,
         after: int | None = None,
         limit: int | None = None,
         return_head: bool = True,
@@ -512,63 +514,79 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresRecorder):
 
     @override
     def append(
-        self, events: Sequence[DcbEvent], condition: DcbAppendCondition | None = None
+        self,
+        events: Sequence[DcbEvent],
+        condition: DcbAppendCondition | None = None,
+        tracking: Tracking | None = None,
     ) -> int:
-        assert len(events) > 0
+
+        if condition is None and tracking is None and not events:
+            return 0
+
         psycopg_dcb_events = self.construct_psycopg_dcb_events(events)
 
         # Do single-statement "unconditional append".
-        if condition is None:
-            with self.datastore.cursor() as curs:
-                return self._unconditional_append(curs, psycopg_dcb_events)
+        needs_transaction = (tracking and events) or (
+            events
+            and condition
+            and not self.all_query_items_have_tags(condition.fail_if_events_match)
+        )
+        with (
+            self.datastore.transaction(commit=True)
+            if needs_transaction
+            else self.datastore.cursor()
+        ) as curs:
+            if tracking:
+                self._insert_tracking(curs, tracking)
+            if events:
+                if condition is None:
+                    return self._unconditional_append(curs, psycopg_dcb_events)
+                if self.all_query_items_have_tags(condition.fail_if_events_match):
+                    # Do single-statement "conditional append".
+                    psycopg_dcb_query_items = self.construct_psycopg_query_items(
+                        condition.fail_if_events_match.items
+                    )
+                    self.execute(
+                        curs,
+                        self.sql_conditional_append,
+                        {
+                            "query_items": psycopg_dcb_query_items,
+                            "after": condition.after,
+                            "events": psycopg_dcb_events,
+                        },
+                        explain=False,
+                    )
+                    row = curs.fetchone()
+                    if row is None:
+                        raise IntegrityError
 
-        if self.all_query_items_have_tags(condition.fail_if_events_match):
-            # Do single-statement "conditional append".
-            psycopg_dcb_query_items = self.construct_psycopg_query_items(
-                condition.fail_if_events_match.items
-            )
-            with self.datastore.cursor() as curs:
-                self.execute(
-                    curs,
-                    self.sql_conditional_append,
-                    {
-                        "query_items": psycopg_dcb_query_items,
-                        "after": condition.after,
-                        "events": psycopg_dcb_events,
-                    },
-                    explain=False,
+                    return row[DB_FUNCTION_NAME_DCB_CONDITIONAL_APPEND_TT]
+
+                # Do separate "read" and "append" operations in a transaction.
+
+                # Lock the table in exclusive mode (readers can still read) to ensure
+                # nothing else will execute an append condition statement until after
+                # we have finished inserting new events, whilst expecting that others
+                # are playing by the same game. By the way, this is how optimistic
+                # locking works.
+                if self.datastore.lock_timeout:
+                    curs.execute(self.sql_set_local_lock_timeout)
+                curs.execute(self.sql_lock_table)
+
+                # Check the append condition.
+                failed, _ = self._read(
+                    curs=curs,
+                    query=condition.fail_if_events_match,
+                    after=condition.after,
+                    limit=1,
+                    return_head=False,
                 )
-                row = curs.fetchone()
-                if row is None:
-                    raise IntegrityError
+                if failed:
+                    raise IntegrityError(failed)
 
-                return row[DB_FUNCTION_NAME_DCB_CONDITIONAL_APPEND_TT]
-
-        # Do separate "read" and "append" operations in a transaction.
-        with self.datastore.transaction(commit=True) as curs:
-
-            # Lock the table in exclusive mode (readers can still read) to ensure
-            # nothing else will execute an append condition statement until after
-            # we have finished inserting new events, whilst expecting that others
-            # are playing by the same game. By the way, this is how optimistic
-            # locking works.
-            if self.datastore.lock_timeout:
-                curs.execute(self.sql_set_local_lock_timeout)
-            curs.execute(self.sql_lock_table)
-
-            # Check the append condition.
-            failed, _ = self._read(
-                curs=curs,
-                query=condition.fail_if_events_match,
-                after=condition.after,
-                limit=1,
-                return_head=False,
-            )
-            if failed:
-                raise IntegrityError(failed)
-
-            # If okay, then do an "unconditional append".
-            return self._unconditional_append(curs, psycopg_dcb_events)
+                # If okay, then do an "unconditional append".
+                return self._unconditional_append(curs, psycopg_dcb_events)
+            return 0
 
     def _unconditional_append(
         self, curs: Cursor[DictRow], psycopg_dcb_events: list[PsycopgDcbEvent]
@@ -723,4 +741,5 @@ class PostgresTTDcbFactory(
         return recorder
 
 
+del BasePostgresFactory
 del DcbInfrastructureFactory
