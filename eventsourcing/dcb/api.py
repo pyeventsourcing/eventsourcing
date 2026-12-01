@@ -40,7 +40,7 @@ class DcbEvent:
     data: bytes
     tags: list[str] = field(default_factory=list)
     event_id: UUID
-    metadata: dict[str, str]
+    metadata: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
