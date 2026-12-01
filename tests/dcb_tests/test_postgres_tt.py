@@ -5,7 +5,7 @@ from typing import override
 from unittest import TestCase
 from uuid import uuid4
 
-from eventsourcing.dcb.api import DcbAppendCondition, DcbEvent, DcbQuery, DcbQueryItem
+from eventsourcing.dcb.api import DcbAppendCondition, DcbEvent
 from eventsourcing.dcb.persistence import DcbInfrastructureFactory
 from eventsourcing.dcb.postgres_tt import (
     PostgresDcbRecorderTT,
@@ -28,12 +28,6 @@ class TestPostgresDcbRecorderTT(
     @override
     def test_append_read(self) -> None:
         super().test_append_read()
-
-        # Cover case of query with no tags not being supported.
-        with self.assertRaises(ProgrammingError) as cm:
-            self.recorder.read(DcbQuery(items=[DcbQueryItem(types=["t1", "t2"])]))
-
-        self.assertIn("Unsupported query", str(cm.exception))
 
     @override
     def test_append_subscribe(self) -> None:

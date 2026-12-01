@@ -21,7 +21,6 @@ from eventsourcing.dcb.persistence import (
 )
 from eventsourcing.dcb.popo import SimpleDcbReadResponse
 from eventsourcing.domain import NIL_UUID
-from eventsourcing.errors import ProgrammingError
 from eventsourcing.persistence import IntegrityError, InternalError, Tracking
 from eventsourcing.postgres import (
     BasePostgresFactory,
@@ -80,6 +79,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS {id_cover_type_index} ON
 {schema}.{events_table} (id) INCLUDE (type)
 """)
 
+DB_INDEX_TYPE_ID = SQL("""
+CREATE INDEX IF NOT EXISTS {type_id_index} ON
+{schema}.{events_table} (type, id)
+""")
+
 DB_TABLE_DCB_TAGS = SQL("""
 CREATE TABLE IF NOT EXISTS {schema}.{tags_table} (
     tag text,
@@ -98,76 +102,132 @@ CREATE INDEX IF NOT EXISTS {tag_main_id_index} ON
 {schema}.{tags_table} (tag, main_id)
 """)
 
-SQL_SELECT_ALL = SQL("""
-SELECT * FROM {schema}.{events_table}
-WHERE id > COALESCE(%(after)s, 0)
-ORDER BY id ASC
-LIMIT COALESCE(%(limit)s, 9223372036854775807)
-""")
-
-SQL_SELECT_EVENTS_BY_TYPE = SQL("""
-SELECT * FROM {schema}.{events_table}
-WHERE type = %(event_type)s
-AND id > COALESCE(%(after)s, 0)
-ORDER BY id ASC
-LIMIT COALESCE(%(limit)s, 9223372036854775807)
-""")
-
 SQL_SELECT_MAX_ID = SQL("""
 SELECT MAX(id) FROM {schema}.{events_table}
 """)
 
-SQL_SELECT_BY_TAGS = SQL("""
-WITH query_items AS (
-    SELECT * FROM unnest(
+# 1. Select all events (used for empty query or query containing a wildcard item).
+SQL_SELECT_ALL = SQL("""
+SELECT * FROM {schema}.{events_table}
+WHERE id {op} COALESCE(%(after)s, {default_after})
+ORDER BY id {direction}
+LIMIT COALESCE(%(limit)s, 9223372036854775807)
+""")
+
+# 2. Fast path for untagged type-only queries (1 or more types across 1 or more items).
+# Uses LATERAL per distinct type so PostgreSQL performs bounded index scans on (type, id).
+SQL_SELECT_BY_TYPES = SQL("""
+WITH candidate_ids AS (
+    SELECT m.id
+    FROM unnest(%(event_types)s::text[]) AS ut(allowed_type)
+    JOIN LATERAL (
+        SELECT e.id
+        FROM {schema}.{events_table} e
+        WHERE e.type = ut.allowed_type
+          AND e.id {op} COALESCE(%(after)s, {default_after})
+        ORDER BY e.id {direction}
+        LIMIT COALESCE(%(limit)s, 9223372036854775807)
+    ) m ON true
+),
+limited_ids AS (
+    SELECT id
+    FROM candidate_ids
+    ORDER BY id {direction}
+    LIMIT COALESCE(%(limit)s, 9223372036854775807)
+)
+SELECT e.*
+FROM {schema}.{events_table} e
+JOIN limited_ids l ON l.id = e.id
+ORDER BY e.id {direction}
+""")
+
+# 3. Fast path for 1 query item with 1 tag (and 0..N types).
+# Walks (tag, main_id) directly in ASC or DESC order without GROUP BY materialization.
+SQL_SELECT_SINGLE_TAG = SQL("""
+WITH filtered_ids AS (
+    SELECT t.main_id AS id
+    FROM {schema}.{tags_table} t
+    JOIN {schema}.{events_table} m ON m.id = t.main_id
+    WHERE t.tag = %(tag)s
+      AND t.main_id {op} COALESCE(%(after)s, {default_after})
+      AND (
+          cardinality(%(allowed_types)s::text[]) = 0
+          OR m.type = ANY(%(allowed_types)s::text[])
+      )
+    ORDER BY t.main_id {direction}
+    LIMIT COALESCE(%(limit)s, 9223372036854775807)
+)
+SELECT e.*
+FROM {schema}.{events_table} e
+JOIN filtered_ids f ON f.id = e.id
+ORDER BY e.id {direction}
+""")
+
+# 4. General DCB query supporting mixed tagged items, multi-tag items, and untagged type items.
+SQL_SELECT_DCB_GENERAL = SQL("""
+WITH raw_items AS (
+    SELECT ordinality, types, tags
+    FROM unnest(
         %(query_items)s::{schema}.{query_item_type}[]
     ) WITH ORDINALITY
 ),
-initial_matches AS (
+tagged_matches AS (
     SELECT
-        t.main_id,
-        qi.ordinality,
-        t.tag,
-        qi.tags AS required_tags,
-        qi.types AS allowed_types
-    FROM query_items qi
+        t.main_id AS id,
+        ri.types AS allowed_types
+    FROM raw_items ri
     JOIN {schema}.{tags_table} t
-      ON t.tag = ANY(qi.tags)
-   WHERE t.main_id > COALESCE(%(after)s, 0)
+      ON t.tag = ANY(ri.tags)
+    WHERE cardinality(ri.tags) > 0
+      AND t.main_id {op} COALESCE(%(after)s, {default_after})
+    GROUP BY t.main_id, ri.ordinality, ri.tags, ri.types
+    HAVING COUNT(DISTINCT t.tag) = cardinality(ri.tags)
 ),
-matched_groups AS (
-    SELECT
-        main_id,
-        ordinality,
-        COUNT(DISTINCT tag) AS matched_tag_count,
-        array_length(required_tags, 1) AS required_tag_count,
-        allowed_types
-    FROM initial_matches
-    GROUP BY main_id, ordinality, required_tag_count, allowed_types
-),
-qualified_ids AS (
-    SELECT main_id, allowed_types
-    FROM matched_groups
-    WHERE matched_tag_count = required_tag_count
-),
-filtered_ids AS (
-    SELECT m.id
-    FROM {schema}.{events_table} m
-    JOIN qualified_ids q ON q.main_id = m.id
+qualified_tagged_ids AS (
+    SELECT tm.id
+    FROM tagged_matches tm
+    JOIN {schema}.{events_table} m ON m.id = tm.id
     WHERE
-        m.id > COALESCE(%(after)s, 0)
+        m.id {op} COALESCE(%(after)s, {default_after})
         AND (
-            array_length(q.allowed_types, 1) IS NULL
-            OR array_length(q.allowed_types, 1) = 0
-            OR m.type = ANY(q.allowed_types)
+            cardinality(tm.allowed_types) IS NULL
+            OR cardinality(tm.allowed_types) = 0
+            OR m.type = ANY(tm.allowed_types)
         )
-    ORDER BY m.id ASC
+),
+untagged_types AS (
+    SELECT DISTINCT unnest(types) AS allowed_type
+    FROM raw_items
+    WHERE (cardinality(tags) IS NULL OR cardinality(tags) = 0)
+      AND cardinality(types) > 0
+),
+qualified_untagged_ids AS (
+    SELECT m.id
+    FROM untagged_types ut
+    JOIN LATERAL (
+        SELECT e.id
+        FROM {schema}.{events_table} e
+        WHERE e.type = ut.allowed_type
+          AND e.id {op} COALESCE(%(after)s, {default_after})
+        ORDER BY e.id {direction}
+        LIMIT COALESCE(%(limit)s, 9223372036854775807)
+    ) m ON true
+),
+candidate_ids AS (
+    SELECT id FROM qualified_tagged_ids
+    UNION
+    SELECT id FROM qualified_untagged_ids
+),
+limited_ids AS (
+    SELECT id
+    FROM candidate_ids
+    ORDER BY id {direction}
     LIMIT COALESCE(%(limit)s, 9223372036854775807)
 )
-SELECT *
-FROM {schema}.{events_table}  m
-WHERE m.id IN (SELECT id FROM filtered_ids)
-ORDER BY m.id ASC;
+SELECT e.*
+FROM {schema}.{events_table} e
+JOIN limited_ids l ON l.id = e.id
+ORDER BY e.id {direction}
 """)
 
 
@@ -192,7 +252,7 @@ BEGIN
         RETURNING id, tags
     ),
     expanded_tags AS (
-        SELECT ins.id AS main_id, tag
+        SELECT DISTINCT ins.id AS main_id, tag
         FROM inserted ins,
              unnest(ins.tags) AS tag
     ),
@@ -220,84 +280,116 @@ CREATE OR REPLACE FUNCTION {schema}.{conditional_append}(
 ) RETURNS SETOF bigint
 LANGUAGE plpgsql AS $$
 DECLARE
-    conflict_exists boolean;
+    conflict_exists boolean := false;
 BEGIN
     -- Step 0: Lock table in exclusive mode (reads can still read)
     SET LOCAL lock_timeout = '{lock_timeout}s';
     LOCK TABLE {schema}.{events_table} IN EXCLUSIVE MODE;
 
-    -- Step 1: Check for conflicts
-    WITH query_items_cte AS (
-        SELECT * FROM unnest(query_items) WITH ORDINALITY
-    ),
-    initial_matches AS (
-        SELECT
-            t.main_id,
-            qi.ordinality,
-            t.tag,
-            qi.tags AS required_tags,
-            qi.types AS allowed_types
-        FROM query_items_cte qi
-        JOIN {schema}.{tags_table} t
-          ON t.tag = ANY(qi.tags)
-        WHERE t.main_id > COALESCE(after_id, 0)
-    ),
-    matched_groups AS (
-        SELECT
-            main_id,
-            ordinality,
-            COUNT(DISTINCT tag) AS matched_tag_count,
-            array_length(required_tags, 1) AS required_tag_count,
-            allowed_types
-        FROM initial_matches
-        GROUP BY main_id, ordinality, required_tag_count, allowed_types
-    ),
-    qualified_ids AS (
-        SELECT main_id, allowed_types
-        FROM matched_groups
-        WHERE matched_tag_count = required_tag_count
-    ),
-    filtered_ids AS (
-        SELECT m.id
-        FROM {schema}.{events_table} m
-        JOIN qualified_ids q ON q.main_id = m.id
-        WHERE
-            m.id > COALESCE(after_id, 0)
-            AND (
-                array_length(q.allowed_types, 1) IS NULL
-                OR array_length(q.allowed_types, 1) = 0
-                OR m.type = ANY(q.allowed_types)
-            )
-        LIMIT 1
-    )
-    SELECT EXISTS (SELECT 1 FROM filtered_ids)
-    INTO conflict_exists;
+    -- Step 1: Check for conflicts across all DCB query shapes
+    IF COALESCE(cardinality(query_items), 0) = 0
+       OR EXISTS (
+           SELECT 1
+           FROM unnest(query_items) qi
+           WHERE COALESCE(cardinality(qi.tags), 0) = 0
+             AND COALESCE(cardinality(qi.types), 0) = 0
+       )
+    THEN
+        -- Empty DcbQuery() or wildcard DcbQueryItem() matches ANY event after after_id.
+        SELECT EXISTS (
+            SELECT 1
+            FROM {schema}.{events_table} e
+            WHERE e.id > COALESCE(after_id, 0)
+            LIMIT 1
+        )
+        INTO conflict_exists;
+
+    ELSE
+        -- Check both tagged items and untagged type-only items.
+        WITH raw_items AS (
+            SELECT ordinality, types, tags
+            FROM unnest(query_items) WITH ORDINALITY
+        ),
+        tagged_matches AS (
+            SELECT
+                t.main_id AS id,
+                ri.types AS allowed_types
+            FROM raw_items ri
+            JOIN {schema}.{tags_table} t
+              ON t.tag = ANY(ri.tags)
+            WHERE cardinality(ri.tags) > 0
+              AND t.main_id > COALESCE(after_id, 0)
+            GROUP BY t.main_id, ri.ordinality, ri.tags, ri.types
+            HAVING COUNT(DISTINCT t.tag) = cardinality(ri.tags)
+        ),
+        qualified_tagged_ids AS (
+            SELECT m.id
+            FROM tagged_matches tm
+            JOIN {schema}.{events_table} m ON m.id = tm.id
+            WHERE
+                m.id > COALESCE(after_id, 0)
+                AND (
+                    cardinality(tm.allowed_types) IS NULL
+                    OR cardinality(tm.allowed_types) = 0
+                    OR m.type = ANY(tm.allowed_types)
+                )
+            LIMIT 1
+        ),
+        untagged_types AS (
+            SELECT DISTINCT unnest(types) AS allowed_type
+            FROM raw_items
+            WHERE (cardinality(tags) IS NULL OR cardinality(tags) = 0)
+              AND cardinality(types) > 0
+        ),
+        qualified_untagged_ids AS (
+            SELECT m.id
+            FROM untagged_types ut
+            JOIN LATERAL (
+                SELECT e.id
+                FROM {schema}.{events_table} e
+                WHERE e.type = ut.allowed_type
+                  AND e.id > COALESCE(after_id, 0)
+                ORDER BY e.id ASC
+                LIMIT 1
+            ) m ON true
+            LIMIT 1
+        )
+        SELECT EXISTS (
+            SELECT 1 FROM qualified_tagged_ids
+            UNION ALL
+            SELECT 1 FROM qualified_untagged_ids
+        )
+        INTO conflict_exists;
+    END IF;
 
     -- Step 2: Insert if no conflicts
     IF NOT conflict_exists THEN
-        RETURN QUERY
-        WITH new_data AS (
-            SELECT * FROM unnest(new_events)
-        ),
-        inserted AS (
-            INSERT INTO {schema}.{events_table} (type, data, tags, event_id, metadata)
-            SELECT type, data, tags, event_id, metadata
-            FROM new_data
-            RETURNING id, tags
-        ),
-        expanded_tags AS (
-            SELECT ins.id AS main_id, tag
-            FROM inserted ins,
-                 unnest(ins.tags) AS tag
-        ),
-        tag_insert AS (
-            INSERT INTO {schema}.{tags_table} (tag, main_id)
-            SELECT tag, main_id
-            FROM expanded_tags
-        )
-        SELECT MAX(id) FROM inserted;
-        NOTIFY {channel};
-
+        IF COALESCE(cardinality(new_events), 0) = 0 THEN
+            RETURN QUERY SELECT 0::bigint;
+        ELSE
+            RETURN QUERY
+            WITH new_data AS (
+                SELECT * FROM unnest(new_events)
+            ),
+            inserted AS (
+                INSERT INTO {schema}.{events_table} (type, data, tags, event_id, metadata)
+                SELECT type, data, tags, event_id, metadata
+                FROM new_data
+                RETURNING id, tags
+            ),
+            expanded_tags AS (
+                SELECT DISTINCT ins.id AS main_id, tag
+                FROM inserted ins,
+                     unnest(ins.tags) AS tag
+            ),
+            tag_insert AS (
+                INSERT INTO {schema}.{tags_table} (tag, main_id)
+                SELECT tag, main_id
+                FROM expanded_tags
+            )
+            SELECT MAX(id) FROM inserted;
+            NOTIFY {channel};
+        END IF;
     END IF;
 
     -- If conflict exists, return empty result
@@ -306,12 +398,20 @@ END
 $$;
 """)
 
-
-SQL_SET_LOCAL_LOCK_TIMEOUT = SQL("SET LOCAL lock_timeout = '{lock_timeout}s'")
-SQL_LOCK_TABLE = SQL("LOCK TABLE {schema}.{events_table} IN EXCLUSIVE MODE")
-
 SQL_EXPLAIN = SQL("EXPLAIN")
 SQL_EXPLAIN_ANALYZE = SQL("EXPLAIN (ANALYZE, BUFFERS, VERBOSE)")
+
+_FORWARD_SQL_KWARGS = {
+    "op": SQL(">"),
+    "default_after": SQL("0"),
+    "direction": SQL("ASC"),
+}
+
+_BACKWARD_SQL_KWARGS = {
+    "op": SQL("<"),
+    "default_after": SQL("9223372036854775807"),
+    "direction": SQL("DESC"),
+}
 
 
 class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
@@ -327,12 +427,14 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
         self.channel_name = self.events_table_name.replace(".", "_")
         self.tags_table_name = events_table_name + "_tt_tag"
         self.index_name_id_cover_type = self.events_table_name + "_idx_id_type"
+        self.index_name_type_id = self.events_table_name + "_idx_type_id"
         self.index_name_tag_main_id = self.tags_table_name + "_idx_tag_main_id"
 
         # Check identifier lengths.
         self.check_identifier_length(self.events_table_name)
         self.check_identifier_length(self.tags_table_name)
         self.check_identifier_length(self.index_name_id_cover_type)
+        self.check_identifier_length(self.index_name_type_id)
         self.check_identifier_length(self.index_name_tag_main_id)
         self.check_identifier_length(DB_TYPE_NAME_DCB_EVENT_TT)
         self.check_identifier_length(DB_TYPE_NAME_DCB_QUERY_ITEM_TT)
@@ -351,6 +453,7 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
             "event_type": Identifier(DB_TYPE_NAME_DCB_EVENT_TT),
             "query_item_type": Identifier(DB_TYPE_NAME_DCB_QUERY_ITEM_TT),
             "id_cover_type_index": Identifier(self.index_name_id_cover_type),
+            "type_id_index": Identifier(self.index_name_type_id),
             "tag_main_id_index": Identifier(self.index_name_tag_main_id),
             "unconditional_append": Identifier(
                 DB_FUNCTION_NAME_DCB_UNCONDITIONAL_APPEND_TT
@@ -368,6 +471,7 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
                 self.format(DB_TYPE_DCB_QUERY_ITEM),
                 self.format(DB_TABLE_DCB_EVENTS),
                 self.format(DB_INDEX_UNIQUE_ID_COVER_TYPE),
+                self.format(DB_INDEX_TYPE_ID),
                 self.format(DB_TABLE_DCB_TAGS),
                 self.format(DB_INDEX_TAG_MAIN_ID),
                 self.format(DB_FUNCTION_UNCONDITIONAL_APPEND),
@@ -375,18 +479,46 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
             ]
         )
 
+        # Format directional read SQL statements (separate prepared plans for ASC / DESC).
+        self.sql_select_all_asc = self.format_directional(
+            SQL_SELECT_ALL, backwards=False
+        )
+        self.sql_select_all_desc = self.format_directional(
+            SQL_SELECT_ALL, backwards=True
+        )
+
+        self.sql_select_by_types_asc = self.format_directional(
+            SQL_SELECT_BY_TYPES, backwards=False
+        )
+        self.sql_select_by_types_desc = self.format_directional(
+            SQL_SELECT_BY_TYPES, backwards=True
+        )
+
+        self.sql_select_single_tag_asc = self.format_directional(
+            SQL_SELECT_SINGLE_TAG, backwards=False
+        )
+        self.sql_select_single_tag_desc = self.format_directional(
+            SQL_SELECT_SINGLE_TAG, backwards=True
+        )
+
+        self.sql_select_dcb_general_asc = self.format_directional(
+            SQL_SELECT_DCB_GENERAL, backwards=False
+        )
+        self.sql_select_dcb_general_desc = self.format_directional(
+            SQL_SELECT_DCB_GENERAL, backwards=True
+        )
+
         # Format other SQL statements.
-        self.sql_select_by_tags = self.format(SQL_SELECT_BY_TAGS)
-        self.sql_select_all = self.format(SQL_SELECT_ALL)
-        self.sql_select_by_type = self.format(SQL_SELECT_EVENTS_BY_TYPE)
         self.sql_select_max_id = self.format(SQL_SELECT_MAX_ID)
         self.sql_unconditional_append = self.format(SQL_UNCONDITIONAL_APPEND)
         self.sql_conditional_append = self.format(SQL_CONDITIONAL_APPEND)
-        self.sql_set_local_lock_timeout = self.format(SQL_SET_LOCAL_LOCK_TIMEOUT)
-        self.sql_lock_table = self.format(SQL_LOCK_TABLE)
 
     def format(self, sql: SQL) -> Composed:
         return sql.format(**self.sql_kwargs)
+
+    def format_directional(self, sql: SQL, *, backwards: bool) -> Composed:
+        direction_kwargs = _BACKWARD_SQL_KWARGS if backwards else _FORWARD_SQL_KWARGS
+        return sql.format(**self.sql_kwargs, **direction_kwargs)
 
     @override
     def head(self) -> int | None:
@@ -408,6 +540,7 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
             events, head = self._read(
                 curs=curs,
                 query=query,
+                backwards=backwards,
                 after=after,
                 limit=limit,
                 return_head=True,
@@ -425,18 +558,27 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
         limit: int | None = None,
         return_head: bool = True,
     ) -> tuple[Sequence[DcbSequencedEvent], int | None]:
-        if return_head and limit is None:
+        need_max_id = return_head and (
+            limit is None and (backwards or after is None or after <= 0)
+        )
+        if need_max_id:
             self.execute(curs, self.sql_select_max_id, explain=False)
             row = curs.fetchone()
-            head = None if row is None else row["max"]
+            last_committed_position: int | None = None if row is None else row["max"]
         else:
-            head = None
+            last_committed_position = None
 
-        if not query or not query.items:
-            # Select all.
+        if limit == 0:
+            rows: list[DictRow] = []
+
+        elif not query or not query.items or self.has_wildcard_query_item(query):
+            # Path 1: Select all (empty query or contains a wildcard QueryItem(types=[], tags=[])).
+            statement = (
+                self.sql_select_all_desc if backwards else self.sql_select_all_asc
+            )
             self.execute(
                 curs,
-                self.sql_select_all,
+                statement,
                 {
                     "after": after,
                     "limit": limit,
@@ -445,13 +587,62 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
             )
             rows = curs.fetchall()
 
-        elif self.all_query_items_have_tags(query):
-            # Select with tags.
-            psycopg_dcb_query_items = self.construct_psycopg_query_items(query.items)
-
+        elif self.all_query_items_have_no_tags(query):
+            # Path 2: Untagged type-only query (1..N items, each having >= 1 type and 0 tags).
+            distinct_types = list(
+                dict.fromkeys(t for item in query.items for t in item.types)
+            )
+            statement = (
+                self.sql_select_by_types_desc
+                if backwards
+                else self.sql_select_by_types_asc
+            )
             self.execute(
                 curs,
-                self.sql_select_by_tags,
+                statement,
+                {
+                    "event_types": distinct_types,
+                    "after": after,
+                    "limit": limit,
+                },
+                explain=False,
+            )
+            rows = curs.fetchall()
+
+        elif self.is_single_tag_query(query):
+            # Path 3: Single query item with exactly 1 unique tag (and 0..N types).
+            item = query.items[0]
+            unique_tag = item.tags[0]
+            distinct_types = list(dict.fromkeys(item.types))
+            statement = (
+                self.sql_select_single_tag_desc
+                if backwards
+                else self.sql_select_single_tag_asc
+            )
+            self.execute(
+                curs,
+                statement,
+                {
+                    "tag": unique_tag,
+                    "allowed_types": distinct_types,
+                    "after": after,
+                    "limit": limit,
+                },
+                explain=False,
+            )
+            rows = curs.fetchall()
+
+        else:
+            # Path 4: General DCB query (multi-tag, multi-item, or mixed tagged + untagged items).
+            psycopg_dcb_query_items = self.construct_psycopg_query_items(query.items)
+            statement = (
+                self.sql_select_dcb_general_desc
+                if backwards
+                else self.sql_select_dcb_general_asc
+            )
+            self.execute(
+                curs,
+                statement,
                 {
                     "query_items": psycopg_dcb_query_items,
                     "after": after,
@@ -460,24 +651,6 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
                 explain=False,
             )
             rows = curs.fetchall()
-
-        elif self.has_one_query_item_one_type(query):
-            # Select for one type.
-            self.execute(
-                curs,
-                self.sql_select_by_type,
-                {
-                    "event_type": query.items[0].types[0],
-                    "after": after,
-                    "limit": limit,
-                },
-                explain=False,
-            )
-            rows = curs.fetchall()
-
-        else:
-            msg = f"Unsupported query: {query}"
-            raise ProgrammingError(msg)
 
         events = [
             DcbSequencedEvent(
@@ -493,11 +666,59 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
             for row in rows
         ]
 
-        # Maybe update head.
-        if return_head and events:
-            head = max(head or 0, *[e.position for e in events])
+        if not return_head:
+            return events, None
 
+        # Update last_committed_position if a concurrent transaction inserted events
+        # between SELECT MAX(id) and the read query.
+        if need_max_id and events:
+            highest_seen = events[0].position if backwards else events[-1].position
+            last_committed_position = max(last_committed_position or 0, highest_seen)
+
+        head = self._calc_read_response_head(
+            after=after,
+            backwards=backwards,
+            limit=limit,
+            last_committed_position=last_committed_position,
+            last_event_position=events[-1].position if events else None,
+        )
         return events, head
+
+    @staticmethod
+    def _calc_read_response_head(
+        *,
+        after: int | None,
+        backwards: bool,
+        limit: int | None,
+        last_committed_position: int | None,
+        last_event_position: int | None,
+    ) -> int | None:
+        # Exact mirror of UmaDB's calc_read_response_head using exclusive `after`:
+        #   forward:  start = None if after is None else after + 1
+        #   backward: start = None if after is None else after - 1
+        if after is None and limit is None:
+            return last_committed_position
+
+        if not backwards:
+            # Forward: missed the beginning (start >= 2  <=>  after >= 1)
+            if after is not None and after >= 1:
+                return None
+            # Forward with a limit from the beginning: safe up to the last event read
+            if limit is not None:
+                return last_event_position
+            # Forward from the beginning (after <= 0) with no limit
+            return last_committed_position
+
+        # Backward with a limit: doesn't reach the start, no safe cursor
+        if limit is not None:
+            return None
+
+        # Backward with no limit and after is not None (start = after - 1):
+        # In Rust: last_committed_position.min(Some(start)) -> None if store is empty!
+        if last_committed_position is None:
+            return None
+        start = max(0, after - 1)
+        return min(start, last_committed_position)
 
     @override
     def subscribe(
@@ -519,18 +740,14 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
         condition: DcbAppendCondition | None = None,
         tracking: Tracking | None = None,
     ) -> int:
-
         if condition is None and tracking is None and not events:
             return 0
 
         psycopg_dcb_events = self.construct_psycopg_dcb_events(events)
 
-        # Do single-statement "unconditional append".
-        needs_transaction = (tracking and events) or (
-            events
-            and condition
-            and not self.all_query_items_have_tags(condition.fail_if_events_match)
-        )
+        # Single-statement appends do not need an explicit outer transaction block
+        # unless paired with tracking insertion.
+        needs_transaction = bool(tracking and (events or condition is not None))
         with (
             self.datastore.transaction(commit=True)
             if needs_transaction
@@ -538,54 +755,29 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
         ) as curs:
             if tracking:
                 self._insert_tracking(curs, tracking)
-            if events:
-                if condition is None:
-                    return self._unconditional_append(curs, psycopg_dcb_events)
-                if self.all_query_items_have_tags(condition.fail_if_events_match):
-                    # Do single-statement "conditional append".
-                    psycopg_dcb_query_items = self.construct_psycopg_query_items(
-                        condition.fail_if_events_match.items
-                    )
-                    self.execute(
-                        curs,
-                        self.sql_conditional_append,
-                        {
-                            "query_items": psycopg_dcb_query_items,
-                            "after": condition.after,
-                            "events": psycopg_dcb_events,
-                        },
-                        explain=False,
-                    )
-                    row = curs.fetchone()
-                    if row is None:
-                        raise IntegrityError
-
-                    return row[DB_FUNCTION_NAME_DCB_CONDITIONAL_APPEND_TT]
-
-                # Do separate "read" and "append" operations in a transaction.
-
-                # Lock the table in exclusive mode (readers can still read) to ensure
-                # nothing else will execute an append condition statement until after
-                # we have finished inserting new events, whilst expecting that others
-                # are playing by the same game. By the way, this is how optimistic
-                # locking works.
-                if self.datastore.lock_timeout:
-                    curs.execute(self.sql_set_local_lock_timeout)
-                curs.execute(self.sql_lock_table)
-
-                # Check the append condition.
-                failed, _ = self._read(
-                    curs=curs,
-                    query=condition.fail_if_events_match,
-                    after=condition.after,
-                    limit=1,
-                    return_head=False,
+            if condition is not None:
+                psycopg_dcb_query_items = self.construct_psycopg_query_items(
+                    condition.fail_if_events_match.items
                 )
-                if failed:
-                    raise IntegrityError(failed)
+                self.execute(
+                    curs,
+                    self.sql_conditional_append,
+                    {
+                        "query_items": psycopg_dcb_query_items,
+                        "after": condition.after,
+                        "events": psycopg_dcb_events,
+                    },
+                    explain=False,
+                )
+                row = curs.fetchone()
+                if row is None:
+                    raise IntegrityError(condition)
 
-                # If okay, then do an "unconditional append".
+                return row[DB_FUNCTION_NAME_DCB_CONDITIONAL_APPEND_TT]
+
+            if events:
                 return self._unconditional_append(curs, psycopg_dcb_events)
+
             return 0
 
     def _unconditional_append(
@@ -625,21 +817,21 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
     ) -> list[PsycopgDcbQueryItem]:
         return [
             self.datastore.psycopg_python_types[DB_TYPE_NAME_DCB_QUERY_ITEM_TT](
-                types=q.types,
-                tags=q.tags,
+                types=list(dict.fromkeys(q.types)),
+                # Deduplicate tags so cardinality(ri.tags) equals COUNT(DISTINCT t.tag)
+                tags=list(dict.fromkeys(q.tags)),
             )
             for q in query_items
         ]
 
-    def has_one_query_item_one_type(self, query: DcbQuery) -> bool:
-        return (
-            len(query.items) == 1
-            and len(query.items[0].types) == 1
-            and len(query.items[0].tags) == 0
-        )
+    def has_wildcard_query_item(self, query: DcbQuery) -> bool:
+        return any(len(q.tags) == 0 and len(q.types) == 0 for q in query.items)
 
-    def all_query_items_have_tags(self, query: DcbQuery) -> bool:
-        return all(len(q.tags) > 0 for q in query.items) and len(query.items) > 0
+    def all_query_items_have_no_tags(self, query: DcbQuery) -> bool:
+        return len(query.items) > 0 and all(len(q.tags) == 0 for q in query.items)
+
+    def is_single_tag_query(self, query: DcbQuery) -> bool:
+        return len(query.items) == 1 and len(set(query.items[0].tags)) == 1
 
     def execute(
         self,
@@ -655,12 +847,6 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
             print("Statement:", statement.as_string().strip())  # noqa: T201
             print("Params:", params)  # noqa: T201
             print()  # noqa: T201
-            # with self.datastore.transaction(commit=False) as explain_cursor:
-            #     explain_cursor.execute(SQL_EXPLAIN + statement, params)
-            #     rows = explain_cursor.fetchall()
-            #     print("\n".join([r["QUERY PLAN"] for r in rows]))  # no qa: T201
-            #     print()  # no qa: T201
-            # with self.datastore.transaction(commit=False) as explain_cursor:
             cursor.execute(SQL_EXPLAIN + statement, params)
             rows = cursor.fetchall()
             print("\n".join([r["QUERY PLAN"] for r in rows]))  # noqa: T201
