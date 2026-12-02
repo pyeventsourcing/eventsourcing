@@ -2,8 +2,8 @@
 Installation
 ============
 
-This version of the library is compatible with Python versions 3.11,
-3.11, 3.12, 3.13, and 3.14.
+This version of the library is compatible with Python versions
+3.11, 3.12, 3.13, 3.14, and 3.15.
 
 This package depends only on modules from the Python Standard Library,
 except for ``typing_extensions`` and the extra install options described below.

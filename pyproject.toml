@@ -26,6 +26,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Programming Language :: Python",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
@@ -68,6 +69,7 @@ orjson = { version = "*"}
 msgspec = { version = "*"}
 pytest = { version = "*"}
 eventsourcing-umadb = { version = "<0.4" }
+umadb = { version = "<0.8" }
 #eventsourcing-umadb = {path = "../eventsourcing-umadb", develop = true}
 
 [tool.poetry.group.docs.dependencies]
