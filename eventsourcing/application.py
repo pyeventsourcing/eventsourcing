@@ -17,6 +17,7 @@ from typing import (
     override,
 )
 
+from eventsourcing.common import WorksWithDecisions
 from eventsourcing.domain import (
     NIL_UUID_STR,
     CommandSlice,
@@ -32,6 +33,7 @@ from eventsourcing.domain import (
 from eventsourcing.errors import EventSourcingError, ProgrammingError
 from eventsourcing.metadata import null_metadata_in_context
 from eventsourcing.persistence.common import (
+    ClosingContextManager,
     Tracking,
     TrackingRecorder,
     Transcoder,
@@ -56,7 +58,6 @@ from eventsourcing.persistence.streams import (
     StreamEventMapper,
 )
 from eventsourcing.types import (
-    ClosingContextManager,
     EventCollectorProtocol,
     EventEnvelopeProtocol,
     MutableAggregateProtocol,
@@ -64,7 +65,6 @@ from eventsourcing.types import (
     SnapshotProtocol,
     StateMutatorProtocol,
     StreamEventProtocol,
-    WorksWithDecisions,
 )
 from eventsourcing.utils import (
     Environment,

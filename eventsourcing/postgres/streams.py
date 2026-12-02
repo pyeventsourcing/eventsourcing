@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import contextlib
 from threading import Event, Thread
-from typing import Any, NamedTuple, override
+from typing import TYPE_CHECKING, Any, NamedTuple, override
 
 import psycopg
 from psycopg import Cursor
 from psycopg.sql import SQL, Identifier
 from psycopg.types.json import Jsonb
-from sphinx import TYPE_CHECKING
 
 from eventsourcing.domain import NIL_UUID
 from eventsourcing.errors import InterfaceError, OperationalError, ProgrammingError

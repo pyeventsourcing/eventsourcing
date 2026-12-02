@@ -18,8 +18,9 @@ from eventsourcing.application import (
 from eventsourcing.domain import Perspective, StreamEvent, TaggedEvent
 from eventsourcing.errors import WaitInterruptedError
 from eventsourcing.metadata import put_metadata_in_context
+from eventsourcing.persistence.common import ClosingContextManager
 from eventsourcing.persistence.streams import InfrastructureFactory, ProcessRecorder
-from eventsourcing.types import ClosingContextManager, EventEnvelopeProtocol
+from eventsourcing.types import EventEnvelopeProtocol
 from eventsourcing.utils import Environment, EnvType
 
 if TYPE_CHECKING:

@@ -2,6 +2,12 @@
 
 Core abstractions for decisions, event envelopes, consistency boundaries, slices, enduring objects, and aggregates (`eventsourcing.domain`).
 
+## Type Aliases and Protocols
+
+```{eval-rst}
+.. automodule:: eventsourcing.types
+```
+
 ## Decisions & Envelopes
 
 ```{eval-rst}

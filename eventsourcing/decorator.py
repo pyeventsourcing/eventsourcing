@@ -8,8 +8,9 @@ from functools import cache
 from types import FunctionType, WrapperDescriptorType, new_class
 from typing import Any, ClassVar, cast, overload
 
+from eventsourcing.common import WorksWithDecisions
 from eventsourcing.errors import ProgrammingError
-from eventsourcing.types import StateMutatorProtocol, WorksWithDecisions
+from eventsourcing.types import StateMutatorProtocol
 from eventsourcing.utils import construct_topic, get_method_name
 
 type EventSpecType = str | type[StateMutatorProtocol]

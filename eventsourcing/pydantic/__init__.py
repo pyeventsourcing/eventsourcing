@@ -1,5 +1,3 @@
-from dataclasses import dataclass
-
 import eventsourcing.domain
 from eventsourcing.pydantic.application import (
     AggregatesApplication,
@@ -28,7 +26,6 @@ from eventsourcing.pydantic.mutable import (
 from eventsourcing.pydantic.transcoder import Transcoder
 
 
-@dataclass
 class Selector(eventsourcing.domain.Selector[Decision]):
     pass
 

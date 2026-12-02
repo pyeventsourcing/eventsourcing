@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from datetime import datetime  # noqa: TC003
 from typing import TYPE_CHECKING, Any, cast
 
+from eventsourcing.common import WorksWithDecisions
 from eventsourcing.dataclasses import Decision
 from eventsourcing.dataclasses.immutable import (
     coerce_value,
@@ -14,7 +15,6 @@ from eventsourcing.domain import (
     StreamEvent,
 )
 from eventsourcing.timestamp import datetime_now_with_tzinfo
-from eventsourcing.types import WorksWithDecisions
 from eventsourcing.utils import get_topic
 
 if TYPE_CHECKING:

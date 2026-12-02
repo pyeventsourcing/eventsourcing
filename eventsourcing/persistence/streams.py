@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from threading import Event, Thread
 from typing import TYPE_CHECKING, Any, Self, get_origin, override
 
+from eventsourcing.common import WorksWithDecisions
 from eventsourcing.domain import NIL_UUID, StreamEvent
 from eventsourcing.errors import MapperDeserialisationError, ProgrammingError
 from eventsourcing.metadata import null_metadata_in_context
@@ -19,7 +20,7 @@ from eventsourcing.persistence.common import (
     TrackingRecorder,
     Transcoder,
 )
-from eventsourcing.types import EventEnvelopeProtocol, WorksWithDecisions
+from eventsourcing.types import EventEnvelopeProtocol
 from eventsourcing.utils import Environment, get_topic, resolve_topic, strtobool
 
 if TYPE_CHECKING:

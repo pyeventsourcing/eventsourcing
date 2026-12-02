@@ -2,6 +2,7 @@ from typing import Any, cast
 from unittest import TestCase
 
 from eventsourcing import dataclasses, msgspec, pydantic
+from eventsourcing.common import WorksWithDecisions
 from eventsourcing.decorator import event
 from eventsourcing.domain import (
     NIL_UUID,
@@ -9,7 +10,6 @@ from eventsourcing.domain import (
     StreamEvent,
 )
 from eventsourcing.msgspec import Decision
-from eventsourcing.types import WorksWithDecisions
 
 
 class TestWorksWithDecisions(TestCase):

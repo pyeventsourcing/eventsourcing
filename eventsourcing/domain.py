@@ -4,6 +4,7 @@ import inspect
 from abc import ABC, ABCMeta, abstractmethod
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from functools import wraps
 from types import FrameType, NoneType
 from typing import (
     TYPE_CHECKING,
@@ -17,6 +18,7 @@ from typing import (
 )
 from uuid import UUID, uuid4
 
+from eventsourcing.common import WorksWithDecisions
 from eventsourcing.decorator import (
     CommandMethodDecorator,
     SupportsEventDecorator,
@@ -34,7 +36,6 @@ from eventsourcing.types import (
     StateMutatorProtocol,
     StreamEventProtocol,
     TaggedEventProtocol,
-    WorksWithDecisions,
 )
 from eventsourcing.utils import (
     to_snake_case,
@@ -483,6 +484,7 @@ class Aggregate[
 def projector[TState, TEvent](
     mutator: Evolver[TState, TEvent],
 ) -> Projector[TState, TEvent]:
+    @wraps(mutator)
     def projector_function(
         obj: TState | None, events: Iterable[TEvent]
     ) -> TState | None:

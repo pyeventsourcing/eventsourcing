@@ -196,7 +196,7 @@ docker-logs:
 
 .PHONY: docs
 docs:
-	rm -r docs/_build
+	rm -rf docs/_build
 	sphinx-build -b html docs docs/_build/html
 
 .PHONY: docs-epub
