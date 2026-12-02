@@ -108,7 +108,7 @@ class TestDcbSubscription(TestCase):
             @override
             def subscribe(
                 self, query: DcbQuery | None = None, *, after: int | None = None
-            ) -> DcbSubscription[MyRecorder]:
+            ) -> DcbSubscription[DcbRecorder]:
                 raise NotImplementedError
 
             @override

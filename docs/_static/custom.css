@@ -1,0 +1,4 @@
+/* Hide methods/attributes nested inside classes in Furo's "On this page" TOC */
+.toc-tree ul ul ul ul {
+  display: none;
+}

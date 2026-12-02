@@ -21,6 +21,7 @@ from eventsourcing.persistence.dcb import (
     DcbReadResponse,
     DcbRecorder,
     DcbSequencedEvent,
+    DcbSubscription,
 )
 from eventsourcing.persistence.streams import (
     AggregateRecorder,
@@ -444,7 +445,7 @@ class POPODcbRecorder(DcbRecorder, POPOTrackingRecorder):
         query: DcbQuery | None = None,
         *,
         after: int | None = None,
-    ) -> POPODcbSubscription:
+    ) -> DcbSubscription[DcbRecorder]:
         return POPODcbSubscription(self, query=query, after=after)
 
     def listen(self, event: Event) -> None:

@@ -18,6 +18,7 @@ from eventsourcing.persistence.dcb import (
     DcbReadResponse,
     DcbRecorder,
     DcbSequencedEvent,
+    DcbSubscription,
 )
 from eventsourcing.popo import SimpleDcbReadResponse
 from eventsourcing.postgres.common import (
@@ -740,7 +741,7 @@ class PostgresDcbRecorder(DcbRecorder, PostgresTrackingRecorder):
         query: DcbQuery | None = None,
         *,
         after: int | None = None,
-    ) -> PostgresDcbSubscription:
+    ) -> DcbSubscription[DcbRecorder]:
         return PostgresDcbSubscription(
             recorder=self,
             query=query,
@@ -900,7 +901,6 @@ class PostgresDcbSubscription(DcbListenNotifySubscription[PostgresDcbRecorder]):
 
     def _listen(self) -> None:
         recorder = self._recorder
-        assert isinstance(recorder, PostgresDcbRecorder)
         try:
             with recorder.datastore.get_connection() as conn:
                 self._listen_connection = conn

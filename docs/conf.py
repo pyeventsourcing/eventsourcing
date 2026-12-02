@@ -21,7 +21,6 @@ def _resolve_external_refs(app, env, node, contnode):
         return refnode
     return None
 
-
 def setup(app):
     app.connect("missing-reference", _resolve_external_refs)
 
@@ -72,9 +71,12 @@ typehints_document_rtype = False
 always_use_bars_union = True
 
 toc_object_entries = True
-# toc_object_entries_show_parents = "hide"
+toc_object_entries_show_parents = "hide"
 
 # -- HTML output -------------------------------------------------------------
 
 html_theme = "furo"
 html_title = "eventsourcing v10"
+
+html_static_path = ["_static"]
+html_css_files = ["custom.css"]

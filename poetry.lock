@@ -815,15 +815,15 @@ files = [
 
 [[package]]
 name = "eventsourcing-umadb"
-version = "0.5.0b2"
+version = "0.5.0b3"
 description = "Python package for eventsourcing with UmaDB"
 optional = true
 python-versions = ">=3.12"
 groups = ["main"]
 markers = "extra == \"umadb\""
 files = [
-    {file = "eventsourcing_umadb-0.5.0b2-py3-none-any.whl", hash = "sha256:9570b89cb6cbea9cd91e7b86d88b628f006e93e061fdb388501d38efa444b30c"},
-    {file = "eventsourcing_umadb-0.5.0b2.tar.gz", hash = "sha256:271c4347ef1d85b308584969536d60d8fce2525124d93748eabe577a4993a72c"},
+    {file = "eventsourcing_umadb-0.5.0b3-py3-none-any.whl", hash = "sha256:f2055b8d8c956642a8e3f294c5f0755d9e76f54260d63ef75842a6c0c865cd6f"},
+    {file = "eventsourcing_umadb-0.5.0b3.tar.gz", hash = "sha256:4d7e742c466de99549d4230000058eaec131db55f7294c1cea6548558820a422"},
 ]
 
 [package.dependencies]
@@ -2749,4 +2749,4 @@ umadb = ["eventsourcing-umadb"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12.0"
-content-hash = "085f6b9e28baf45de8cfa13add39dbcca9e68dc1ca22730009cb1d91e9cebfdf"
+content-hash = "165b4ff2b3cc5f3d197991cc2f241c69f238ee060965dbb405e88632bdc03a65"

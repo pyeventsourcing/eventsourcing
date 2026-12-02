@@ -156,7 +156,7 @@ class DcbRecorder(TrackingRecorder, ABC):
         query: DcbQuery | None = None,
         *,
         after: int | None = None,
-    ) -> DcbSubscription[Self]:
+    ) -> DcbSubscription[DcbRecorder]:
         """Return a blocking subscription yielding matching events after ``after``.
 
         Yields existing matching events up to the current head, then blocks for
