@@ -246,7 +246,7 @@ docs-pdf:
 
 .PHONY: start-umadb
 start-umadb:
-	docker run --rm -d --name my-umadb -p 50051:50051 umadb/umadb:latest
+	docker run --rm -d --name my-umadb -p 50051:50051 umadb/umadb:0.7.11
 	sleep 1
 
 

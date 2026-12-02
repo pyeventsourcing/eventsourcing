@@ -47,6 +47,8 @@ dependencies = [
 crypto = ["pycryptodome>=3.22"]
 cryptography = ["cryptography>=46.0.5"]
 postgres = ["psycopg[pool]>=3.2"]
+umadb = ["eventsourcing-umadb<0.4"]
+
 
 [project.urls]
 homepage = "https://github.com/pyeventsourcing/eventsourcing"
@@ -69,7 +71,6 @@ orjson = { version = "*"}
 msgspec = { version = "*"}
 pytest = { version = "*"}
 eventsourcing-umadb = { version = "<0.4" }
-umadb = { version = "<0.8" }
 #eventsourcing-umadb = {path = "../eventsourcing-umadb", develop = true}
 
 [tool.poetry.group.docs.dependencies]

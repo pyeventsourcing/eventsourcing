@@ -757,19 +757,19 @@ files = [
 
 [[package]]
 name = "eventsourcing-umadb"
-version = "0.3.5"
+version = "0.3.7"
 description = "Python package for eventsourcing with UmaDB"
 optional = false
 python-versions = ">=3.11"
-groups = ["dev"]
+groups = ["main", "dev"]
 files = [
-    {file = "eventsourcing_umadb-0.3.5-py3-none-any.whl", hash = "sha256:338ab48d9934e3fcddf6a2f1c6e623de02b92e5d9a08e3985b535d42a3455d5b"},
-    {file = "eventsourcing_umadb-0.3.5.tar.gz", hash = "sha256:8f40485292cd92137abb36e3ce29c89d0adc1fc6bd54c6b1a3a1b08754993af7"},
+    {file = "eventsourcing_umadb-0.3.7-py3-none-any.whl", hash = "sha256:e544e5bdde933d21ecbcaaa64c244d0d3589ba1cfa64d806192289fe75bb4a76"},
+    {file = "eventsourcing_umadb-0.3.7.tar.gz", hash = "sha256:e23314541696132fe500627e075ec905ff8aac7affacc05ddb926ed28fe67317"},
 ]
 
 [package.dependencies]
 eventsourcing = ">=9.5.5,<9.6"
-umadb = ">=0.5.8"
+umadb = "<0.7.12"
 
 [[package]]
 name = "idna"
@@ -2206,14 +2206,14 @@ type = ["importlib_metadata (>=7.0.2) ; python_version < \"3.10\"", "jaraco.deve
 
 [[package]]
 name = "snowballstemmer"
-version = "3.1.1"
-description = "This package provides 36 stemmers for 34 languages generated from Snowball algorithms."
+version = "3.2.1"
+description = "This package provides 38 stemmers for 36 languages generated from Snowball algorithms."
 optional = false
 python-versions = ">=3.3"
 groups = ["docs"]
 files = [
-    {file = "snowballstemmer-3.1.1-py3-none-any.whl", hash = "sha256:7e207fa178741da09cdee59d3ecec3827ad5f92b1fc5c9ff3755b639f71f5752"},
-    {file = "snowballstemmer-3.1.1.tar.gz", hash = "sha256:e07bbc54a0d798fe6010a12398422e62a8bfbba95c394fd0956ef58cb4d3e260"},
+    {file = "snowballstemmer-3.2.1-py3-none-any.whl", hash = "sha256:694eb9753e14fb8ad77297fe440605711166191bdffe332027a36c58b5085d78"},
+    {file = "snowballstemmer-3.2.1.tar.gz", hash = "sha256:9fb598dd17dafe7b3679605b40aa54452dc5fad2fb67c860fffef05f67867fe7"},
 ]
 
 [[package]]
@@ -2462,18 +2462,19 @@ files = [
 
 [[package]]
 name = "umadb"
-version = "0.7.19"
+version = "0.7.11"
 description = "Python client for UmaDB event store"
 optional = false
 python-versions = ">=3.11"
-groups = ["dev"]
+groups = ["main", "dev"]
 files = [
-    {file = "umadb-0.7.19-cp311-abi3-macosx_10_12_x86_64.whl", hash = "sha256:57243423d9b85af3021bd24600107cf60e570672dc76681b8168df58d036966c"},
-    {file = "umadb-0.7.19-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:a1537371950a4971fd79aa0e0aae9389a09b82fa05de7754527461a12919cce8"},
-    {file = "umadb-0.7.19-cp311-abi3-manylinux_2_34_aarch64.whl", hash = "sha256:cc46e761afa5bbc44c6c363da7598b0d5a9aee1c15d536415cab3710e9e0bde7"},
-    {file = "umadb-0.7.19-cp311-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:5fdc2b99231f5d1b5381119012a264115be02b21cf1e419dc874c1e933cbe061"},
-    {file = "umadb-0.7.19-cp311-abi3-win_amd64.whl", hash = "sha256:7333df71157145975b02b96cdf686d53b6684e474661f91b87bd2b24448f163b"},
-    {file = "umadb-0.7.19.tar.gz", hash = "sha256:0cf9a3a07e4bd77bc88be3f6be2b9aac13f5aa08e65894496a987b9314db325f"},
+    {file = "umadb-0.7.11-cp311-abi3-macosx_10_12_x86_64.whl", hash = "sha256:a64be4ac52e91e607680c4e98fe6eaa9f18ebce1592b224287929c73fbfe5f7c"},
+    {file = "umadb-0.7.11-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:4acac28a8760dec7297574ed8cdc21163e13b1d3db5eb5a6ac65a20e103724ce"},
+    {file = "umadb-0.7.11-cp311-abi3-manylinux_2_34_aarch64.whl", hash = "sha256:3cd71d90185759300797b77d58bc199db6d61f5bd0022389302906da1ce97907"},
+    {file = "umadb-0.7.11-cp311-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:84be1e3e9fa9ba47709dc939f927a9474151fbbadc783e870d6ca79f57e9f941"},
+    {file = "umadb-0.7.11-cp311-abi3-win32.whl", hash = "sha256:7dccac5ddd7af57b16b82f58616118f4976b379c0c291bf9e1736e521f431fe4"},
+    {file = "umadb-0.7.11-cp311-abi3-win_amd64.whl", hash = "sha256:c395e9e62698a083920be2a2d37a111a7ec5f50fda37086f079087769cfe3c6a"},
+    {file = "umadb-0.7.11.tar.gz", hash = "sha256:ed4da974a61693e5c918323bda9f7685acd1852d4af68434c403260b928e35f3"},
 ]
 
 [[package]]
@@ -2518,8 +2519,9 @@ type = ["pytest-mypy (>=1.0.1) ; platform_python_implementation != \"PyPy\""]
 crypto = ["pycryptodome"]
 cryptography = ["cryptography"]
 postgres = ["psycopg"]
+umadb = ["eventsourcing-umadb"]
 
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11.0"
-content-hash = "0d4c952dc66761d8af4f9ea00a36ba4c1996f23387c4957d205492bcb74aeec2"
+content-hash = "add9bce15bca83444b83f5a4ed3d7b08729e8b1563396bcd27d313d43d0121a5"
