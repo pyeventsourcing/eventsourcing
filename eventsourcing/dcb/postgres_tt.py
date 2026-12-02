@@ -420,6 +420,11 @@ _BACKWARD_SQL_KWARGS = {
 
 
 class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
+    """
+    PostgreSQL :class:`~eventsourcing.dcb.api.DcbRecorder` using a two-table schema
+    (_tt_main and _tt_tag), PL/pgSQL functions for atomic conditional appends, and
+    LISTEN/NOTIFY for subscriptions.
+    """
     def __init__(
         self,
         datastore: PostgresDatastore,

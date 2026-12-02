@@ -19,53 +19,87 @@ if TYPE_CHECKING:
 
 @dataclass
 class DcbQueryItem:
+    """Single selection criterion within a :class:`DcbQuery`.
+
+    An event matches if its ``type`` is in ``types`` (or ``types`` is empty)
+    AND all tags in ``tags`` are present in the event's ``tags``.
+    """
+
     types: list[str] = field(default_factory=list)
     tags: list[str] = field(default_factory=list)
 
 
 @dataclass
 class DcbQuery:
+    """Filter selecting events across an event store.
+
+    An event matches if it satisfies at least one item in ``items``,
+    or if ``items`` is empty.
+    """
+
     items: list[DcbQueryItem] = field(default_factory=list)
 
 
 @dataclass
 class DcbAppendCondition:
+    """Optimistic concurrency guard for :meth:`DcbRecorder.append`.
+
+    Causes :meth:`~DcbRecorder.append` to raise
+    :class:`~eventsourcing.persistence.IntegrityError` if any event recorded
+    strictly after ``after`` (or from the beginning if ``after`` is ``None``)
+    matches ``fail_if_events_match``.
+    """
+
     fail_if_events_match: DcbQuery = field(default_factory=DcbQuery)
     after: int | None = None
 
 
 @dataclass(kw_only=True)
 class DcbEvent:
+    """Serialised domain event appended or read from a :class:`DcbRecorder`."""
+
     type: str
+    """Event type name used for filtering and deserialisation."""
+
     data: bytes
+    """Serialised event payload."""
+
     tags: list[str] = field(default_factory=list)
+    """Consistency boundary tags associated with the event."""
+
     event_id: UUID
+    """Unique identifier for the domain event."""
+
     metadata: dict[str, str] = field(default_factory=dict)
+    """Arbitrary key-value metadata stored alongside the event."""
 
 
 @dataclass
 class DcbSequencedEvent:
+    """Recorded :class:`DcbEvent` paired with its assigned store ``position``."""
+
     event: DcbEvent
     position: int
 
 
 class DcbReadResponse(Iterator[DcbSequencedEvent], ABC):
+    """
+    Iterator of :class:`DcbSequencedEvent` instances returned by
+    :meth:`DcbRecorder.read`.
+    """
+
     @property
     @abstractmethod
     def head(self) -> int | None:
-        pass  # pragma: no cover
-
-    @abstractmethod
-    @override
-    def __next__(self) -> DcbSequencedEvent:
-        pass  # pragma: no cover
+        """
+        Highest known sequence position covered by this read response, or ``None``.
+        """
 
     # @abstractmethod
-    # def next_batch(self) -> list[DcbSequencedEvent]:
-    #     """
-    #     Returns a batch of events as a list.
-    #     Updates the head position similar to __next__.
-    #     """
+    # @override
+    # def __next__(self) -> DcbSequencedEvent:
+    #     pass  # pragma: no cover
+
 
 
 class Recorder:
@@ -142,12 +176,11 @@ class TrackingRecorder(Recorder, ABC):
 
 
 class DcbRecorder(TrackingRecorder, ABC):
+    """Abstract interface for Dynamic Consistency Boundary (DCB) event recorders."""
+
     @abstractmethod
     def head(self) -> int | None:
-        """
-        Returns the highest integer sequence position in the database,
-        or None if no events have been recorded.
-        """
+        """Return the highest recorded sequence position, or ``None`` if empty."""
 
     @abstractmethod
     def read(
@@ -158,12 +191,11 @@ class DcbRecorder(TrackingRecorder, ABC):
         after: int | None = None,
         limit: int | None = None,
     ) -> DcbReadResponse:
-        """
-        Returns all events, unless 'after' is given then only those with position
-        greater than 'after', and unless any query items are given, then only those
-        that match at least one query item. An event matches a query item if its type
-        is in the item types or there are no item types, and if all the item tags are
-        in the event tags.
+        """Return matching events in sequence order (or reverse if ``backwards`` is
+        ``True``).
+
+        Filters to positions strictly greater than ``after`` when reading forwards,
+        or strictly less than ``after`` when ``backwards`` is ``True``.
         """
 
     @abstractmethod
@@ -173,8 +205,11 @@ class DcbRecorder(TrackingRecorder, ABC):
         condition: DcbAppendCondition | None = None,
         tracking: Tracking | None = None,
     ) -> int:
-        """
-        Appends given events to the event store, unless the condition fails.
+        """Atomically append ``events`` and optional ``tracking`` notification.
+
+        Returns the sequence position of the last appended event, or ``0`` if
+        ``events`` is empty. Raises :class:`~eventsourcing.persistence.IntegrityError`
+        if ``condition`` fails.
         """
 
     @abstractmethod
@@ -184,15 +219,12 @@ class DcbRecorder(TrackingRecorder, ABC):
         *,
         after: int | None = None,
     ) -> DcbSubscription[Self]:
-        """
-        Returns all events, unless 'after' is given then only those with position
-        greater than 'after', and unless any query items are given, then only those
-        that match at least one query item. An event matches a query item if its type
-        is in the item types or there are no item types, and if all the item tags are
-        in the event tags. The subscription will block when the last recorded event
-        is received, and then continue when new events are recorded.
-        """
+        """Return a blocking subscription yielding matching events after ``after``.
 
+        Yields existing matching events up to the current head, then blocks for
+        newly appended events until :meth:`~DcbSubscription.stop` is called or the
+        context manager exits.
+        """
 
 class DcbSubscription[TDcbRecorder: DcbRecorder](Iterator[DcbSequencedEvent]):
     def __init__(

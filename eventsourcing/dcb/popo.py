@@ -26,6 +26,9 @@ if TYPE_CHECKING:
 
 
 class POPODcbRecorder(DcbRecorder, POPOTrackingRecorder):
+    """
+    Thread-safe in-memory `DcbRecorder` implementation.
+    """
     def __init__(self) -> None:
         super().__init__()
         self.events: list[DcbSequencedEvent] = []
