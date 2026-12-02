@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, override
 
-from umadb.testing import umadb_server
+from umadb.testing import umadb_server_url
 
 from eventsourcing.errors import ProgrammingError
 from eventsourcing.persistence import IntegrityError
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 
 class TestEnrolmentWithEnduringObjects(EnrolmentTestCase):
-    def test_enrolment_in_memory(self) -> None:
+    def test_enrolment_with_popo(self) -> None:
         self.assert_implementation(EnrolmentWithEnduringObjects())
 
     def test_enrolment_with_postgres(self) -> None:
@@ -38,10 +38,10 @@ class TestEnrolmentWithEnduringObjects(EnrolmentTestCase):
             drop_tables()
 
     def test_enrolment_with_umadb(self) -> None:
-        with umadb_server() as url:
+        with umadb_server_url() as url:
             env = {
                 "PERSISTENCE_MODULE": "eventsourcing_umadb",
-                "UMADB_URI": url,
+                "UMADB_URL": url,
             }
             self.assert_implementation(EnrolmentWithEnduringObjects(env=env))
 

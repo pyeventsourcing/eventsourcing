@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import threading
 from typing import Any, override
-from unittest import TestCase
+from unittest import TestCase, TestSuite
 from uuid import uuid4
 
 from eventsourcing.dcb.api import (
@@ -25,9 +25,7 @@ class DcbRecorderTestCase[TRecorder: DcbRecorder](TestCase):
         initial_position = self.recorder.head() or 0
 
         # Read all on empty (or after initial_position), expect no results.
-        read_response = self.recorder.read(
-            after=initial_position or None
-        )
+        read_response = self.recorder.read(after=initial_position or None)
         result = list(read_response)
         self.assertEqual(0, len(result))
         if initial_position == 0:
@@ -228,9 +226,7 @@ class DcbRecorderTestCase[TRecorder: DcbRecorder](TestCase):
             items=[DcbQueryItem(types=["type2"], tags=["tagA"])]
         )
         read_response = self.recorder.read(query_type2_tag_a, after=initial_position)
-        self.assertEqual(
-            [event2.event_id], [r.event.event_id for r in read_response]
-        )
+        self.assertEqual([event2.event_id], [r.event.event_id for r in read_response])
         read_response = self.recorder.read(
             query_type2_tag_a, after=2 + initial_position
         )
@@ -272,7 +268,7 @@ class DcbRecorderTestCase[TRecorder: DcbRecorder](TestCase):
         self.assertEqual([event3.event_id], [r.event.event_id for r in result])
         self.assertIsNone(read_response.head)
 
-        # Read backwards from one before end, expect 2 events (when initial_position==0).
+        # Read backwards from one before end, expect 2 events when initial_position==0.
         read_response = self.recorder.read(backwards=True, after=position)
         result = list(read_response)
         self.assertEqual(
@@ -414,14 +410,18 @@ class DcbRecorderTestCase[TRecorder: DcbRecorder](TestCase):
             self.assertEqual(final_pos, read_response.head)
 
     def test_full_dcb_query_shapes_forward_and_backward(self) -> None:
-        """Covers untagged multi-type, mixed tagged+untagged, wildcard items, and duplicate tags."""
+        """
+        Covers untagged multi-type, mixed tagged+untagged,
+        wildcard items, and duplicate tags.
+        """
         e1 = DcbEvent(type="TypeA", data=b"1", tags=["t1"], event_id=uuid4())
         e2 = DcbEvent(type="TypeB", data=b"2", tags=["t1", "t2"], event_id=uuid4())
         e3 = DcbEvent(type="TypeC", data=b"3", tags=[], event_id=uuid4())
         e4 = DcbEvent(
             type="TypeD",
             data=b"4",
-            # Duplicate tag on event must round-trip verbatim without duplicating rows on read
+            # Duplicate tag on event must round-trip
+            # verbatim without duplicating rows on read.
             tags=["t2", "t3", "t2"],
             event_id=uuid4(),
         )
@@ -435,7 +435,10 @@ class DcbRecorderTestCase[TRecorder: DcbRecorder](TestCase):
         )
         self.assertEqual(
             [e3.event_id, e1.event_id],
-            [r.event.event_id for r in self.recorder.read(q_multi_type, backwards=True)],
+            [
+                r.event.event_id
+                for r in self.recorder.read(q_multi_type, backwards=True)
+            ],
         )
         self.assertEqual(
             [e3.event_id],
@@ -467,7 +470,9 @@ class DcbRecorderTestCase[TRecorder: DcbRecorder](TestCase):
         # 3. Single tag fast-path backwards + pagination (Path 3)
         q_single_tag = DcbQuery(items=[DcbQueryItem(tags=["t2"])])
         desc_t2 = list(self.recorder.read(q_single_tag, backwards=True))
-        self.assertEqual([e4.event_id, e2.event_id], [r.event.event_id for r in desc_t2])
+        self.assertEqual(
+            [e4.event_id, e2.event_id], [r.event.event_id for r in desc_t2]
+        )
         # Verify duplicate tags on e4 round-tripped intact and only produced 1 row:
         self.assertEqual(["t2", "t3", "t2"], desc_t2[0].event.tags)
         # Paginate backwards from e4's position:
@@ -480,7 +485,7 @@ class DcbRecorderTestCase[TRecorder: DcbRecorder](TestCase):
         q_mixed = DcbQuery(
             items=[
                 DcbQueryItem(tags=["t1", "t2"]),  # matches e2
-                DcbQueryItem(types=["TypeC"]),     # matches e3 (which has no tags!)
+                DcbQueryItem(types=["TypeC"]),  # matches e3 (which has no tags!)
             ]
         )
         self.assertEqual(
@@ -495,7 +500,9 @@ class DcbRecorderTestCase[TRecorder: DcbRecorder](TestCase):
         with self.assertRaises(IntegrityError):
             self.recorder.append(
                 [DcbEvent(type="TypeE", data=b"5", event_id=uuid4())],
-                DcbAppendCondition(fail_if_events_match=q_mixed, after=2),  # e3 at pos 3!
+                DcbAppendCondition(
+                    fail_if_events_match=q_mixed, after=2
+                ),  # e3 at pos 3!
             )
         pos5 = self.recorder.append(
             [DcbEvent(type="TypeE", data=b"5", event_id=uuid4())],
@@ -531,7 +538,10 @@ class DcbRecorderTestCase[TRecorder: DcbRecorder](TestCase):
             )
 
     def test_head_semantics_matrix(self) -> None:
-        """Exhaustively tests UmaDB calc_read_response_head rules on empty and populated store."""
+        """
+        Exhaustively tests UmaDB calc_read_response_head
+        rules on empty and populated store.
+        """
         # --- Empty Store ---
         self.assertIsNone(self.recorder.read().head)
         self.assertIsNone(self.recorder.read(after=0).head)
@@ -554,7 +564,8 @@ class DcbRecorderTestCase[TRecorder: DcbRecorder](TestCase):
         q_none = DcbQuery(items=[DcbQueryItem(tags=["missing"])])
 
         # --- Forwards ---
-        # Unbounded from start (after=None or after=0): head is last_committed_position (4)
+        # Unbounded from start (after=None or after=0):
+        # - head is last_committed_position (4)
         self.assertEqual(4, self.recorder.read(q_odd).head)
         self.assertEqual(4, self.recorder.read(q_odd, after=0).head)
         self.assertEqual(4, self.recorder.read(q_none).head)
@@ -566,7 +577,9 @@ class DcbRecorderTestCase[TRecorder: DcbRecorder](TestCase):
 
         resp_limit_2 = self.recorder.read(q_odd, limit=2)
         self.assertEqual(2, len(list(resp_limit_2)))
-        self.assertEqual(3, resp_limit_2.head)  # matched pos 1 & 3, even though pos 4 exists!
+        self.assertEqual(
+            3, resp_limit_2.head
+        )  # matched pos 1 & 3, even though pos 4 exists!
 
         resp_none_limit = self.recorder.read(q_none, limit=5)
         self.assertIsNone(resp_none_limit.head)
@@ -577,7 +590,8 @@ class DcbRecorderTestCase[TRecorder: DcbRecorder](TestCase):
         self.assertIsNone(self.recorder.read(after=10).head)
 
         # --- Backwards ---
-        # Unbounded from end (after=None, limit=None): head is last_committed_position (4)
+        # Unbounded from end (after=None, limit=None):
+        # - head is last_committed_position (4)
         self.assertEqual(4, self.recorder.read(q_odd, backwards=True).head)
         self.assertEqual(4, self.recorder.read(q_none, backwards=True).head)
 
@@ -585,7 +599,8 @@ class DcbRecorderTestCase[TRecorder: DcbRecorder](TestCase):
         self.assertIsNone(self.recorder.read(backwards=True, limit=10).head)
         self.assertIsNone(self.recorder.read(backwards=True, after=4, limit=10).head)
 
-        # Unbounded backwards with `after`: head is min(max(0, after - 1), last_committed_position)
+        # Unbounded backwards with `after`:
+        # - head is min(max(0, after - 1), last_committed_position)
         self.assertEqual(4, self.recorder.read(backwards=True, after=100).head)
         self.assertEqual(4, self.recorder.read(backwards=True, after=5).head)
         self.assertEqual(2, self.recorder.read(q_odd, backwards=True, after=3).head)
@@ -640,7 +655,7 @@ class DcbRecorderTestCase[TRecorder: DcbRecorder](TestCase):
             thread = EnsureSubscriptionBlockAndReceive(subscription)
             thread.has_blocked.wait()
 
-            # Appending an unwatched event should not yield an item from the subscription.
+            # Appending an unwatched event should not yield an item from subscription.
             self.recorder.append([unwatched])
             pos_watched = self.recorder.append([watched])
 
@@ -706,6 +721,7 @@ class DcbRecorderTestCase[TRecorder: DcbRecorder](TestCase):
         max_tracking_id = self.recorder.max_tracking_id("some-context")
         self.assertEqual(4, max_tracking_id)
 
+
 class EnsureSubscriptionBlockAndReceive(threading.Thread):
     def __init__(self, subscription: DcbSubscription[Any]):
         super().__init__()
@@ -720,3 +736,7 @@ class EnsureSubscriptionBlockAndReceive(threading.Thread):
         self.has_blocked.set()
         self.received_event = next(self.subscription)
         self.has_received.set()
+
+
+def load_tests(_: Any, __: Any, ___: Any) -> Any:
+    return TestSuite()

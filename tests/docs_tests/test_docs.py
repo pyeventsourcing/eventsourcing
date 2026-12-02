@@ -9,7 +9,7 @@ from types import ModuleType
 from typing import override
 from unittest.case import TestCase
 
-from umadb.testing import umadb_server
+from umadb.testing import umadb_server_url
 
 import eventsourcing
 from eventsourcing.tests.persistence import tmpfile_uris
@@ -30,7 +30,7 @@ class TestDocs(TestCase):
         self.orig_main = sys.modules["__main__"]
         self.original_sigint_handler = signal.getsignal(signal.SIGINT)
 
-        self.umadb_url = self.enterContext(umadb_server())
+        self.umadb_url = self.enterContext(umadb_server_url())
 
         # Then, later...
 

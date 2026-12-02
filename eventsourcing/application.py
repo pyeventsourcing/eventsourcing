@@ -792,7 +792,11 @@ class AggregatesApplication[
         self.recorder = self.construct_recorder()
         self.events = self.construct_event_store()
         self.snapshots: EventStore[TDecision] | None = None
-        if self.factory.is_snapshotting_enabled():
+        if (
+            self.factory.is_snapshotting_enabled()
+            or self.is_snapshotting_enabled
+            or self.snapshotting_intervals
+        ):
             self.snapshots = self.construct_snapshot_store()
         self._repository = self.construct_repository()
         self._notification_log = self.construct_notification_log()

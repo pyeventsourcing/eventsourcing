@@ -13,8 +13,6 @@ from eventsourcing.application import AggregatesApplication
 from eventsourcing.dcb.application import DcbApplication
 from eventsourcing.dcb.popo import POPODcbRecorder
 from eventsourcing.dcb.postgres_tt import (
-    DB_FUNCTION_NAME_DCB_CONDITIONAL_APPEND_TT,
-    DB_FUNCTION_NAME_DCB_UNCONDITIONAL_APPEND_TT,
     PostgresDcbRecorderTT,
 )
 from eventsourcing.errors import ProgrammingError
@@ -25,13 +23,6 @@ from examples.dcb_enrolment.application import EnrolmentWithAggregates
 from examples.dcb_enrolment.interface import EnrolmentInterface
 from examples.dcb_enrolment_with_basic_objects.application import (
     EnrolmentWithBasicDcbObjects,
-)
-from examples.dcb_enrolment_with_basic_objects.postgres_ts import (
-    PG_FUNCTION_NAME_DCB_CHECK_APPEND_CONDITION_TS,
-    PG_FUNCTION_NAME_DCB_INSERT_EVENTS_TS,
-    PG_FUNCTION_NAME_DCB_SELECT_EVENTS_TS,
-    PG_PROCEDURE_NAME_DCB_APPEND_EVENTS_TS,
-    PostgresDcbRecorderTS,
 )
 from examples.dcb_enrolment_with_enduring_objects.application import (
     EnrolmentWithEnduringObjects,
@@ -119,7 +110,7 @@ config: dict[str, tuple[type[EnrolmentInterface], int, dict[str, str]]] = {
         10,
         {
             "PERSISTENCE_MODULE": "eventsourcing_umadb",
-            "UMADB_URI": "http://127.0.0.1:50051",
+            "UMADB_URL": "http://127.0.0.1:50051",
         },
     ),
     "dcb-umadb-slices": (
@@ -127,7 +118,7 @@ config: dict[str, tuple[type[EnrolmentInterface], int, dict[str, str]]] = {
         10,
         {
             "PERSISTENCE_MODULE": "eventsourcing_umadb",
-            "UMADB_URI": "http://127.0.0.1:50051",
+            "UMADB_URL": "http://127.0.0.1:50051",
         },
     ),
     "dcb-mem": (
@@ -207,7 +198,7 @@ def count_events(app: EnrolmentInterface) -> int:
         ),
     ):
         recorder = app.recorder
-        if isinstance(recorder, (PostgresDcbRecorderTS, PostgresDcbRecorderTT)):
+        if isinstance(recorder, (PostgresDcbRecorderTT)):
             datastore = recorder.datastore
             statement = SQL_SELECT_COUNT_ROWS.format(
                 schema=Identifier(datastore.schema),
@@ -293,14 +284,7 @@ if __name__ == "__main__":
             password=SPEEDRUN_DB_PASSWORD,
         ) as datastore:
             statement_template = SQL("DROP FUNCTION {schema}.{name}")
-            function_names = [
-                PG_FUNCTION_NAME_DCB_CHECK_APPEND_CONDITION_TS,
-                PG_FUNCTION_NAME_DCB_INSERT_EVENTS_TS,
-                PG_FUNCTION_NAME_DCB_SELECT_EVENTS_TS,
-                PG_PROCEDURE_NAME_DCB_APPEND_EVENTS_TS,
-                DB_FUNCTION_NAME_DCB_UNCONDITIONAL_APPEND_TT,
-                DB_FUNCTION_NAME_DCB_CONDITIONAL_APPEND_TT,
-            ]
+            function_names: list[str] = []
             for function_name in function_names:
                 statement = statement_template.format(
                     schema=Identifier("public"),
@@ -312,9 +296,7 @@ if __name__ == "__main__":
                         conn.execute(statement)
                 except ProgrammingError as e:
                     print(f"Function '{function_name}' not found:", e)
-            procedure_names = [
-                PG_PROCEDURE_NAME_DCB_APPEND_EVENTS_TS,
-            ]
+            procedure_names: list[str] = []
             statement_template = SQL("DROP PROCEDURE {name}")
             for function_name in function_names:
                 for procedure_name in procedure_names:

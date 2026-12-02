@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import override
 
-from umadb.testing import umadb_server
+from umadb.testing import umadb_server_url
 
 from eventsourcing.errors import ProgrammingError
 from eventsourcing.persistence import IntegrityError
@@ -23,7 +23,7 @@ from examples.dcb_enrolment_with_vertical_slices.application import (
 
 
 class TestEnrolmentWithVerticalSlices(EnrolmentTestCase):
-    def test_enrolment_in_memory(self) -> None:
+    def test_enrolment_with_popo(self) -> None:
         self.assert_implementation(EnrolmentWithVerticalSlices())
 
     def test_enrolment_with_postgres(self) -> None:
@@ -41,10 +41,10 @@ class TestEnrolmentWithVerticalSlices(EnrolmentTestCase):
             drop_tables()
 
     def test_enrolment_with_umadb(self) -> None:
-        with umadb_server() as url:
+        with umadb_server_url() as url:
             env = {
                 "PERSISTENCE_MODULE": "eventsourcing_umadb",
-                "UMADB_URI": url,
+                "UMADB_URL": url,
             }
             self.assert_implementation(EnrolmentWithVerticalSlices(env=env))
 

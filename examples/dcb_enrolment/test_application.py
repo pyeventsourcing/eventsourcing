@@ -7,7 +7,7 @@ from examples.dcb_enrolment.test_enrolment import EnrolmentTestCase
 
 
 class TestEnrolmentWithAggregates(EnrolmentTestCase):
-    def test_enrolment_in_memory(self) -> None:
+    def test_enrolment_with_popo(self) -> None:
         self.assert_implementation(EnrolmentWithAggregates())
 
     def test_enrolment_with_postgres(self) -> None:

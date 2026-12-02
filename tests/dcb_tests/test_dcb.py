@@ -2,11 +2,9 @@ from __future__ import annotations
 
 from threading import Event, Thread
 from time import sleep
-from typing import TYPE_CHECKING, Any, ClassVar, override
+from typing import TYPE_CHECKING, override
 from unittest import TestCase
 from uuid import uuid4
-
-import pytest
 
 from eventsourcing.dcb.api import (
     DcbAppendCondition,
@@ -20,18 +18,11 @@ from eventsourcing.dcb.api import (
 )
 from eventsourcing.errors import ProgrammingError
 from eventsourcing.persistence import IntegrityError, Tracking
-from eventsourcing.postgres import PostgresDatastore, PostgresRecorder
+from eventsourcing.postgres import PostgresDatastore
 from eventsourcing.tests.postgres_utils import drop_tables
-from eventsourcing.utils import Environment
-from examples.dcb_enrolment_with_basic_objects.postgres_ts import (
-    PostgresDcbRecorderTS,
-    PostgresTSDcbFactory,
-)
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
-
-    from pytest_benchmark.fixture import BenchmarkFixture
+    from collections.abc import Sequence
 
     from eventsourcing.dcb.postgres_tt import PostgresDcbRecorderTT
 
@@ -173,7 +164,7 @@ class TestDcbSubscription(TestCase):
         self.assertEqual(s, iter(s))
 
 
-class WithPostgres[TRecorder: PostgresDcbRecorderTT | PostgresDcbRecorderTS](TestCase):
+class WithPostgres[TRecorder: PostgresDcbRecorderTT](TestCase):
     recorder: TRecorder
     postgres_dcb_recorder_class: type[TRecorder]
     pool_size: int = 1
@@ -197,26 +188,6 @@ class WithPostgres[TRecorder: PostgresDcbRecorderTT | PostgresDcbRecorderTS](Tes
         self.datastore.close()
         # Drop tables.
         drop_tables()
-
-
-class TestDcbPostgresFactory(TestCase):
-    def test(self) -> None:
-        # For now, just cover the case of not creating a table.
-        factory = PostgresTSDcbFactory(
-            Environment(
-                name="test",
-                env={
-                    "POSTGRES_DBNAME": "eventsourcing",
-                    "POSTGRES_HOST": "localhost",
-                    "POSTGRES_PORT": "5432",
-                    "POSTGRES_USER": "eventsourcing",
-                    "POSTGRES_PASSWORD": "eventsourcing",
-                    "CREATE_TABLE": "f",
-                },
-            )
-        )
-        recorder = factory.dcb_recorder()
-        self.assertIsInstance(recorder, PostgresRecorder)
 
 
 class DcbConcurrentAppendTestCase(TestCase):
@@ -340,218 +311,6 @@ class DcbConcurrentAppendTestCase(TestCase):
             )
             for _ in range(self.insert_num)
         ]
-
-
-@pytest.fixture
-def eventstore() -> Iterator[DcbRecorder]:
-    datastore = PostgresDatastore(
-        dbname="eventsourcing",
-        host="127.0.0.1",
-        port=5432,
-        user="eventsourcing",
-        password="eventsourcing",  # noqa:  S106
-    )
-    recorder = PostgresDcbRecorderTS(datastore)
-    recorder.create_table()
-    yield recorder
-
-    drop_tables()
-
-
-@pytest.mark.benchmark(group="dcb-append-one-event")
-def test_recorder_append_one_event(
-    eventstore: DcbRecorder, benchmark: BenchmarkFixture
-) -> None:
-
-    def setup() -> Any:
-        events = generate_events(1)
-        return (events,), dict[Any, Any]()
-
-    class Context:
-        position: ClassVar[int] = 0
-
-    def func(events: list[DcbEvent]) -> None:
-        Context.position = eventstore.append(
-            events,
-            DcbAppendCondition(
-                fail_if_events_match=DcbQuery(
-                    items=[DcbQueryItem(tags=events[0].tags)]
-                ),
-                after=Context.position,
-            ),
-        )
-
-    benchmark.pedantic(func, setup=setup, rounds=500)
-
-
-@pytest.mark.benchmark(group="dcb-append-ten-events")
-def test_recorder_append_ten_events(
-    eventstore: DcbRecorder, benchmark: BenchmarkFixture
-) -> None:
-
-    def setup() -> Any:
-        events = generate_events(10)
-        return (events,), dict[Any, Any]()
-
-    class Context:
-        position: ClassVar[int] = 0
-
-    def func(events: list[DcbEvent]) -> None:
-        Context.position = eventstore.append(
-            events,
-            DcbAppendCondition(
-                fail_if_events_match=DcbQuery(
-                    items=[DcbQueryItem(tags=events[0].tags)]
-                ),
-                after=Context.position,
-            ),
-        )
-
-    benchmark.pedantic(func, setup=setup, rounds=500)
-
-
-@pytest.mark.benchmark(group="dcb-read-events-no-query-limit-ten")
-def test_recorder_read_events_no_query_limit_ten(
-    eventstore: DcbRecorder, benchmark: BenchmarkFixture
-) -> None:
-    events = generate_events(50000)
-    eventstore.append(events)
-
-    def func() -> None:
-        results = eventstore.read(limit=10)
-        assert len(list(results)) == 10
-
-    benchmark(func)
-
-
-@pytest.mark.benchmark(group="dcb-read-events-no-query-after-thousand-limit-ten")
-def test_recorder_read_events_no_query_after_thousand_limit_ten(
-    eventstore: DcbRecorder, benchmark: BenchmarkFixture
-) -> None:
-    events = generate_events(50000)
-    eventstore.append(events)
-
-    def func() -> None:
-        results = eventstore.read(after=1000, limit=10)
-        assert len(list(results)) == 10
-
-    benchmark(func)
-
-
-@pytest.mark.benchmark(group="dcb-read-events-one-query-one-type")
-def test_recorder_read_events_one_query_one_type(
-    eventstore: DcbRecorder, benchmark: BenchmarkFixture
-) -> None:
-    events = generate_events(50000)
-    eventstore.append(events)
-
-    query = DcbQuery(items=[DcbQueryItem(types=[events[-1].type])])
-
-    def func() -> None:
-        results = eventstore.read(query)
-        assert len(list(results)) == 1
-
-    benchmark(func)
-
-
-@pytest.mark.benchmark(group="dcb-read-events-two-queries-one-type")
-def test_recorder_read_events_two_queries_one_type(
-    eventstore: DcbRecorder, benchmark: BenchmarkFixture
-) -> None:
-    events = generate_events(50000)
-    eventstore.append(events)
-
-    query = DcbQuery(
-        items=[
-            DcbQueryItem(types=[events[0].type]),
-            DcbQueryItem(types=[events[-1].type]),
-        ],
-    )
-
-    def func() -> None:
-        results = eventstore.read(query)
-        assert len(list(results)) == 2
-
-    benchmark(func)
-
-
-@pytest.mark.benchmark(group="dcb-read-events-one-query-two-types")
-def test_recorder_read_events_one_query_two_types(
-    eventstore: DcbRecorder, benchmark: BenchmarkFixture
-) -> None:
-    events = generate_events(50000)
-    eventstore.append(events)
-
-    query = DcbQuery(
-        items=[
-            DcbQueryItem(
-                types=[
-                    events[0].type,
-                    events[-1].type,
-                ]
-            )
-        ]
-    )
-
-    def func() -> None:
-        results = eventstore.read(query)
-        assert len(list(results)) == 2
-
-    benchmark(func)
-
-
-@pytest.mark.benchmark(group="dcb-read-events-one-query-one-tag")
-def test_recorder_read_events_one_query_one_tag(
-    eventstore: DcbRecorder, benchmark: BenchmarkFixture
-) -> None:
-    events = generate_events(50000)
-    eventstore.append(events)
-    query = DcbQuery(items=[DcbQueryItem(tags=events[-1].tags)])
-
-    def func() -> None:
-        results = eventstore.read(query)
-        assert len(list(results)) == 1
-
-    benchmark(func)
-
-
-@pytest.mark.benchmark(group="dcb-read-events-two-queries-one-tag")
-def test_recorder_read_events_two_queries_one_tag(
-    eventstore: DcbRecorder, benchmark: BenchmarkFixture
-) -> None:
-    events = generate_events(50000)
-    eventstore.append(events)
-    query = DcbQuery(
-        items=[
-            DcbQueryItem(tags=events[0].tags),
-            DcbQueryItem(tags=events[-1].tags),
-        ]
-    )
-
-    def func() -> None:
-        results = eventstore.read(query)
-        assert len(list(results)) == 2
-
-    benchmark(func)
-
-
-@pytest.mark.benchmark(group="dcb-read-events-one-query-two-tags")
-def test_recorder_read_events_one_query_two_tags(
-    eventstore: DcbRecorder, benchmark: BenchmarkFixture
-) -> None:
-    events = generate_events(50000)
-    eventstore.append(events)
-    query = DcbQuery(
-        items=[
-            DcbQueryItem(tags=events[0].tags + events[-1].tags),
-        ]
-    )
-
-    def func() -> None:
-        read_response = eventstore.read(query)
-        assert len(list(read_response)) == 0
-
-    benchmark(func)
 
 
 # class MySetupForRunningExplainAnalyzeInPsql(TestCase):

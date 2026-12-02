@@ -4,19 +4,10 @@ import psycopg
 from psycopg.sql import SQL, Identifier
 
 from eventsourcing.dcb.postgres_tt import (
-    DB_FUNCTION_NAME_DCB_CONDITIONAL_APPEND_TT,
-    DB_FUNCTION_NAME_DCB_UNCONDITIONAL_APPEND_TT,
     DB_TYPE_NAME_DCB_EVENT_TT,
     DB_TYPE_NAME_DCB_QUERY_ITEM_TT,
 )
 from eventsourcing.postgres import PostgresDatastore
-from examples.dcb_enrolment_with_basic_objects.postgres_ts import (
-    PG_FUNCTION_NAME_DCB_CHECK_APPEND_CONDITION_TS,
-    PG_FUNCTION_NAME_DCB_INSERT_EVENTS_TS,
-    PG_FUNCTION_NAME_DCB_SELECT_EVENTS_TS,
-    PG_PROCEDURE_NAME_DCB_APPEND_EVENTS_TS,
-    PG_TYPE_NAME_DCB_EVENT_TS,
-)
 
 
 def pg_close_all_connections(
@@ -89,7 +80,6 @@ def drop_tables() -> None:
             # Also drop composite types.
             composite_types = [
                 "stored_event",
-                PG_TYPE_NAME_DCB_EVENT_TS,
                 DB_TYPE_NAME_DCB_EVENT_TT,
                 DB_TYPE_NAME_DCB_QUERY_ITEM_TT,
             ]
@@ -103,11 +93,6 @@ def drop_tables() -> None:
             # Also drop functions.
             functions = [
                 "es_insert_events",
-                PG_FUNCTION_NAME_DCB_INSERT_EVENTS_TS,
-                PG_FUNCTION_NAME_DCB_SELECT_EVENTS_TS,
-                PG_FUNCTION_NAME_DCB_CHECK_APPEND_CONDITION_TS,
-                DB_FUNCTION_NAME_DCB_UNCONDITIONAL_APPEND_TT,
-                DB_FUNCTION_NAME_DCB_CONDITIONAL_APPEND_TT,
             ]
             for name in functions:
                 statement = SQL(
@@ -119,9 +104,7 @@ def drop_tables() -> None:
                 curs.execute(statement, prepare=False)
 
             # Also drop procedures.
-            procedures = [
-                PG_PROCEDURE_NAME_DCB_APPEND_EVENTS_TS,
-            ]
+            procedures: list[str] = []
             for name in procedures:
                 statement = SQL(
                     "DROP PROCEDURE IF EXISTS {schema}.{name} CASCADE"

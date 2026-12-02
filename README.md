@@ -418,7 +418,7 @@ environment in the following way.
 ```python
 umadb_env: dict[str, str] = {
     "PERSISTENCE_MODULE": 'eventsourcing_umadb',
-    "UMADB_URI": 'http://127.0.0.1:50051',
+    "UMADB_URL": 'http://127.0.0.1:50051',
 }
 
 test_dog_school(

@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from itertools import islice
 import contextlib
 from copy import deepcopy
+from itertools import islice
 from typing import TYPE_CHECKING, override
 
 from eventsourcing.dcb.api import (
@@ -59,9 +59,15 @@ class POPODcbRecorder(DcbRecorder, POPOTrackingRecorder):
             events_generator = (
                 event
                 for event in all_events
-                if (start is None or (
-                    event.position <= start if backwards else event.position >= start)
-                ) and (
+                if (
+                    start is None
+                    or (
+                        event.position <= start
+                        if backwards
+                        else event.position >= start
+                    )
+                )
+                and (
                     not query.items
                     or any(
                         (not item.types or event.event.type in item.types)
@@ -86,7 +92,11 @@ class POPODcbRecorder(DcbRecorder, POPOTrackingRecorder):
             elif limit is not None:
                 head = None
             elif start is not None:
-                head = max(0, min(start, self.events[-1].position)) if self.events else None
+                head = (
+                    max(0, min(start, self.events[-1].position))
+                    if self.events
+                    else None
+                )
 
             # TODO: Change the previous few lines to actually be an iterator.
             return SimpleDcbReadResponse(iter(events), head)

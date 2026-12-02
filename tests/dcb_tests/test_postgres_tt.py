@@ -5,15 +5,16 @@ from typing import override
 from unittest import TestCase
 from uuid import uuid4
 
-from eventsourcing.dcb.api import DcbAppendCondition, DcbEvent
+from eventsourcing.dcb.api import DcbAppendCondition, DcbEvent, DcbQuery, DcbQueryItem
 from eventsourcing.dcb.persistence import DcbInfrastructureFactory
 from eventsourcing.dcb.postgres_tt import (
     PostgresDcbRecorderTT,
     PostgresDcbSubscription,
 )
-from eventsourcing.dcb.tests import DcbRecorderTestCase
 from eventsourcing.errors import ProgrammingError
+from eventsourcing.persistence import IntegrityError
 from eventsourcing.postgres import PostgresDatastore
+from eventsourcing.tests.dcb import DcbRecorderTestCase
 from eventsourcing.tests.postgres_utils import drop_tables
 from eventsourcing.utils import Environment
 from tests.dcb_tests.test_dcb import DcbConcurrentAppendTestCase, WithPostgres
@@ -124,6 +125,37 @@ class TestPostgresDcbRecorderTTCommitOrderVsInsertOrder(
 
     def test_fail_condition_is_effective(self) -> None:
         self._test_fail_condition_is_effective(self.recorder)
+
+    def test_two_recorders_in_same_datastore_are_isolated(self) -> None:
+        recorder_a = PostgresDcbRecorderTT(
+            datastore=self.datastore, events_table_name="app_a_events"
+        )
+        recorder_b = PostgresDcbRecorderTT(
+            datastore=self.datastore, events_table_name="app_b_events"
+        )
+        recorder_a.create_table()
+        recorder_b.create_table()
+
+        e_a = DcbEvent(type="TypeA", data=b"a", tags=["shared_tag"], event_id=uuid4())
+        e_b = DcbEvent(type="TypeB", data=b"b", tags=["shared_tag"], event_id=uuid4())
+
+        # Unconditional append to A must not appear in B
+        self.assertEqual(1, recorder_a.append([e_a]))
+        self.assertIsNone(recorder_b.head())
+        self.assertEqual(0, len(list(recorder_b.read())))
+
+        # Conditional append on shared_tag in B must succeed and write to B
+        cond = DcbAppendCondition(
+            fail_if_events_match=DcbQuery(items=[DcbQueryItem(tags=["shared_tag"])])
+        )
+        self.assertEqual(1, recorder_b.append([e_b], condition=cond))
+
+        # Conditional append on shared_tag in A must still fail against A's event
+        with self.assertRaises(IntegrityError):
+            recorder_a.append([e_a], condition=cond)
+
+        self.assertEqual([b"a"], [e.event.data for e in recorder_a.read()])
+        self.assertEqual([b"b"], [e.event.data for e in recorder_b.read()])
 
 
 del DcbRecorderTestCase
