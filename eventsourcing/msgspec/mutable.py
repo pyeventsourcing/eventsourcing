@@ -35,7 +35,7 @@ class AggregateState(Immutable):
     pass
 
 
-class MuetableAggregateSnapshot(Decision):
+class MutableAggregateSnapshot(Decision):
     state: Any
 
     @classmethod

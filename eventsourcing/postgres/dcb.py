@@ -19,10 +19,10 @@ from eventsourcing.dcb.persistence import (
     DcbInfrastructureFactory,
     DcbListenNotifySubscription,
 )
-from eventsourcing.dcb.popo import SimpleDcbReadResponse
 from eventsourcing.domain import NIL_UUID
 from eventsourcing.persistence import IntegrityError, InternalError, Tracking
-from eventsourcing.postgres import (
+from eventsourcing.popo import SimpleDcbReadResponse
+from eventsourcing.postgres.common import (
     BasePostgresFactory,
     PostgresDatastore,
     PostgresTrackingRecorder,
@@ -36,7 +36,7 @@ if TYPE_CHECKING:
     from psycopg.abc import Params
     from psycopg.rows import DictRow
 
-DB_TYPE_NAME_DCB_EVENT_TT = "dcb_event_tt"
+DB_TYPE_NAME_DCB_EVENT_TT = "dcb_event"
 
 DB_TYPE_DCB_EVENT = SQL("""
 CREATE TYPE {schema}.{event_type} AS (
@@ -48,7 +48,7 @@ CREATE TYPE {schema}.{event_type} AS (
 )
 """)
 
-DB_TYPE_NAME_DCB_QUERY_ITEM_TT = "dcb_query_item_tt"
+DB_TYPE_NAME_DCB_QUERY_ITEM_TT = "dcb_query_item"
 
 DB_TYPE_DCB_QUERY_ITEM = SQL("""
 CREATE TYPE {schema}.{query_item_type} AS (
@@ -87,7 +87,7 @@ CREATE INDEX IF NOT EXISTS {type_id_index} ON
 DB_TABLE_DCB_TAGS = SQL("""
 CREATE TABLE IF NOT EXISTS {schema}.{tags_table} (
     tag text,
-    main_id bigint REFERENCES {schema}.{events_table} (id)
+    id bigint REFERENCES {schema}.{events_table} (id)
 ) WITH (
     autovacuum_enabled = true,
     autovacuum_vacuum_threshold = 100000000,  -- Effectively disables VACUUM
@@ -97,9 +97,9 @@ CREATE TABLE IF NOT EXISTS {schema}.{tags_table} (
 )
 """)
 
-DB_INDEX_TAG_MAIN_ID = SQL("""
-CREATE INDEX IF NOT EXISTS {tag_main_id_index} ON
-{schema}.{tags_table} (tag, main_id)
+DB_INDEX_TAG_EVENT_ID = SQL("""
+CREATE INDEX IF NOT EXISTS {tag_id_index} ON
+{schema}.{tags_table} (tag, id)
 """)
 
 SQL_SELECT_MAX_ID = SQL("""
@@ -143,19 +143,19 @@ ORDER BY e.id {direction}
 """)
 
 # 3. Fast path for 1 query item with 1 tag (and 0..N types).
-# Walks (tag, main_id) directly in ASC or DESC order without GROUP BY materialization.
+# Walks (tag, id) directly in ASC or DESC order without GROUP BY materialization.
 SQL_SELECT_SINGLE_TAG = SQL("""
 WITH filtered_ids AS (
-    SELECT t.main_id AS id
+    SELECT t.id AS id
     FROM {schema}.{tags_table} t
-    JOIN {schema}.{events_table} m ON m.id = t.main_id
+    JOIN {schema}.{events_table} m ON m.id = t.id
     WHERE t.tag = %(tag)s
-      AND t.main_id {op} COALESCE(%(after)s, {default_after})
+      AND t.id {op} COALESCE(%(after)s, {default_after})
       AND (
           cardinality(%(allowed_types)s::text[]) = 0
           OR m.type = ANY(%(allowed_types)s::text[])
       )
-    ORDER BY t.main_id {direction}
+    ORDER BY t.id {direction}
     LIMIT COALESCE(%(limit)s, 9223372036854775807)
 )
 SELECT e.*
@@ -175,14 +175,14 @@ WITH raw_items AS (
 ),
 tagged_matches AS (
     SELECT
-        t.main_id AS id,
+        t.id AS id,
         ri.types AS allowed_types
     FROM raw_items ri
     JOIN {schema}.{tags_table} t
       ON t.tag = ANY(ri.tags)
     WHERE cardinality(ri.tags) > 0
-      AND t.main_id {op} COALESCE(%(after)s, {default_after})
-    GROUP BY t.main_id, ri.ordinality, ri.tags, ri.types
+      AND t.id {op} COALESCE(%(after)s, {default_after})
+    GROUP BY t.id, ri.ordinality, ri.tags, ri.types
     HAVING COUNT(DISTINCT t.tag) = cardinality(ri.tags)
 ),
 qualified_tagged_ids AS (
@@ -236,7 +236,7 @@ ORDER BY e.id {direction}
 SQL_UNCONDITIONAL_APPEND = SQL("""
 SELECT * FROM {schema}.{unconditional_append}(%(events)s) as max_id
 """)
-# DB_FUNCTION_NAME_DCB_UNCONDITIONAL_APPEND_TT = "dcb_unconditional_append_tt"
+# DB_FUNCTION_NAME_DCB_UNCONDITIONAL_APPEND_TT = "dcb_unconditional_append"
 DB_FUNCTION_UNCONDITIONAL_APPEND = SQL("""
 CREATE OR REPLACE FUNCTION {schema}.{unconditional_append}(
     new_events {schema}.{event_type}[]
@@ -254,13 +254,13 @@ BEGIN
         RETURNING id, tags
     ),
     expanded_tags AS (
-        SELECT DISTINCT ins.id AS main_id, tag
+        SELECT DISTINCT ins.id AS id, tag
         FROM inserted ins,
              unnest(ins.tags) AS tag
     ),
     tag_insert AS (
-        INSERT INTO {schema}.{tags_table} (tag, main_id)
-        SELECT tag, main_id
+        INSERT INTO {schema}.{tags_table} (tag, id)
+        SELECT tag, id
         FROM expanded_tags
     )
     SELECT MAX(id) FROM inserted;
@@ -275,7 +275,7 @@ SELECT * FROM {schema}.{conditional_append}(
     %(query_items)s, %(after)s, %(events)s
 ) as max_id
 """)
-# DB_FUNCTION_NAME_DCB_CONDITIONAL_APPEND_TT = "dcb_conditional_append_tt"
+# DB_FUNCTION_NAME_DCB_CONDITIONAL_APPEND_TT = "dcb_conditional_append"
 DB_FUNCTION_CONDITIONAL_APPEND = SQL("""
 CREATE OR REPLACE FUNCTION {schema}.{conditional_append}(
     query_items {schema}.{query_item_type}[],
@@ -316,14 +316,14 @@ BEGIN
         ),
         tagged_matches AS (
             SELECT
-                t.main_id AS id,
+                t.id AS id,
                 ri.types AS allowed_types
             FROM raw_items ri
             JOIN {schema}.{tags_table} t
               ON t.tag = ANY(ri.tags)
             WHERE cardinality(ri.tags) > 0
-              AND t.main_id > COALESCE(after_id, 0)
-            GROUP BY t.main_id, ri.ordinality, ri.tags, ri.types
+              AND t.id > COALESCE(after_id, 0)
+            GROUP BY t.id, ri.ordinality, ri.tags, ri.types
             HAVING COUNT(DISTINCT t.tag) = cardinality(ri.tags)
         ),
         qualified_tagged_ids AS (
@@ -383,13 +383,13 @@ BEGIN
                 RETURNING id, tags
             ),
             expanded_tags AS (
-                SELECT DISTINCT ins.id AS main_id, tag
+                SELECT DISTINCT ins.id AS id, tag
                 FROM inserted ins,
                      unnest(ins.tags) AS tag
             ),
             tag_insert AS (
-                INSERT INTO {schema}.{tags_table} (tag, main_id)
-                SELECT tag, main_id
+                INSERT INTO {schema}.{tags_table} (tag, id)
+                SELECT tag, id
                 FROM expanded_tags
             )
             SELECT MAX(id) FROM inserted;
@@ -419,12 +419,13 @@ _BACKWARD_SQL_KWARGS = {
 }
 
 
-class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
+class PostgresDcbRecorder(DcbRecorder, PostgresTrackingRecorder):
     """
     PostgreSQL :class:`~eventsourcing.dcb.api.DcbRecorder` using a two-table schema
-    (_tt_main and _tt_tag), PL/pgSQL functions for atomic conditional appends, and
+    (_event and _tag), PL/pgSQL functions for atomic conditional appends, and
     LISTEN/NOTIFY for subscriptions.
     """
+
     def __init__(
         self,
         datastore: PostgresDatastore,
@@ -433,21 +434,21 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
     ):
         super().__init__(datastore, tracking_table_name=events_table_name + "_tracking")
         # Define identifiers.
-        self.events_table_name = events_table_name + "_tt_main"
+        self.events_table_name = events_table_name + "_event"
         self.channel_name = self.events_table_name.replace(".", "_")
-        self.tags_table_name = events_table_name + "_tt_tag"
+        self.tags_table_name = events_table_name + "_tag"
         self.index_name_id_cover_type = self.events_table_name + "_idx_id_type"
         self.index_name_type_id = self.events_table_name + "_idx_type_id"
-        self.index_name_tag_main_id = self.tags_table_name + "_idx_tag_main_id"
-        self.unconditional_append_func_name = events_table_name + "_tt_uappend"
-        self.conditional_append_func_name = events_table_name + "_tt_cappend"
+        self.index_name_tag_id = self.tags_table_name + "_idx_tag_id"
+        self.unconditional_append_func_name = events_table_name + "_uappend"
+        self.conditional_append_func_name = events_table_name + "_cappend"
 
         # Check identifier lengths.
         self.check_identifier_length(self.events_table_name)
         self.check_identifier_length(self.tags_table_name)
         self.check_identifier_length(self.index_name_id_cover_type)
         self.check_identifier_length(self.index_name_type_id)
-        self.check_identifier_length(self.index_name_tag_main_id)
+        self.check_identifier_length(self.index_name_tag_id)
         self.check_identifier_length(self.unconditional_append_func_name)
         self.check_identifier_length(self.conditional_append_func_name)
         self.check_identifier_length(DB_TYPE_NAME_DCB_EVENT_TT)
@@ -468,7 +469,7 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
             "query_item_type": Identifier(DB_TYPE_NAME_DCB_QUERY_ITEM_TT),
             "id_cover_type_index": Identifier(self.index_name_id_cover_type),
             "type_id_index": Identifier(self.index_name_type_id),
-            "tag_main_id_index": Identifier(self.index_name_tag_main_id),
+            "tag_id_index": Identifier(self.index_name_tag_id),
             "unconditional_append": Identifier(self.unconditional_append_func_name),
             "conditional_append": Identifier(self.conditional_append_func_name),
             "lock_timeout": self.datastore.lock_timeout,
@@ -477,63 +478,63 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
         # Format and extend SQL create statements.
         self.sql_create_statements.extend(
             [
-                self.format(DB_TYPE_DCB_EVENT),
-                self.format(DB_TYPE_DCB_QUERY_ITEM),
-                self.format(DB_TABLE_DCB_EVENTS),
-                self.format(DB_INDEX_UNIQUE_ID_COVER_TYPE),
-                self.format(DB_INDEX_TYPE_ID),
-                self.format(DB_TABLE_DCB_TAGS),
-                self.format(DB_INDEX_TAG_MAIN_ID),
-                self.format(DB_FUNCTION_UNCONDITIONAL_APPEND),
-                self.format(DB_FUNCTION_CONDITIONAL_APPEND),
+                self._format(DB_TYPE_DCB_EVENT),
+                self._format(DB_TYPE_DCB_QUERY_ITEM),
+                self._format(DB_TABLE_DCB_EVENTS),
+                self._format(DB_INDEX_UNIQUE_ID_COVER_TYPE),
+                self._format(DB_INDEX_TYPE_ID),
+                self._format(DB_TABLE_DCB_TAGS),
+                self._format(DB_INDEX_TAG_EVENT_ID),
+                self._format(DB_FUNCTION_UNCONDITIONAL_APPEND),
+                self._format(DB_FUNCTION_CONDITIONAL_APPEND),
             ]
         )
 
         # Format directional read SQL statements (separate plans for ASC / DESC).
-        self.sql_select_all_asc = self.format_directional(
+        self.sql_select_all_asc = self._format_directional(
             SQL_SELECT_ALL, backwards=False
         )
-        self.sql_select_all_desc = self.format_directional(
+        self.sql_select_all_desc = self._format_directional(
             SQL_SELECT_ALL, backwards=True
         )
 
-        self.sql_select_by_types_asc = self.format_directional(
+        self.sql_select_by_types_asc = self._format_directional(
             SQL_SELECT_BY_TYPES, backwards=False
         )
-        self.sql_select_by_types_desc = self.format_directional(
+        self.sql_select_by_types_desc = self._format_directional(
             SQL_SELECT_BY_TYPES, backwards=True
         )
 
-        self.sql_select_single_tag_asc = self.format_directional(
+        self.sql_select_single_tag_asc = self._format_directional(
             SQL_SELECT_SINGLE_TAG, backwards=False
         )
-        self.sql_select_single_tag_desc = self.format_directional(
+        self.sql_select_single_tag_desc = self._format_directional(
             SQL_SELECT_SINGLE_TAG, backwards=True
         )
 
-        self.sql_select_dcb_general_asc = self.format_directional(
+        self.sql_select_dcb_general_asc = self._format_directional(
             SQL_SELECT_DCB_GENERAL, backwards=False
         )
-        self.sql_select_dcb_general_desc = self.format_directional(
+        self.sql_select_dcb_general_desc = self._format_directional(
             SQL_SELECT_DCB_GENERAL, backwards=True
         )
 
         # Format other SQL statements.
-        self.sql_select_max_id = self.format(SQL_SELECT_MAX_ID)
-        self.sql_unconditional_append = self.format(SQL_UNCONDITIONAL_APPEND)
-        self.sql_conditional_append = self.format(SQL_CONDITIONAL_APPEND)
+        self.sql_select_max_id = self._format(SQL_SELECT_MAX_ID)
+        self.sql_unconditional_append = self._format(SQL_UNCONDITIONAL_APPEND)
+        self.sql_conditional_append = self._format(SQL_CONDITIONAL_APPEND)
 
-    def format(self, sql: SQL) -> Composed:
+    def _format(self, sql: SQL) -> Composed:
         return sql.format(**self.sql_kwargs)
 
-    def format_directional(self, sql: SQL, *, backwards: bool) -> Composed:
+    def _format_directional(self, sql: SQL, *, backwards: bool) -> Composed:
         direction_kwargs = _BACKWARD_SQL_KWARGS if backwards else _FORWARD_SQL_KWARGS
         return sql.format(**self.sql_kwargs, **direction_kwargs)
 
     @override
     def head(self) -> int | None:
         with self.datastore.cursor() as curs:
-            self.execute(curs, self.sql_select_max_id, explain=False)
+            self._execute(curs, self.sql_select_max_id, explain=False)
             row = curs.fetchone()
             return row["max"] if row is not None else None
 
@@ -572,7 +573,7 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
             limit is None and (backwards or after is None or after <= 0)
         )
         if need_max_id:
-            self.execute(curs, self.sql_select_max_id, explain=False)
+            self._execute(curs, self.sql_select_max_id, explain=False)
             row = curs.fetchone()
             last_committed_position: int | None = None if row is None else row["max"]
         else:
@@ -581,13 +582,13 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
         if limit == 0:
             rows: list[DictRow] = []
 
-        elif not query or not query.items or self.has_wildcard_query_item(query):
+        elif not query or not query.items or self._has_wildcard_query_item(query):
             # Path 1: Select all (empty query or contains
             # a wildcard QueryItem(types=[], tags=[])).
             statement = (
                 self.sql_select_all_desc if backwards else self.sql_select_all_asc
             )
-            self.execute(
+            self._execute(
                 curs,
                 statement,
                 {
@@ -598,7 +599,7 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
             )
             rows = curs.fetchall()
 
-        elif self.all_query_items_have_no_tags(query):
+        elif self._all_query_items_have_no_tags(query):
             # Path 2: Untagged type-only query (1..N items,
             # each having >= 1 type and 0 tags).
             distinct_types = list(
@@ -609,7 +610,7 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
                 if backwards
                 else self.sql_select_by_types_asc
             )
-            self.execute(
+            self._execute(
                 curs,
                 statement,
                 {
@@ -621,7 +622,7 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
             )
             rows = curs.fetchall()
 
-        elif self.is_single_tag_query(query):
+        elif self._is_single_tag_query(query):
             # Path 3: Single query item with exactly 1 unique tag (and 0..N types).
             item = query.items[0]
             unique_tag = item.tags[0]
@@ -631,7 +632,7 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
                 if backwards
                 else self.sql_select_single_tag_asc
             )
-            self.execute(
+            self._execute(
                 curs,
                 statement,
                 {
@@ -647,13 +648,13 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
         else:
             # Path 4: General DCB query (multi-tag, multi-item,
             # or mixed tagged + untagged items).
-            psycopg_dcb_query_items = self.construct_psycopg_query_items(query.items)
+            psycopg_dcb_query_items = self._construct_psycopg_query_items(query.items)
             statement = (
                 self.sql_select_dcb_general_desc
                 if backwards
                 else self.sql_select_dcb_general_asc
             )
-            self.execute(
+            self._execute(
                 curs,
                 statement,
                 {
@@ -756,7 +757,7 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
         if condition is None and tracking is None and not events:
             return 0
 
-        psycopg_dcb_events = self.construct_psycopg_dcb_events(events)
+        psycopg_dcb_events = self._construct_psycopg_dcb_events(events)
 
         # Single-statement appends do not need an explicit outer transaction block
         # unless paired with tracking insertion.
@@ -769,10 +770,10 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
             if tracking:
                 self._insert_tracking(curs, tracking)
             if condition is not None:
-                psycopg_dcb_query_items = self.construct_psycopg_query_items(
+                psycopg_dcb_query_items = self._construct_psycopg_query_items(
                     condition.fail_if_events_match.items
                 )
-                self.execute(
+                self._execute(
                     curs,
                     self.sql_conditional_append,
                     {
@@ -796,7 +797,7 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
     def _unconditional_append(
         self, curs: Cursor[DictRow], psycopg_dcb_events: list[PsycopgDcbEvent]
     ) -> int:
-        self.execute(
+        self._execute(
             curs,
             self.sql_unconditional_append,
             {
@@ -811,7 +812,7 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
 
         return row["max_id"]
 
-    def construct_psycopg_dcb_events(
+    def _construct_psycopg_dcb_events(
         self, dcb_events: Sequence[DcbEvent]
     ) -> list[PsycopgDcbEvent]:
         return [
@@ -825,7 +826,7 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
             for e in dcb_events
         ]
 
-    def construct_psycopg_query_items(
+    def _construct_psycopg_query_items(
         self, query_items: Sequence[DcbQueryItem]
     ) -> list[PsycopgDcbQueryItem]:
         return [
@@ -836,16 +837,16 @@ class PostgresDcbRecorderTT(DcbRecorder, PostgresTrackingRecorder):
             ) for q in query_items
         ]
 
-    def has_wildcard_query_item(self, query: DcbQuery) -> bool:
+    def _has_wildcard_query_item(self, query: DcbQuery) -> bool:
         return any(len(q.tags) == 0 and len(q.types) == 0 for q in query.items)
 
-    def all_query_items_have_no_tags(self, query: DcbQuery) -> bool:
+    def _all_query_items_have_no_tags(self, query: DcbQuery) -> bool:
         return len(query.items) > 0 and all(len(q.tags) == 0 for q in query.items)
 
-    def is_single_tag_query(self, query: DcbQuery) -> bool:
+    def _is_single_tag_query(self, query: DcbQuery) -> bool:
         return len(query.items) == 1 and len(set(query.items[0].tags)) == 1
 
-    def execute(
+    def _execute(
         self,
         cursor: Cursor[DictRow],
         statement: Composed,
@@ -879,10 +880,10 @@ class PsycopgDcbQueryItem(NamedTuple):
     tags: list[str]
 
 
-class PostgresDcbSubscription(DcbListenNotifySubscription[PostgresDcbRecorderTT]):
+class PostgresDcbSubscription(DcbListenNotifySubscription[PostgresDcbRecorder]):
     def __init__(
         self,
-        recorder: PostgresDcbRecorderTT,
+        recorder: PostgresDcbRecorder,
         query: DcbQuery | None = None,
         after: int | None = None,
     ) -> None:
@@ -899,7 +900,7 @@ class PostgresDcbSubscription(DcbListenNotifySubscription[PostgresDcbRecorderTT]
 
     def _listen(self) -> None:
         recorder = self._recorder
-        assert isinstance(recorder, PostgresDcbRecorderTT)
+        assert isinstance(recorder, PostgresDcbRecorder)
         try:
             with recorder.datastore.get_connection() as conn:
                 self._listen_connection = conn
@@ -921,7 +922,7 @@ class PostgresDcbSubscription(DcbListenNotifySubscription[PostgresDcbRecorderTT]
             self.stop()
 
 
-class PostgresTTDcbFactory(
+class PostgresDcbFactory(
     BasePostgresFactory,
     DcbInfrastructureFactory,
 ):
@@ -930,7 +931,7 @@ class PostgresTTDcbFactory(
         prefix = self.env.name.lower() or "dcb"
 
         dcb_table_name = prefix + "_events"
-        recorder = PostgresDcbRecorderTT(
+        recorder = PostgresDcbRecorder(
             datastore=self.datastore,
             events_table_name=dcb_table_name,
         )

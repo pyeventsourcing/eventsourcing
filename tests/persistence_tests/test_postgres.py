@@ -35,13 +35,15 @@ from eventsourcing.persistence import (
     Tracking,
 )
 from eventsourcing.postgres import (
+    PostgresDatastore,
+    PostgresTrackingRecorder,
+)
+from eventsourcing.postgres.streams import (
     PostgresAggregateRecorder,
     PostgresApplicationRecorder,
     PostgresApplicationRecorderSubscription,
-    PostgresDatastore,
     PostgresFactory,
     PostgresProcessRecorder,
-    PostgresTrackingRecorder,
 )
 from eventsourcing.tests.persistence import (
     AggregateRecorderTestCase,

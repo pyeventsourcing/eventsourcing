@@ -122,7 +122,7 @@ class DcbInfrastructureFactory(BaseInfrastructureFactory, ABC):
     def set_defaults(cls, env: Environment) -> None:
         super().set_defaults(env)
         if env.get(cls.PERSISTENCE_MODULE) is None:
-            env[cls.PERSISTENCE_MODULE] = "eventsourcing.dcb.popo"
+            env[cls.PERSISTENCE_MODULE] = "eventsourcing.popo"
 
     @abstractmethod
     def dcb_recorder(self) -> DcbRecorder:

@@ -106,7 +106,7 @@ method which can be used to stop the subscription to the application recorder in
 The :class:`~eventsourcing.projection.DcbApplicationSubscription` class is the equivalent for
 :ref:`DCB applications <DCB application>`. It returns :ref:`event objects <DCB Domain Event>`.
 Please note, the :ref:`DCB recorders <DCB recorders>` :class:`~eventsourcing.dcb.popo.InMemoryDcbRecorder`,
-:class:`~eventsourcing.dcb.postgres_tt.PostgresDcbRecorderTT` and the ``eventsourcing_umadb`` extension
+:class:`~eventsourcing.dcb.postgres_tt.PostgresDcbRecorder` and the ``eventsourcing_umadb`` extension
 all implement the required :func:`~eventsourcing.dcb.api.DcbRecorder.subscribe` method.
 
 .. code-block:: python

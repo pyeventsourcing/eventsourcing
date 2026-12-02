@@ -37,24 +37,3 @@ Low-level storage interfaces and implementations for Dynamic Consistency Boundar
 
 ## Implementations
 
-### In-Memory (POPO)
-
-```{eval-rst}
-.. autoclass:: eventsourcing.dcb.popo.POPODcbRecorder
-
-.. autoclass:: eventsourcing.dcb.popo.POPODcbFactory
-```
-
-### PostgreSQL (Two-Table)
-
-```{eval-rst}
-.. autoclass:: eventsourcing.dcb.postgres_tt.PostgresDcbRecorderTT
-
-.. autoclass:: eventsourcing.dcb.postgres_tt.PostgresTTDcbFactory
-```
-
-### UmaDB
-
-```{eval-rst}
-.. autoclass:: eventsourcing_umadb.recorders.UmaDbDcbRecorder
-```

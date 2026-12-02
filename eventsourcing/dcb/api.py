@@ -101,7 +101,6 @@ class DcbReadResponse(Iterator[DcbSequencedEvent], ABC):
     #     pass  # pragma: no cover
 
 
-
 class Recorder:
     pass
 
@@ -225,6 +224,7 @@ class DcbRecorder(TrackingRecorder, ABC):
         newly appended events until :meth:`~DcbSubscription.stop` is called or the
         context manager exits.
         """
+
 
 class DcbSubscription[TDcbRecorder: DcbRecorder](Iterator[DcbSequencedEvent]):
     def __init__(

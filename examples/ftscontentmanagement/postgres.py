@@ -5,10 +5,10 @@ from typing import TYPE_CHECKING, Any, override
 from psycopg.sql import SQL, Identifier
 
 from eventsourcing.postgres import (
-    PostgresApplicationRecorder,
     PostgresDatastore,
     PostgresRecorder,
 )
+from eventsourcing.postgres.streams import PostgresApplicationRecorder
 from examples.contentmanagement.application import PageNotFoundError
 from examples.ftscontentmanagement.persistence import FtsRecorder, PageInfo
 

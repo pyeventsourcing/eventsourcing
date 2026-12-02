@@ -5,11 +5,7 @@ from typing import TYPE_CHECKING, Any, cast, override
 
 from psycopg.sql import SQL, Identifier
 
-from eventsourcing.postgres import (
-    PostgresApplicationRecorder,
-    PostgresDatastore,
-    PostgresFactory,
-)
+from eventsourcing.postgres.streams import PostgresApplicationRecorder, PostgresFactory
 from examples.searchabletimestamps.persistence import SearchableTimestampsRecorder
 
 if TYPE_CHECKING:
@@ -19,6 +15,7 @@ if TYPE_CHECKING:
     from psycopg.rows import DictRow
 
     from eventsourcing.persistence import StoredEvent
+    from eventsourcing.postgres import PostgresDatastore
 
 
 class SearchableTimestampsApplicationRecorder(

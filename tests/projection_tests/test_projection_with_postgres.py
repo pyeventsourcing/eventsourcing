@@ -281,7 +281,7 @@ class TestDcbToReadModelWithPostgres(DcbToReadModelTestCase):
     @override
     def build_env(self) -> dict[str, str]:
         return {
-            "PERSISTENCE_MODULE": "eventsourcing.dcb.postgres_tt",
+            "PERSISTENCE_MODULE": "eventsourcing.postgres.dcb",
             "POSTGRES_DBNAME": "eventsourcing",
             "POSTGRES_HOST": "127.0.0.1",
             "POSTGRES_PORT": "5432",
@@ -497,7 +497,7 @@ class TestDcbToDcbWithPostgres(DcbToDcbTestCase):
     @override
     def build_env(self) -> dict[str, str]:
         return {
-            "PERSISTENCE_MODULE": "eventsourcing.dcb.postgres_tt",
+            "PERSISTENCE_MODULE": "eventsourcing.postgres.dcb",
             "POSTGRES_DBNAME": "eventsourcing",
             "POSTGRES_HOST": "127.0.0.1",
             "POSTGRES_PORT": "5432",

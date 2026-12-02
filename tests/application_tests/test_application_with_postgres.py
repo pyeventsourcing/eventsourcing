@@ -10,7 +10,7 @@ from eventsourcing.tests.postgres_utils import drop_tables
 
 
 class WithPostgres(TestCase):
-    expected_factory_topic = "eventsourcing.postgres:PostgresFactory"
+    expected_factory_topic = "eventsourcing.postgres.streams:PostgresFactory"
     postgres_dbname = "eventsourcing"
     postgres_schema = "public"
     postgres_enable_db_functions = "n"

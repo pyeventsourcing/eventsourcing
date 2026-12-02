@@ -389,7 +389,7 @@ and configure the application environment in the following way.
 
 ```python
 postgres_env: dict[str, str] = {
-    "PERSISTENCE_MODULE": 'eventsourcing.dcb.postgres_tt',
+    "PERSISTENCE_MODULE": 'eventsourcing.postgres',
     "POSTGRES_DBNAME": "eventsourcing",
     "POSTGRES_HOST": "127.0.0.1",
     "POSTGRES_PORT": "5432",

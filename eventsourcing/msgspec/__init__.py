@@ -20,7 +20,7 @@ from eventsourcing.msgspec.mutable import (
     CommandSlice,
     EnduringObject,
     Group,
-    MuetableAggregateSnapshot,
+    MutableAggregateSnapshot,
     QuerySlice,
 )
 from eventsourcing.msgspec.transcoder import Transcoder
@@ -44,7 +44,7 @@ __all__ = [
     "Immutable",
     "ImmutableAggregate",
     "ImmutableAggregateSnapshot",
-    "MuetableAggregateSnapshot",
+    "MutableAggregateSnapshot",
     "ProcessApplication",
     "QuerySlice",
     "Selector",

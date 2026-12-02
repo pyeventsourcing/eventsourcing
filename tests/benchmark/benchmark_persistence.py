@@ -7,7 +7,7 @@ import pytest
 
 from eventsourcing.decorator import event, triggers
 from eventsourcing.persistence import InfrastructureFactory, StoredEvent
-from eventsourcing.postgres import PostgresApplicationRecorder
+from eventsourcing.postgres.streams import PostgresApplicationRecorder
 from eventsourcing.pydantic import Aggregate, AggregatesApplication
 from eventsourcing.tests.postgres_utils import drop_tables
 from eventsourcing.utils import Environment, clear_topic_cache

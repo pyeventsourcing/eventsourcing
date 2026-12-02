@@ -3,11 +3,11 @@ import os
 import psycopg
 from psycopg.sql import SQL, Identifier
 
-from eventsourcing.dcb.postgres_tt import (
+from eventsourcing.postgres import PostgresDatastore
+from eventsourcing.postgres.dcb import (
     DB_TYPE_NAME_DCB_EVENT_TT,
     DB_TYPE_NAME_DCB_QUERY_ITEM_TT,
 )
-from eventsourcing.postgres import PostgresDatastore
 
 
 def pg_close_all_connections(

@@ -467,6 +467,10 @@ class BaseInfrastructureFactory(ClosingContextManager, ABC):
                     continue
                 if getattr(member, "__parameters__", None):
                     continue
+                for existing in list(factory_classes):
+                    # Drop base classes, we want the most concrete types..
+                    if issubclass(member, existing):
+                        factory_classes.discard(existing)
                 factory_classes.add(member)
 
             if len(factory_classes) == 1:

@@ -11,13 +11,13 @@ from psycopg.sql import SQL, Identifier
 
 from eventsourcing.application import AggregatesApplication
 from eventsourcing.dcb.application import DcbApplication
-from eventsourcing.dcb.popo import POPODcbRecorder
-from eventsourcing.dcb.postgres_tt import (
-    PostgresDcbRecorderTT,
-)
 from eventsourcing.errors import ProgrammingError
-from eventsourcing.popo import POPOApplicationRecorder
-from eventsourcing.postgres import PostgresApplicationRecorder, PostgresDatastore
+from eventsourcing.popo import POPOApplicationRecorder, POPODcbRecorder
+from eventsourcing.postgres import PostgresDatastore
+from eventsourcing.postgres.dcb import (
+    PostgresDcbRecorder,
+)
+from eventsourcing.postgres.streams import PostgresApplicationRecorder
 from eventsourcing.timestamp import datetime_now_with_tzinfo
 from examples.dcb_enrolment.application import EnrolmentWithAggregates
 from examples.dcb_enrolment.interface import EnrolmentInterface
@@ -78,7 +78,7 @@ config: dict[str, tuple[type[EnrolmentInterface], int, dict[str, str]]] = {
         # EnrolmentWithEnduringObjects,
         10,
         {
-            "PERSISTENCE_MODULE": "eventsourcing.dcb.postgres_tt",
+            "PERSISTENCE_MODULE": "eventsourcing.postgres.dcb",
             "POSTGRES_DBNAME": SPEEDRUN_DB_NAME,
             "POSTGRES_HOST": "127.0.0.1",
             "POSTGRES_PORT": "5432",
@@ -93,7 +93,7 @@ config: dict[str, tuple[type[EnrolmentInterface], int, dict[str, str]]] = {
         EnrolmentWithVerticalSlices,
         10,
         {
-            "PERSISTENCE_MODULE": "eventsourcing.dcb.postgres_tt",
+            "PERSISTENCE_MODULE": "eventsourcing.postgres.dcb",
             "POSTGRES_DBNAME": SPEEDRUN_DB_NAME,
             "POSTGRES_HOST": "127.0.0.1",
             "POSTGRES_PORT": "5432",
@@ -125,7 +125,7 @@ config: dict[str, tuple[type[EnrolmentInterface], int, dict[str, str]]] = {
         EnrolmentWithEnduringObjects,
         100,
         {
-            "PERSISTENCE_MODULE": "eventsourcing.dcb.popo",
+            "PERSISTENCE_MODULE": "eventsourcing.popo",
         },
     ),
     "agg-pg": (
@@ -198,7 +198,7 @@ def count_events(app: EnrolmentInterface) -> int:
         ),
     ):
         recorder = app.recorder
-        if isinstance(recorder, (PostgresDcbRecorderTT)):
+        if isinstance(recorder, (PostgresDcbRecorder)):
             datastore = recorder.datastore
             statement = SQL_SELECT_COUNT_ROWS.format(
                 schema=Identifier(datastore.schema),

@@ -298,7 +298,7 @@ relatively low volumes of events, and is ideal for use in unit test suites.
 Postgres DCB recorder
 ---------------------
 
-The :class:`~eventsourcing.dcb.postgres_tt.PostgresDcbRecorderTT` class implements
+The :class:`~eventsourcing.dcb.postgres_tt.PostgresDcbRecorder` class implements
 :class:`~eventsourcing.dcb.api.DcbRecorder` in PostgreSQL using the following approach.
 
 It can be used by a DCB application by setting the ``PERSISTENCE_MODULE`` environment

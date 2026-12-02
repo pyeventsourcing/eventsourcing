@@ -6,7 +6,7 @@ from eventsourcing.msgspec import (
     AggregateState,
     Decision,
     Immutable,
-    MuetableAggregateSnapshot,
+    MutableAggregateSnapshot,
 )
 
 
@@ -26,7 +26,7 @@ class Dog(Aggregate):
     class TrickAdded(Decision):
         trick: Trick
 
-    class Snapshot(MuetableAggregateSnapshot):
+    class Snapshot(MutableAggregateSnapshot):
         state: DogSnapshotState
 
     @event(Registered)

@@ -5,11 +5,11 @@ from eventsourcing.dcb.persistence import (
     DcbEventStore,
     NotFoundError,
 )
-from eventsourcing.dcb.popo import POPODcbRecorder
 from eventsourcing.domain import EnduringObject, TaggedEvent
 from eventsourcing.msgspec.immutable import Decision
 from eventsourcing.msgspec.transcoder import Transcoder
 from eventsourcing.persistence import TaggedEventMapper
+from eventsourcing.popo import POPODcbRecorder
 
 
 class TestRepository(TestCase):

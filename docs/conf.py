@@ -6,6 +6,25 @@ from pathlib import Path
 os.environ["SPHINX_BUILD"] = "1"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from docutils import nodes
+
+UMADB_LINKS = {
+    "umadb.Client": "https://umadb.io/clients/python.html",
+}
+
+
+def _resolve_external_refs(app, env, node, contnode):
+    target = node.get("reftarget", "")
+    if target in UMADB_LINKS:
+        refnode = nodes.reference("", "", internal=False, refuri=UMADB_LINKS[target])
+        refnode += contnode
+        return refnode
+    return None
+
+
+def setup(app):
+    app.connect("missing-reference", _resolve_external_refs)
+
 # -- Project information -----------------------------------------------------
 
 project = "eventsourcing"
@@ -33,7 +52,6 @@ myst_enable_extensions = [
 
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3", None),
-    "umadb": ("https://umadb.io/clients/python", None),
 }
 
 # -- Autodoc & type hints ----------------------------------------------------

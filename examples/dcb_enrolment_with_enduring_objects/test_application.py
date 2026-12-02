@@ -25,7 +25,7 @@ class TestEnrolmentWithEnduringObjects(EnrolmentTestCase):
 
     def test_enrolment_with_postgres(self) -> None:
         env = {
-            "PERSISTENCE_MODULE": "eventsourcing.dcb.postgres_tt",
+            "PERSISTENCE_MODULE": "eventsourcing.postgres",
             "POSTGRES_DBNAME": "eventsourcing",
             "POSTGRES_HOST": "127.0.0.1",
             "POSTGRES_PORT": "5432",

@@ -7,23 +7,23 @@ from uuid import uuid4
 
 from eventsourcing.dcb.api import DcbAppendCondition, DcbEvent, DcbQuery, DcbQueryItem
 from eventsourcing.dcb.persistence import DcbInfrastructureFactory
-from eventsourcing.dcb.postgres_tt import (
-    PostgresDcbRecorderTT,
-    PostgresDcbSubscription,
-)
 from eventsourcing.errors import ProgrammingError
 from eventsourcing.persistence import IntegrityError
 from eventsourcing.postgres import PostgresDatastore
+from eventsourcing.postgres.dcb import (
+    PostgresDcbRecorder,
+    PostgresDcbSubscription,
+)
 from eventsourcing.tests.dcb import DcbRecorderTestCase
 from eventsourcing.tests.postgres_utils import drop_tables
 from eventsourcing.utils import Environment
 from tests.dcb_tests.test_dcb import DcbConcurrentAppendTestCase, WithPostgres
 
 
-class TestPostgresDcbRecorderTT(
-    DcbRecorderTestCase[PostgresDcbRecorderTT], WithPostgres[PostgresDcbRecorderTT]
+class TestPostgresDcbRecorder(
+    DcbRecorderTestCase[PostgresDcbRecorder], WithPostgres[PostgresDcbRecorder]
 ):
-    postgres_dcb_recorder_class = PostgresDcbRecorderTT
+    postgres_dcb_recorder_class = PostgresDcbRecorder
     pool_size = 2  # +1 for the subscription listen thread
 
     @override
@@ -74,7 +74,7 @@ class TestPostgresDcbRecorderTT(
             password="eventsourcing",  # noqa: S106
             lock_timeout=1,
         ) as datastore:
-            recorder = PostgresDcbRecorderTT(datastore)
+            recorder = PostgresDcbRecorder(datastore)
             recorder.create_table()
             recorder.append(
                 [
@@ -90,7 +90,7 @@ class TestPostgresDcbRecorderTT(
             )
 
 
-class TestPostgresTTDcbFactory(TestCase):
+class TestPostgresDcbFactory(TestCase):
     @override
     def tearDown(self) -> None:
         drop_tables()
@@ -98,7 +98,7 @@ class TestPostgresTTDcbFactory(TestCase):
     def test_factory(self) -> None:
         env = Environment(
             env={
-                "PERSISTENCE_MODULE": "eventsourcing.dcb.postgres_tt",
+                "PERSISTENCE_MODULE": "eventsourcing.postgres",
                 "POSTGRES_DBNAME": "eventsourcing",
                 "POSTGRES_HOST": "127.0.0.1",
                 "POSTGRES_USER": "eventsourcing",
@@ -110,15 +110,15 @@ class TestPostgresTTDcbFactory(TestCase):
         # create table is false
         factory.env["CREATE_TABLE"] = "f"
         recorder = factory.dcb_recorder()
-        self.assertIsInstance(recorder, PostgresDcbRecorderTT)
+        self.assertIsInstance(recorder, PostgresDcbRecorder)
         with self.assertRaises(ProgrammingError):
             recorder.read()
 
 
-class TestPostgresDcbRecorderTTCommitOrderVsInsertOrder(
-    DcbConcurrentAppendTestCase, WithPostgres[PostgresDcbRecorderTT]
+class TestPostgresDcbRecorderCommitOrderVsInsertOrder(
+    DcbConcurrentAppendTestCase, WithPostgres[PostgresDcbRecorder]
 ):
-    postgres_dcb_recorder_class = PostgresDcbRecorderTT
+    postgres_dcb_recorder_class = PostgresDcbRecorder
 
     def test_commit_vs_insert_order(self) -> None:
         self._test_commit_vs_insert_order(self.recorder)
@@ -127,10 +127,10 @@ class TestPostgresDcbRecorderTTCommitOrderVsInsertOrder(
         self._test_fail_condition_is_effective(self.recorder)
 
     def test_two_recorders_in_same_datastore_are_isolated(self) -> None:
-        recorder_a = PostgresDcbRecorderTT(
+        recorder_a = PostgresDcbRecorder(
             datastore=self.datastore, events_table_name="app_a_events"
         )
-        recorder_b = PostgresDcbRecorderTT(
+        recorder_b = PostgresDcbRecorder(
             datastore=self.datastore, events_table_name="app_b_events"
         )
         recorder_a.create_table()
