@@ -5,7 +5,8 @@ from unittest.case import TestCase
 from eventsourcing import pydantic
 from eventsourcing.application import ProcessingEvent
 from eventsourcing.domain import StreamEvent
-from eventsourcing.persistence import ApplicationRecorder, IntegrityError
+from eventsourcing.persistence.common import IntegrityError
+from eventsourcing.persistence.streams import ApplicationRecorder
 from eventsourcing.pydantic import Decision, ProcessApplication, Transcoder
 from eventsourcing.system import (
     Follower,

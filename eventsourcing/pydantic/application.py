@@ -7,7 +7,7 @@ import eventsourcing.dcb.application
 import eventsourcing.projection
 import eventsourcing.system
 from eventsourcing.application import SupportsTranscoding
-from eventsourcing.persistence import ApplicationRecorder
+from eventsourcing.persistence.streams import ApplicationRecorder
 from eventsourcing.pydantic.immutable import Decision
 from eventsourcing.pydantic.transcoder import Transcoder
 

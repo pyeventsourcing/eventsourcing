@@ -14,7 +14,7 @@ from examples.ftscontentmanagement.persistence import FtsRecorder, PageInfo
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from eventsourcing.persistence import StoredEvent
+    from eventsourcing.persistence.streams import StoredEvent
 
 
 class SQLiteFtsRecorder(FtsRecorder, SQLiteRecorder):

@@ -24,15 +24,18 @@ from eventsourcing.errors import (
     PersistenceError,
     ProgrammingError,
 )
-from eventsourcing.persistence import (
-    AggregateRecorder,
-    ApplicationRecorder,
+from eventsourcing.persistence.common import (
     IntegrityError,
     InternalError,
+    Tracking,
+    TrackingRecorder,
+)
+from eventsourcing.persistence.streams import (
+    AggregateRecorder,
+    ApplicationRecorder,
     ProcessRecorder,
     StoredEvent,
     StreamEventMapper,
-    Tracking,
 )
 from eventsourcing.postgres import (
     PostgresDatastore,
@@ -62,8 +65,6 @@ from tests.persistence_tests.test_connection_pool import TestConnectionPool
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
-
-    from eventsourcing.dcb.api import TrackingRecorder
 
 
 class TestPostgresDatastore(TestCase):

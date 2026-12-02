@@ -4,7 +4,7 @@ from unittest.case import TestCase
 import eventsourcing.popo
 from eventsourcing.dataclasses.legacy import LegacyJSONTranscoder
 from eventsourcing.errors import InfrastructureFactoryError, ProgrammingError
-from eventsourcing.persistence import (
+from eventsourcing.persistence.streams import (
     ApplicationRecorder,
     EventStore,
     InfrastructureFactory,
@@ -14,7 +14,7 @@ from eventsourcing.utils import Environment, get_topic
 
 if TYPE_CHECKING:
     from eventsourcing.dataclasses import Decision
-    from eventsourcing.dcb.api import TrackingRecorder
+    from eventsourcing.persistence.common import TrackingRecorder
 
 
 class TestInfrastructureFactory(TestCase):

@@ -3,7 +3,7 @@ from __future__ import annotations
 import zlib
 from typing import override
 
-from eventsourcing.persistence import Compressor
+from eventsourcing.persistence.common import Compressor
 
 
 class ZlibCompressor(Compressor):

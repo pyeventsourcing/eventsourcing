@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, ClassVar, override
 from unittest import skipIf
 
 from eventsourcing.msgspec.transcoder import Transcoder
-from eventsourcing.persistence import StreamEventMapper
+from eventsourcing.persistence.streams import StreamEventMapper
 from eventsourcing.popo import POPOTrackingRecorder
 from eventsourcing.tests.projection import (
     AggregatesToAggregatesTestCase,
@@ -18,7 +18,7 @@ from eventsourcing.tests.projection import (
 from eventsourcing.utils import get_topic
 
 if TYPE_CHECKING:
-    from eventsourcing.persistence import Tracking
+    from eventsourcing.persistence.common import Tracking
 
 
 class StudentAnalyticsReadModelWithPOPO(

@@ -4,11 +4,11 @@ from typing import override
 
 import msgspec
 
-import eventsourcing.persistence
+import eventsourcing.persistence.common
 from eventsourcing.msgspec.immutable import Decision
 
 
-class Transcoder(eventsourcing.persistence.Transcoder[Decision]):
+class Transcoder(eventsourcing.persistence.common.Transcoder[Decision]):
     @override
     def encode(self, decision: Decision) -> bytes:
         return msgspec.msgpack.encode(decision)

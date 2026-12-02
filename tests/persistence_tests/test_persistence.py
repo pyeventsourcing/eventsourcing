@@ -3,7 +3,7 @@ from unittest.mock import Mock
 from uuid import uuid4
 
 from eventsourcing.errors import ProgrammingError
-from eventsourcing.persistence import (
+from eventsourcing.persistence.streams import (
     ApplicationRecorder,
     ListenNotifyApplicationRecorderSubscription,
     Notification,

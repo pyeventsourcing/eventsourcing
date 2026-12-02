@@ -17,7 +17,7 @@ from eventsourcing.dcb.api import (
     DcbSubscription,
 )
 from eventsourcing.errors import ProgrammingError
-from eventsourcing.persistence import IntegrityError, Tracking
+from eventsourcing.persistence.common import IntegrityError, Tracking
 from eventsourcing.postgres import PostgresDatastore
 from eventsourcing.tests.postgres_utils import drop_tables
 

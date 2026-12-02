@@ -12,7 +12,7 @@ from sphinx import TYPE_CHECKING
 
 from eventsourcing.domain import NIL_UUID
 from eventsourcing.errors import InterfaceError, OperationalError, ProgrammingError
-from eventsourcing.persistence import (
+from eventsourcing.persistence.streams import (
     AggregateRecorder,
     ApplicationRecorder,
     ApplicationRecorderSubscription,
@@ -21,7 +21,6 @@ from eventsourcing.persistence import (
     Notification,
     ProcessRecorder,
     StoredEvent,
-    Tracking,
 )
 from eventsourcing.postgres.common import (
     BasePostgresFactory,
@@ -37,6 +36,10 @@ if TYPE_CHECKING:
 
     from psycopg.abc import Query
     from psycopg.rows import DictRow
+
+    from eventsourcing.persistence.common import (
+        Tracking,
+    )
 
 
 class PgStoredEvent(NamedTuple):

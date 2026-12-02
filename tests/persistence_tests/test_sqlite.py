@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import sqlite3
 from sqlite3 import Connection
-from typing import TYPE_CHECKING, Any, override
+from typing import Any, override
 from unittest import TestCase
 from unittest.mock import Mock
 from uuid import uuid4
@@ -17,17 +17,20 @@ from eventsourcing.errors import (
     PersistenceError,
     ProgrammingError,
 )
-from eventsourcing.persistence import (
-    AggregateRecorder,
-    ApplicationRecorder,
+from eventsourcing.persistence.common import (
     ConnectionPool,
-    InfrastructureFactory,
     IntegrityError,
     InternalError,
+    Tracking,
+    TrackingRecorder,
+)
+from eventsourcing.persistence.streams import (
+    AggregateRecorder,
+    ApplicationRecorder,
+    InfrastructureFactory,
     ProcessRecorder,
     StoredEvent,
     StreamEventMapper,
-    Tracking,
 )
 from eventsourcing.sqlite import (
     SQLiteAggregateRecorder,
@@ -49,9 +52,6 @@ from eventsourcing.tests.persistence import (
 )
 from eventsourcing.utils import Environment, get_topic
 from tests.persistence_tests.test_connection_pool import TestConnectionPool
-
-if TYPE_CHECKING:
-    from eventsourcing.dcb.api import TrackingRecorder
 
 
 class TestTransaction(TestCase):

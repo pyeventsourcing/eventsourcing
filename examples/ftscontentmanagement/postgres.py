@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from psycopg import Cursor
     from psycopg.rows import DictRow
 
-    from eventsourcing.persistence import StoredEvent
+    from eventsourcing.persistence.streams import StoredEvent
 
 
 class PostgresFtsRecorder(

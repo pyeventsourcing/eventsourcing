@@ -2,10 +2,7 @@ from decimal import Decimal
 from unittest.case import TestCase
 
 from eventsourcing.domain import StreamEvent
-from eventsourcing.persistence import (
-    EventStore,
-    StreamEventMapper,
-)
+from eventsourcing.persistence.streams import EventStore, StreamEventMapper
 from eventsourcing.pydantic.immutable import Decision
 from eventsourcing.pydantic.transcoder import Transcoder
 from eventsourcing.sqlite import SQLiteAggregateRecorder, SQLiteDatastore

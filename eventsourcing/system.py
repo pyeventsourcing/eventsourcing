@@ -14,12 +14,14 @@ from eventsourcing.application import (
 )
 from eventsourcing.errors import ProgrammingError
 from eventsourcing.metadata import null_metadata_in_context
-from eventsourcing.persistence import (
+from eventsourcing.persistence.common import (
+    Tracking,
+)
+from eventsourcing.persistence.streams import (
     ApplicationRecorder,
     Notification,
     ProcessRecorder,
     StreamEventMapper,
-    Tracking,
 )
 from eventsourcing.projection import AggregatesApplicationPolicy
 from eventsourcing.types import (

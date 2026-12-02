@@ -14,7 +14,7 @@ from eventsourcing.errors import (
     PersistenceError,
     ProgrammingError,
 )
-from eventsourcing.persistence import (
+from eventsourcing.persistence.common import (
     Connection,
     ConnectionPool,
     Cursor,

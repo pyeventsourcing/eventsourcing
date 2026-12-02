@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 
 from eventsourcing.decorator import event, triggers
-from eventsourcing.persistence import InfrastructureFactory, StoredEvent
+from eventsourcing.persistence.streams import InfrastructureFactory, StoredEvent
 from eventsourcing.postgres.streams import PostgresApplicationRecorder
 from eventsourcing.pydantic import Aggregate, AggregatesApplication
 from eventsourcing.tests.postgres_utils import drop_tables

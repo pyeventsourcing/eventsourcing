@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, override
 from uuid import uuid4
 
 from eventsourcing.dataclasses import Transcoder
-from eventsourcing.persistence import (
+from eventsourcing.persistence.streams import (
     AggregateRecorder,
     ApplicationRecorder,
     ProcessRecorder,
@@ -30,7 +30,7 @@ from eventsourcing.timestamp import datetime_now_with_tzinfo
 from eventsourcing.utils import Environment, get_topic
 
 if TYPE_CHECKING:
-    from eventsourcing.dcb.api import TrackingRecorder
+    from eventsourcing.persistence.common import TrackingRecorder
 
 
 class TestPOPOAggregateRecorder(AggregateRecorderTestCase):

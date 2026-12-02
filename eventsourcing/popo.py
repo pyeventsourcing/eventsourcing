@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import contextlib
 from collections import defaultdict
-from collections.abc import Sequence
 from copy import deepcopy
 from itertools import islice
 from threading import Event, RLock
@@ -11,27 +10,27 @@ from typing import TYPE_CHECKING, Any, override
 from eventsourcing.dcb.api import (
     DcbAppendCondition,
     DcbEvent,
+    DcbInfrastructureFactory,
+    DcbListenNotifySubscription,
     DcbQuery,
     DcbReadResponse,
     DcbRecorder,
     DcbSequencedEvent,
+)
+from eventsourcing.persistence.common import (
+    IntegrityError,
+    Tracking,
     TrackingRecorder,
 )
-from eventsourcing.dcb.persistence import (
-    DcbInfrastructureFactory,
-    DcbListenNotifySubscription,
-)
-from eventsourcing.persistence import (
+from eventsourcing.persistence.streams import (
     AggregateRecorder,
     ApplicationRecorder,
     ApplicationRecorderSubscription,
     InfrastructureFactory,
-    IntegrityError,
     ListenNotifyApplicationRecorderSubscription,
     Notification,
     ProcessRecorder,
     StoredEvent,
-    Tracking,
 )
 from eventsourcing.utils import resolve_topic, reversed_keys
 

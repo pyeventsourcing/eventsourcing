@@ -2,7 +2,7 @@ from unittest.case import TestCase
 from uuid import uuid4
 
 from eventsourcing.application import LocalNotificationLog
-from eventsourcing.persistence import StoredEvent
+from eventsourcing.persistence.streams import StoredEvent
 from eventsourcing.sqlite import SQLiteApplicationRecorder, SQLiteDatastore
 
 

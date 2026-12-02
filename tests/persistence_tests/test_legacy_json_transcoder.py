@@ -16,9 +16,7 @@ from eventsourcing.errors import (
     MapperDeserialisationError,
     TranscodingNotRegisteredError,
 )
-from eventsourcing.persistence import (
-    StreamEventMapper,
-)
+from eventsourcing.persistence.streams import StreamEventMapper
 from eventsourcing.tests.bank_account_with_dataclasses import BankAccountWithDataclasses
 from eventsourcing.utils import Environment, get_topic
 

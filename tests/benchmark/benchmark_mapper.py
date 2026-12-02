@@ -8,7 +8,7 @@ import pytest
 
 from eventsourcing import dataclasses, msgspec, pydantic
 from eventsourcing.domain import StreamEvent
-from eventsourcing.persistence import StreamEventMapper
+from eventsourcing.persistence.streams import StreamEventMapper
 
 if TYPE_CHECKING:
     from pytest_benchmark.fixture import BenchmarkFixture

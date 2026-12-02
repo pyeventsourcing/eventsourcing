@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, override
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from eventsourcing.persistence import Cipher
+from eventsourcing.persistence.common import Cipher
 
 if TYPE_CHECKING:
     from eventsourcing.utils import Environment

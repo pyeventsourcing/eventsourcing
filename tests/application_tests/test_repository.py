@@ -12,10 +12,7 @@ from eventsourcing.application import (
     LRUCache,
     Repository,
 )
-from eventsourcing.persistence import (
-    EventStore,
-    StreamEventMapper,
-)
+from eventsourcing.persistence.streams import EventStore, StreamEventMapper
 from eventsourcing.popo import POPOAggregateRecorder
 from eventsourcing.pydantic import Decision, Transcoder
 from eventsourcing.sqlite import SQLiteAggregateRecorder, SQLiteDatastore

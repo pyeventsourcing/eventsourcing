@@ -21,7 +21,6 @@ from psycopg_pool.abc import (
     KwargsParam,
 )
 
-from eventsourcing.dcb.api import TrackingRecorder
 from eventsourcing.errors import (
     DatabaseError,
     DataError,
@@ -31,11 +30,12 @@ from eventsourcing.errors import (
     PersistenceError,
     ProgrammingError,
 )
-from eventsourcing.persistence import (
+from eventsourcing.persistence.common import (
     BaseInfrastructureFactory,
     IntegrityError,
     InternalError,
     Tracking,
+    TrackingRecorder,
 )
 from eventsourcing.utils import Environment, resolve_topic, retry, strtobool
 

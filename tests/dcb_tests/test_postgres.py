@@ -5,10 +5,15 @@ from typing import override
 from unittest import TestCase
 from uuid import uuid4
 
-from eventsourcing.dcb.api import DcbAppendCondition, DcbEvent, DcbQuery, DcbQueryItem
-from eventsourcing.dcb.persistence import DcbInfrastructureFactory
+from eventsourcing.dcb.api import (
+    DcbAppendCondition,
+    DcbEvent,
+    DcbInfrastructureFactory,
+    DcbQuery,
+    DcbQueryItem,
+)
 from eventsourcing.errors import ProgrammingError
-from eventsourcing.persistence import IntegrityError
+from eventsourcing.persistence.common import IntegrityError
 from eventsourcing.postgres import PostgresDatastore
 from eventsourcing.postgres.dcb import (
     PostgresDcbRecorder,

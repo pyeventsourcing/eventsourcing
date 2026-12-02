@@ -23,7 +23,12 @@ from eventsourcing.domain import (
 )
 from eventsourcing.errors import EventSourcingError, ProgrammingError
 from eventsourcing.metadata import null_metadata_in_context
-from eventsourcing.persistence import (
+from eventsourcing.persistence.common import (
+    Tracking,
+    TrackingRecorder,
+    Transcoder,
+)
+from eventsourcing.persistence.streams import (
     ApplicationRecorder,
     ApplicationRecorderSubscription,
     EventStore,
@@ -31,8 +36,6 @@ from eventsourcing.persistence import (
     Mapper,
     Notification,
     StreamEventMapper,
-    Tracking,
-    Transcoder,
 )
 from eventsourcing.types import (
     ClosingContextManager,
@@ -53,8 +56,6 @@ from eventsourcing.utils import (
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Self
-
-    from eventsourcing.dcb.api import TrackingRecorder
 
 
 class Cache[KT, VT]:
@@ -833,7 +834,7 @@ class AggregatesApplication[
 
     @override
     def construct_transcoder(self) -> Transcoder[TDecision]:
-        """Constructs a :class:`~eventsourcing.persistence.Transcoder`
+        """Constructs a :class:`~eventsourcing.persistence.common.Transcoder`
         for use by the application.
         """
         return self.factory.transcoder()

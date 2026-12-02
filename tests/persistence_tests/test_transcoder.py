@@ -2,7 +2,7 @@ from typing import Any, override
 from unittest import skip
 
 from eventsourcing.dataclasses.legacy import LegacyJSONTranscoder, UUIDAsHex
-from eventsourcing.persistence import Transcoder
+from eventsourcing.persistence.common import Transcoder
 from eventsourcing.tests.persistence import (
     CustomType1AsDict,
     CustomType2AsDict,

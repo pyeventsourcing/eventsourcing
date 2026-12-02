@@ -13,10 +13,7 @@ from eventsourcing.dataclasses.legacy import (
 )
 from eventsourcing.decorator import triggers
 from eventsourcing.domain import Aggregate, EventSourcedLog
-from eventsourcing.persistence import (
-    EventStore,
-    StreamEventMapper,
-)
+from eventsourcing.persistence.streams import EventStore, StreamEventMapper
 from eventsourcing.popo import POPOAggregateRecorder
 
 if TYPE_CHECKING:

@@ -2,7 +2,7 @@ from unittest import TestCase
 
 from eventsourcing.domain import TaggedEvent
 from eventsourcing.msgspec import Decision, Transcoder
-from eventsourcing.persistence import TaggedEventMapper
+from eventsourcing.persistence.dcb import TaggedEventMapper
 
 
 class StudentRegistered(Decision):

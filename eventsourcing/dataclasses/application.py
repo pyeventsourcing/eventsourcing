@@ -9,7 +9,7 @@ import eventsourcing.system
 from eventsourcing.application import SupportsTranscoding
 from eventsourcing.dataclasses.immutable import Decision
 from eventsourcing.dataclasses.transcoder import Transcoder
-from eventsourcing.persistence import ApplicationRecorder
+from eventsourcing.persistence.streams import ApplicationRecorder
 
 
 class WithTranscoder(SupportsTranscoding[Decision]):

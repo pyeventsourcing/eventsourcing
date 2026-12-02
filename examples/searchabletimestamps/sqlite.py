@@ -15,7 +15,7 @@ from examples.searchabletimestamps.persistence import SearchableTimestampsRecord
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from eventsourcing.persistence import ApplicationRecorder, StoredEvent
+    from eventsourcing.persistence.streams import ApplicationRecorder, StoredEvent
 
 
 def adapt_date_iso(val: dt.date) -> str:

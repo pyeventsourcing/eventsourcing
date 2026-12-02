@@ -3,7 +3,7 @@ from unittest import TestCase
 from eventsourcing.application import AggregatesApplicationSubscription
 from eventsourcing.dataclasses import Aggregate, AggregatesApplication, Decision
 from eventsourcing.decorator import triggers
-from eventsourcing.persistence import Tracking
+from eventsourcing.persistence.common import Tracking
 from eventsourcing.utils import get_topic
 
 

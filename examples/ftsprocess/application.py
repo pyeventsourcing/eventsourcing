@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast, override
 
-from eventsourcing.dcb.api import Recorder
+from eventsourcing.persistence.common import Recorder
 from eventsourcing.pydantic import Decision, ProcessApplication
 from examples.contentmanagement.domainmodel import Page
 from examples.contentmanagement.utils import apply_diff

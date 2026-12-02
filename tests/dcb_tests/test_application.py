@@ -7,8 +7,8 @@ from uuid import uuid4
 from eventsourcing import msgspec
 from eventsourcing.compressor import ZlibCompressor
 from eventsourcing.cryptography import AESCipher
+from eventsourcing.dcb.api import NotFoundError
 from eventsourcing.dcb.application import BasicDcbApplication
-from eventsourcing.dcb.persistence import NotFoundError
 from eventsourcing.decorator import event, triggers
 from eventsourcing.metadata import get_metadata_from_context, put_metadata_in_context
 from eventsourcing.utils import get_topic

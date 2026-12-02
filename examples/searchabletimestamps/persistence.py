@@ -3,7 +3,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from typing import TYPE_CHECKING
 
-from eventsourcing.persistence import ApplicationRecorder
+from eventsourcing.persistence.streams import ApplicationRecorder
 
 if TYPE_CHECKING:
     from datetime import datetime

@@ -12,10 +12,7 @@ from sphinx import TYPE_CHECKING
 
 from eventsourcing.errors import OperationalError
 from eventsourcing.msgspec import AggregatesApplication
-from eventsourcing.persistence import (
-    InfrastructureFactory,
-    Tracking,
-)
+from eventsourcing.persistence.streams import InfrastructureFactory
 from eventsourcing.postgres import (
     PostgresDatastore,
     PostgresTrackingRecorder,
@@ -40,6 +37,10 @@ from eventsourcing.utils import Environment
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
+
+    from eventsourcing.persistence.common import (
+        Tracking,
+    )
 
 
 class StudentAnalyticsReadModelWithPostgres(

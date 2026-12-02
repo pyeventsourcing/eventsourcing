@@ -10,7 +10,7 @@ from Crypto.Cipher._mode_gcm import (
 )
 from Crypto.Cipher.AES import key_size
 
-from eventsourcing.persistence import Cipher
+from eventsourcing.persistence.common import Cipher
 
 if TYPE_CHECKING:
     from eventsourcing.utils import Environment

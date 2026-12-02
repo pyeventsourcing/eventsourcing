@@ -8,12 +8,11 @@ from eventsourcing import dataclasses, pydantic
 from eventsourcing.application import AggregatesApplication, ProcessingEvent
 from eventsourcing.decorator import triggers
 from eventsourcing.errors import ProgrammingError
-from eventsourcing.persistence import (
-    ApplicationRecorder,
+from eventsourcing.persistence.common import (
     IntegrityError,
-    Notification,
     Tracking,
 )
+from eventsourcing.persistence.streams import ApplicationRecorder, Notification
 from eventsourcing.system import (
     Follower,
     Leader,

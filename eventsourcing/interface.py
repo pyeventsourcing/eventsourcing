@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
 
 from eventsourcing.application import AggregatesApplication, NotificationLog, Section
-from eventsourcing.persistence import Notification
+from eventsourcing.persistence.streams import Notification
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

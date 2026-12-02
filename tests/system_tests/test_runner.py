@@ -33,7 +33,7 @@ from tests.application_tests.test_processapplication import EmailProcess
 if TYPE_CHECKING:
     from eventsourcing.application import ProcessingEvent
     from eventsourcing.domain import StreamEvent
-    from eventsourcing.persistence import Tracking
+    from eventsourcing.persistence.common import Tracking
 
 
 class EmailProcess2(EmailProcess):

@@ -9,10 +9,10 @@ from typing import TYPE_CHECKING, Any, ClassVar, override
 from unittest import TestCase
 from uuid import uuid4
 
-from eventsourcing.dcb.api import TrackingRecorder
 from eventsourcing.errors import WaitInterruptedError
 from eventsourcing.msgspec import AggregatesApplication, Transcoder
-from eventsourcing.persistence import StreamEventMapper
+from eventsourcing.persistence.common import TrackingRecorder
+from eventsourcing.persistence.streams import StreamEventMapper
 from eventsourcing.projection import (
     EventProcessor,
     ReadModelPolicy,
@@ -34,7 +34,7 @@ from tests.projection_tests.test_projection_with_popo import (
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from eventsourcing.persistence import Tracking
+    from eventsourcing.persistence.common import Tracking
 
 
 class TestEventProcessor(TestCase):

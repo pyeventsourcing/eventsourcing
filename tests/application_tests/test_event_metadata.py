@@ -9,7 +9,7 @@ from eventsourcing.metadata import (
     null_metadata_in_context,
     put_metadata_in_context,
 )
-from eventsourcing.persistence import StoredEvent
+from eventsourcing.persistence.streams import StoredEvent
 from eventsourcing.tests.application import BankAccountsWithPydantic
 
 

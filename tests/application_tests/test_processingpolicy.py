@@ -5,7 +5,7 @@ from unittest.case import TestCase
 
 from eventsourcing.application import ProcessingEvent
 from eventsourcing.decorator import triggers
-from eventsourcing.persistence import Tracking
+from eventsourcing.persistence.common import Tracking
 from eventsourcing.pydantic import Aggregate, Decision
 from eventsourcing.tests.bank_account_with_pydantic import BankAccountWithPydantic
 

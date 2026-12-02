@@ -7,7 +7,6 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
 
-from eventsourcing.dcb.api import Recorder, TrackingRecorder
 from eventsourcing.domain import NIL_UUID
 from eventsourcing.errors import (
     DatabaseError,
@@ -18,20 +17,24 @@ from eventsourcing.errors import (
     PersistenceError,
     ProgrammingError,
 )
-from eventsourcing.persistence import (
-    AggregateRecorder,
-    ApplicationRecorder,
-    ApplicationRecorderSubscription,
+from eventsourcing.persistence.common import (
     Connection,
     ConnectionPool,
     Cursor,
-    InfrastructureFactory,
     IntegrityError,
     InternalError,
+    Recorder,
+    Tracking,
+    TrackingRecorder,
+)
+from eventsourcing.persistence.streams import (
+    AggregateRecorder,
+    ApplicationRecorder,
+    ApplicationRecorderSubscription,
+    InfrastructureFactory,
     Notification,
     ProcessRecorder,
     StoredEvent,
-    Tracking,
 )
 from eventsourcing.utils import Environment, resolve_topic, strtobool
 

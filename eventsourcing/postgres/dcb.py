@@ -9,18 +9,16 @@ from psycopg.types.json import Jsonb
 from eventsourcing.dcb.api import (
     DcbAppendCondition,
     DcbEvent,
+    DcbInfrastructureFactory,
+    DcbListenNotifySubscription,
     DcbQuery,
     DcbQueryItem,
     DcbReadResponse,
     DcbRecorder,
     DcbSequencedEvent,
 )
-from eventsourcing.dcb.persistence import (
-    DcbInfrastructureFactory,
-    DcbListenNotifySubscription,
-)
 from eventsourcing.domain import NIL_UUID
-from eventsourcing.persistence import IntegrityError, InternalError, Tracking
+from eventsourcing.persistence.common import IntegrityError, InternalError, Tracking
 from eventsourcing.popo import SimpleDcbReadResponse
 from eventsourcing.postgres.common import (
     BasePostgresFactory,

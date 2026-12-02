@@ -15,7 +15,7 @@ from eventsourcing.dcb.api import (
     DcbSequencedEvent,
     DcbSubscription,
 )
-from eventsourcing.persistence import IntegrityError, Tracking
+from eventsourcing.persistence.common import IntegrityError, Tracking
 
 
 class DcbRecorderTestCase[TRecorder: DcbRecorder](TestCase):

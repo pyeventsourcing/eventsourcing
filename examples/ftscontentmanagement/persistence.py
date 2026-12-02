@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from eventsourcing.dcb.api import Recorder
+from eventsourcing.persistence.common import Recorder
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

@@ -1,6 +1,6 @@
 from typing import override
 
-from eventsourcing.persistence import ApplicationRecorder
+from eventsourcing.persistence.streams import ApplicationRecorder
 from eventsourcing.popo import POPOApplicationRecorder
 from eventsourcing.postgres import PostgresDatastore
 from eventsourcing.postgres.streams import PostgresApplicationRecorder

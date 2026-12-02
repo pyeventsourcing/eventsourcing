@@ -19,27 +19,29 @@ from eventsourcing import dataclasses, msgspec
 from eventsourcing.cipher import AESCipher
 from eventsourcing.compressor import ZlibCompressor
 from eventsourcing.dataclasses.legacy import Transcoding
-from eventsourcing.dcb.api import TrackingRecorder
 from eventsourcing.domain import (
     StreamEvent,
     TaggedEvent,
 )
 from eventsourcing.errors import WaitInterruptedError
-from eventsourcing.persistence import (
-    AggregateRecorder,
-    ApplicationRecorder,
+from eventsourcing.persistence.common import (
     Cipher,
     Compressor,
-    InfrastructureFactory,
     IntegrityError,
+    Tracking,
+    TrackingRecorder,
+    Transcoder,
+)
+from eventsourcing.persistence.dcb import TaggedEventMapper
+from eventsourcing.persistence.streams import (
+    AggregateRecorder,
+    ApplicationRecorder,
+    InfrastructureFactory,
     Mapper,
     Notification,
     ProcessRecorder,
     StoredEvent,
     StreamEventMapper,
-    TaggedEventMapper,
-    Tracking,
-    Transcoder,
 )
 from eventsourcing.timestamp import datetime_now_with_tzinfo
 from eventsourcing.utils import Environment, get_topic

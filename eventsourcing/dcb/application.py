@@ -9,10 +9,13 @@ from eventsourcing.application import (
     SupportsApplicationSubscriptions,
     SupportsTranscoding,
 )
-from eventsourcing.dcb.api import DcbQuery, DcbQueryItem, DcbRecorder, DcbSubscription
-from eventsourcing.dcb.persistence import (
+from eventsourcing.dcb.api import (
     DcbEventStore,
     DcbInfrastructureFactory,
+    DcbQuery,
+    DcbQueryItem,
+    DcbRecorder,
+    DcbSubscription,
     NotFoundError,
 )
 from eventsourcing.domain import (
@@ -25,10 +28,10 @@ from eventsourcing.domain import (
     TaggedEvent,
 )
 from eventsourcing.metadata import null_metadata_in_context
-from eventsourcing.persistence import (
-    TaggedEventMapper,
+from eventsourcing.persistence.common import (
     Tracking,
 )
+from eventsourcing.persistence.dcb import TaggedEventMapper
 from eventsourcing.types import ClosingContextManager, StateMutatorProtocol
 
 if TYPE_CHECKING:

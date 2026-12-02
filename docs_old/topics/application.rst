@@ -537,7 +537,7 @@ for the Python :class:`~datetime.date` class, define a class such as the
 ``DateAsISO`` class below, and extend the application
 :func:`~eventsourcing.application.Application.register_transcodings`
 method by calling the ``super()`` method with the given ``transcoder``
-argument, and then the transcoder's :func:`~eventsourcing.persistence.Transcoder.register`
+argument, and then the transcoder's :func:`~eventsourcing.persistence.common.Transcoder.register`
 method once for each of your custom transcodings.
 
 .. code-block:: python
