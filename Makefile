@@ -197,15 +197,18 @@ docker-logs:
 .PHONY: docs
 docs:
 	rm -rf docs/_build
-	sphinx-build -b html docs docs/_build/html
+	$(POETRY) run sphinx-build -b html docs docs/_build/html
 
 .PHONY: docs-epub
 docs-epub:
-	cd docs && make epub
+	rm -rf docs/_build
+	$(POETRY) run sphinx-build -b epub docs docs/_build/epub
 
 .PHONY: docs-pdf
 docs-pdf:
-	cd docs && make latexpdf
+	rm -rf docs/_build
+	$(POETRY) run sphinx-build -b latex docs docs/_build/latex
+	cd docs/_build/latex && make all-pdf
 
 #
 # .PHONY: brew-services-start
