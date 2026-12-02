@@ -2,9 +2,9 @@ from typing import override
 from unittest import TestCase
 
 from eventsourcing.dataclasses import CommandSlice, Decision, QuerySlice, Selector
-from eventsourcing.dcb.gwt import given, when
 from eventsourcing.decorator import triggers
 from eventsourcing.domain import TaggedEvent
+from eventsourcing.gwt import given, when
 
 
 class TestGivenWhenThen(TestCase):

@@ -7,8 +7,8 @@ from itertools import islice
 from threading import Event, RLock
 from typing import TYPE_CHECKING, Any, override
 
+from eventsourcing.errors import IntegrityError
 from eventsourcing.persistence.common import (
-    IntegrityError,
     Tracking,
     TrackingRecorder,
 )

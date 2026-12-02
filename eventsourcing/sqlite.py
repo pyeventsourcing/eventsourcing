@@ -11,7 +11,9 @@ from eventsourcing.domain import NIL_UUID
 from eventsourcing.errors import (
     DatabaseError,
     DataError,
+    IntegrityError,
     InterfaceError,
+    InternalError,
     NotSupportedError,
     OperationalError,
     PersistenceError,
@@ -21,8 +23,6 @@ from eventsourcing.persistence.common import (
     Connection,
     ConnectionPool,
     Cursor,
-    IntegrityError,
-    InternalError,
     Recorder,
     Tracking,
     TrackingRecorder,

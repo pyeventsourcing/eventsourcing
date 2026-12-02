@@ -19,10 +19,8 @@ from eventsourcing.errors import (
     ConnectionNotFromPoolError,
     ConnectionPoolClosedError,
     ConnectionUnavailableError,
-    DatabaseError,
     InfrastructureFactoryError,
     ProgrammingError,
-    RecordConflictError,
     WaitInterruptedError,
 )
 from eventsourcing.types import (
@@ -209,19 +207,6 @@ class Cipher(ABC):
     @abstractmethod
     def decrypt(self, ciphertext: bytes) -> bytes:
         """Return plaintext for given ciphertext."""
-
-
-class IntegrityError(DatabaseError, RecordConflictError):
-    """Exception raised when the relational integrity of the
-    database is affected, e.g. a foreign key check fails.
-    """
-
-
-class InternalError(DatabaseError):
-    """Exception raised when the database encounters an internal
-    error, e.g. the cursor is not valid anymore, the transaction
-    is out of sync, etc.
-    """
 
 
 class BaseInfrastructureFactory(ClosingContextManager, ABC):

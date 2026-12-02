@@ -23,11 +23,10 @@ from eventsourcing.domain import (
     StreamEvent,
     TaggedEvent,
 )
-from eventsourcing.errors import WaitInterruptedError
+from eventsourcing.errors import IntegrityError, WaitInterruptedError
 from eventsourcing.persistence.common import (
     Cipher,
     Compressor,
-    IntegrityError,
     Tracking,
     TrackingRecorder,
     Transcoder,

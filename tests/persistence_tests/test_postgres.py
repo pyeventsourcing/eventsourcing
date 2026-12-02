@@ -18,15 +18,15 @@ from eventsourcing.dataclasses import Transcoder
 from eventsourcing.errors import (
     DatabaseError,
     DataError,
+    IntegrityError,
     InterfaceError,
+    InternalError,
     NotSupportedError,
     OperationalError,
     PersistenceError,
     ProgrammingError,
 )
 from eventsourcing.persistence.common import (
-    IntegrityError,
-    InternalError,
     Tracking,
     TrackingRecorder,
 )

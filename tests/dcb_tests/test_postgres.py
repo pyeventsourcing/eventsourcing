@@ -5,8 +5,7 @@ from typing import override
 from unittest import TestCase
 from uuid import uuid4
 
-from eventsourcing.errors import ProgrammingError
-from eventsourcing.persistence.common import IntegrityError
+from eventsourcing.errors import IntegrityError, ProgrammingError
 from eventsourcing.persistence.dcb import (
     DcbAppendCondition,
     DcbEvent,

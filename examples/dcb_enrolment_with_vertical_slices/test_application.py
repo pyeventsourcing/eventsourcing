@@ -4,8 +4,7 @@ from typing import override
 
 from umadb.testing import umadb_server_url
 
-from eventsourcing.errors import ProgrammingError
-from eventsourcing.persistence.common import IntegrityError
+from eventsourcing.errors import IntegrityError, ProgrammingError
 from eventsourcing.tests.postgres_utils import drop_tables
 from examples.dcb_enrolment.interface import (
     EnrolmentInterface,

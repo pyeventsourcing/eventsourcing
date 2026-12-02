@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from unittest import TestCase
 
-from eventsourcing.dcb.gwt import given, when
 from eventsourcing.domain import TaggedEvent
+from eventsourcing.gwt import given, when
 from examples.dcb_enrolment.interface import (
     AlreadyJoinedError,
     CourseNotFoundError,

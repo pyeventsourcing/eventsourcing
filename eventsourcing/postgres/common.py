@@ -24,7 +24,9 @@ from psycopg_pool.abc import (
 from eventsourcing.errors import (
     DatabaseError,
     DataError,
+    IntegrityError,
     InterfaceError,
+    InternalError,
     NotSupportedError,
     OperationalError,
     PersistenceError,
@@ -32,8 +34,6 @@ from eventsourcing.errors import (
 )
 from eventsourcing.persistence.common import (
     BaseInfrastructureFactory,
-    IntegrityError,
-    InternalError,
     Tracking,
     TrackingRecorder,
 )

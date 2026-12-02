@@ -14,10 +14,7 @@ from eventsourcing.application import AggregateNotFoundError, AggregatesApplicat
 from eventsourcing.dataclasses.legacy import Transcoding
 from eventsourcing.decorator import triggers
 from eventsourcing.domain import Aggregate
-from eventsourcing.errors import InfrastructureFactoryError
-from eventsourcing.persistence.common import (
-    IntegrityError,
-)
+from eventsourcing.errors import InfrastructureFactoryError, IntegrityError
 from eventsourcing.persistence.streams import (
     ApplicationRecorder,
     InfrastructureFactory,

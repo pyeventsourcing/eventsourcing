@@ -7,7 +7,7 @@ from psycopg.sql import SQL, Composed, Identifier
 from psycopg.types.json import Jsonb
 
 from eventsourcing.domain import NIL_UUID
-from eventsourcing.persistence.common import IntegrityError, InternalError, Tracking
+from eventsourcing.errors import IntegrityError, InternalError
 from eventsourcing.persistence.dcb import (
     DcbAppendCondition,
     DcbEvent,
@@ -33,6 +33,8 @@ if TYPE_CHECKING:
     from psycopg import Connection, Cursor
     from psycopg.abc import Params
     from psycopg.rows import DictRow
+
+    from eventsourcing.persistence.common import Tracking
 
 DB_TYPE_NAME_DCB_EVENT_TT = "dcb_event"
 

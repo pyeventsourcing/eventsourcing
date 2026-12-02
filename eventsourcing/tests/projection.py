@@ -11,6 +11,7 @@ from eventsourcing.application import (
 )
 from eventsourcing.decorator import triggers
 from eventsourcing.domain import EventEnvelope, Perspective, StreamEvent
+from eventsourcing.errors import IntegrityError
 from eventsourcing.metadata import put_metadata_in_context
 from eventsourcing.msgspec import (
     Aggregate,
@@ -22,7 +23,6 @@ from eventsourcing.msgspec import (
     EnduringObject,
 )
 from eventsourcing.persistence.common import (
-    IntegrityError,
     Tracking,
     TrackingRecorder,
 )

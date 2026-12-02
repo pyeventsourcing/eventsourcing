@@ -11,10 +11,10 @@ from warnings import warn
 from eventsourcing.application import (
     AbstractApplicationSubscription,
     AggregatesApplication,
+    DcbApplication,
     ProcessingEvent,
     SupportsApplicationSubscriptions,
 )
-from eventsourcing.dcb.application import DcbApplication
 from eventsourcing.domain import Perspective, StreamEvent, TaggedEvent
 from eventsourcing.errors import WaitInterruptedError
 from eventsourcing.metadata import put_metadata_in_context

@@ -6,8 +6,7 @@ from typing import TYPE_CHECKING, override
 from unittest import TestCase
 from uuid import uuid4
 
-from eventsourcing.errors import ProgrammingError
-from eventsourcing.persistence.common import IntegrityError, Tracking
+from eventsourcing.errors import IntegrityError, ProgrammingError
 from eventsourcing.persistence.dcb import (
     DcbAppendCondition,
     DcbEvent,
@@ -24,6 +23,7 @@ from eventsourcing.tests.postgres_utils import drop_tables
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from eventsourcing.persistence.common import Tracking
     from eventsourcing.postgres import PostgresDcbRecorder
 
 # https://dcb.events/specification/

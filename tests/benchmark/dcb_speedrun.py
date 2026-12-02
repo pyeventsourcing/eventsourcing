@@ -9,8 +9,7 @@ from typing import TYPE_CHECKING, Any, cast
 from eventsourcing_umadb.recorders import UmaDbDcbRecorder
 from psycopg.sql import SQL, Identifier
 
-from eventsourcing.application import AggregatesApplication
-from eventsourcing.dcb.application import DcbApplication
+from eventsourcing.application import AggregatesApplication, DcbApplication
 from eventsourcing.errors import ProgrammingError
 from eventsourcing.popo import POPOApplicationRecorder, POPODcbRecorder
 from eventsourcing.postgres import PostgresDatastore

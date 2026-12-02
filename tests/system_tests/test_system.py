@@ -7,9 +7,8 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 from eventsourcing import dataclasses, pydantic
 from eventsourcing.application import AggregatesApplication, ProcessingEvent
 from eventsourcing.decorator import triggers
-from eventsourcing.errors import ProgrammingError
+from eventsourcing.errors import IntegrityError, ProgrammingError
 from eventsourcing.persistence.common import (
-    IntegrityError,
     Tracking,
 )
 from eventsourcing.persistence.streams import ApplicationRecorder, Notification

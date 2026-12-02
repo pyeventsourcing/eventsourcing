@@ -4,7 +4,7 @@ from collections import Counter
 from typing import TYPE_CHECKING
 
 from eventsourcing.application import AggregateNotFoundError
-from eventsourcing.persistence.common import IntegrityError
+from eventsourcing.errors import IntegrityError
 from eventsourcing.pydantic import AggregatesApplication
 from eventsourcing.utils import get_topic
 from examples.shopstandard.domain import (

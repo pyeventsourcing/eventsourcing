@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from eventsourcing.persistence.common import IntegrityError
+from eventsourcing.errors import IntegrityError
 from eventsourcing.tests.postgres_utils import drop_tables
 from examples.dcb_enrolment.application import EnrolmentWithAggregates
 from examples.dcb_enrolment.test_enrolment import EnrolmentTestCase

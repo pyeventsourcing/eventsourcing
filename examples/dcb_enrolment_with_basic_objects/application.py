@@ -4,7 +4,7 @@ import json
 from typing import override
 from uuid import uuid4
 
-from eventsourcing.dcb.application import BasicDcbApplication
+from eventsourcing.application import BasicDcbApplication
 from eventsourcing.persistence.dcb import (
     DcbAppendCondition,
     DcbEvent,
