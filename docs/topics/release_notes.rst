@@ -24,6 +24,11 @@ with previous major versions. However the underlying principles are the
 same, and so conversion of code and stored events is very possible.
 
 
+Version 9.5.7 (released 2 Dec 2026)
+-----------------------------------
+
+* Tested with Python 3.15. Also adjusted docs to indicate Python version compatibility.
+
 Version 9.5.6 (released 13 Oct 2026)
 ------------------------------------
 
