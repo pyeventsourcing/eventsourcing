@@ -71,6 +71,9 @@ typehints_document_rtype = False
 # typehints_fully_qualified = False
 always_use_bars_union = True
 
+toc_object_entries = True
+# toc_object_entries_show_parents = "hide"
+
 # -- HTML output -------------------------------------------------------------
 
 html_theme = "furo"

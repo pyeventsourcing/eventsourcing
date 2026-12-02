@@ -39,7 +39,7 @@ Environment configuration, topic resolution (`eventsourcing.utils`), encryption 
 
 .. autoexception:: eventsourcing.errors.RecordConflictError
 
-.. autoexception:: eventsourcing.persistence.common.IntegrityError
+.. autoexception:: eventsourcing.errors.IntegrityError
 
 .. autoexception:: eventsourcing.errors.PersistenceError
 
@@ -47,7 +47,7 @@ Environment configuration, topic resolution (`eventsourcing.utils`), encryption 
 
 .. autoexception:: eventsourcing.errors.DatabaseError
 
-.. autoexception:: eventsourcing.persistence.common.InternalError
+.. autoexception:: eventsourcing.errors.InternalError
 
 .. autoexception:: eventsourcing.errors.DataError
 
