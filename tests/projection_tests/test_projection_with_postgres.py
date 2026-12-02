@@ -322,9 +322,8 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
 
     def test_server_closes_connections_before_run_forever(self) -> None:
         with run_application_policy(
-            upstream_class=AggregatesApplication,
-            downstream_class=CounterAggregatesApplication,
-            env=self.env,
+            upstream=AggregatesApplication(env=self.env),
+            downstream=CounterAggregatesApplication(env=self.env),
         ) as p:
             notification_id = p.upstream.save(StudentAggregate(student_id=str(uuid4())))
             p.wait(notification_id)
@@ -340,9 +339,8 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
 
     def test_server_closes_connections_with_run_forever_in_thread(self) -> None:
         with run_application_policy(
-            upstream_class=AggregatesApplication,
-            downstream_class=CounterAggregatesApplication,
-            env=self.env,
+            upstream=AggregatesApplication(env=self.env),
+            downstream=CounterAggregatesApplication(env=self.env),
         ) as p:
             notification_id = p.upstream.save(StudentAggregate(student_id=str(uuid4())))
             p.wait(notification_id)
@@ -376,9 +374,8 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
 
         def thread_target() -> None:
             with run_application_policy(
-                upstream_class=AggregatesApplication,
-                downstream_class=CounterAggregatesApplication,
-                env=self.env,
+                upstream=AggregatesApplication(env=self.env),
+                downstream=CounterAggregatesApplication(env=self.env),
             ) as p:
                 try:
                     p.run_forever(timeout=5)
@@ -409,9 +406,12 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
     ) -> None:
         try:
             with run_application_policy(
-                upstream_class=AggregatesApplication,
-                downstream_class=CounterAggregatesApplication,
-                env=TestAggregatesToAggregatesWithPostgres.env,
+                upstream=AggregatesApplication(
+                    env=TestAggregatesToAggregatesWithPostgres.env
+                ),
+                downstream=CounterAggregatesApplication(
+                    env=TestAggregatesToAggregatesWithPostgres.env
+                ),
             ) as p:
                 projection_started.set()
                 p.run_forever(timeout=5)
@@ -514,3 +514,4 @@ del AggregatesToReadModelTestCase
 del StudentAnalyticsReadModelTestCase
 del AggregatesToAggregatesTestCase
 del DcbToDcbTestCase
+del DcbToReadModelTestCase

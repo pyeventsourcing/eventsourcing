@@ -413,9 +413,8 @@ class AggregatesToAggregatesTestCase(TestCase):
 
     def test_event_sourced_projection(self) -> None:
         with run_application_policy(
-            upstream_class=AggregatesApplication,
-            downstream_class=CounterAggregatesApplication,
-            env=self.env,
+            upstream=AggregatesApplication(env=self.env),
+            downstream=CounterAggregatesApplication(env=self.env),
         ) as p:
             app_max_id = p.upstream.recorder.max_notification_id()
             projection_max_id = p.downstream.recorder.max_notification_id()
@@ -551,9 +550,8 @@ class DcbToDcbTestCase(TestCase):
 
     def test_event_sourced_projection(self) -> None:
         with run_application_policy(
-            upstream_class=DcbApplication,
-            downstream_class=CounterDcbApplication,
-            env=self.env,
+            upstream=DcbApplication(env=self.env),
+            downstream=CounterDcbApplication(env=self.env),
         ) as p:
             upstream_head = p.upstream.recorder.head()
             downstream_head = p.downstream.recorder.head()

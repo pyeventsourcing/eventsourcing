@@ -402,16 +402,12 @@ def run_application_policy[
     TDownstream: AggregatesApplicationPolicy[Any, Any] | DcbApplicationPolicy[Any, Any],
 ](
     *,
-    upstream_class: type[TUpstream],
-    downstream_class: type[TDownstream],
-    env: EnvType | None = None,
+    upstream: TUpstream,
+    downstream: TDownstream,
 ) -> EventProcessor[TUpstream, TDownstream]:
-    downstream = downstream_class(
-        env=Environment.with_os_environ(name=downstream_class.context_name, env=env)
-    )
     try:
         return EventProcessor(
-            upstream=upstream_class(env=env),
+            upstream=upstream,
             policy=downstream,
             downstream=downstream,
             tracking_recorder=downstream.recorder,
