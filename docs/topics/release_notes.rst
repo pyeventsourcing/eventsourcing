@@ -24,6 +24,12 @@ with previous major versions. However the underlying principles are the
 same, and so conversion of code and stored events is very possible.
 
 
+Version 9.5.8 (released 2 Dec 2026)
+-----------------------------------
+
+* Capped version of dependency on eventsourcing-umadb to < 0.4 (later versions are
+  incompatible with the 9.5 series of this package).
+
 Version 9.5.7 (released 2 Dec 2026)
 -----------------------------------
 
