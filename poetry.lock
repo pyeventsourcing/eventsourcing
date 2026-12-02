@@ -815,23 +815,21 @@ files = [
 
 [[package]]
 name = "eventsourcing-umadb"
-version = "0.5.0b1"
+version = "0.5.0b2"
 description = "Python package for eventsourcing with UmaDB"
 optional = true
 python-versions = ">=3.12"
 groups = ["main"]
 markers = "extra == \"umadb\""
-files = []
-develop = true
+files = [
+    {file = "eventsourcing_umadb-0.5.0b2-py3-none-any.whl", hash = "sha256:9570b89cb6cbea9cd91e7b86d88b628f006e93e061fdb388501d38efa444b30c"},
+    {file = "eventsourcing_umadb-0.5.0b2.tar.gz", hash = "sha256:271c4347ef1d85b308584969536d60d8fce2525124d93748eabe577a4993a72c"},
+]
 
 [package.dependencies]
-eventsourcing = ">=10.0.0a10"
+eventsourcing = ">=10.0.0a11"
 pyrefly = ">=0.60.0"
 umadb = ">=0.8.2"
-
-[package.source]
-type = "directory"
-url = "../eventsourcing-umadb"
 
 [[package]]
 name = "furo"
@@ -2751,4 +2749,4 @@ umadb = ["eventsourcing-umadb"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12.0"
-content-hash = "44cb7d923be4ef2a17b7ae70b46859c610c40a58802ef0ea27aa981b6d341811"
+content-hash = "085f6b9e28baf45de8cfa13add39dbcca9e68dc1ca22730009cb1d91e9cebfdf"
