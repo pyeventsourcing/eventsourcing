@@ -4,8 +4,13 @@ import json
 from typing import override
 from uuid import uuid4
 
-from eventsourcing.dcb.api import DcbAppendCondition, DcbEvent, DcbQuery, DcbQueryItem
 from eventsourcing.dcb.application import BasicDcbApplication
+from eventsourcing.persistence.dcb import (
+    DcbAppendCondition,
+    DcbEvent,
+    DcbQuery,
+    DcbQueryItem,
+)
 from examples.dcb_enrolment.interface import (
     AlreadyJoinedError,
     CourseNotFoundError,

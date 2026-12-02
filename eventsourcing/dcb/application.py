@@ -9,15 +9,6 @@ from eventsourcing.application import (
     SupportsApplicationSubscriptions,
     SupportsTranscoding,
 )
-from eventsourcing.dcb.api import (
-    DcbEventStore,
-    DcbInfrastructureFactory,
-    DcbQuery,
-    DcbQueryItem,
-    DcbRecorder,
-    DcbSubscription,
-    NotFoundError,
-)
 from eventsourcing.domain import (
     CommandSlice,
     EnduringObject,
@@ -31,7 +22,16 @@ from eventsourcing.metadata import null_metadata_in_context
 from eventsourcing.persistence.common import (
     Tracking,
 )
-from eventsourcing.persistence.dcb import TaggedEventMapper
+from eventsourcing.persistence.dcb import (
+    DcbEventStore,
+    DcbInfrastructureFactory,
+    DcbQuery,
+    DcbQueryItem,
+    DcbRecorder,
+    DcbSubscription,
+    NotFoundError,
+    TaggedEventMapper,
+)
 from eventsourcing.types import ClosingContextManager, StateMutatorProtocol
 
 if TYPE_CHECKING:

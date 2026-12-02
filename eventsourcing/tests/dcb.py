@@ -6,7 +6,8 @@ from typing import Any, override
 from unittest import TestCase, TestSuite
 from uuid import uuid4
 
-from eventsourcing.dcb.api import (
+from eventsourcing.persistence.common import IntegrityError, Tracking
+from eventsourcing.persistence.dcb import (
     DcbAppendCondition,
     DcbEvent,
     DcbQuery,
@@ -15,7 +16,6 @@ from eventsourcing.dcb.api import (
     DcbSequencedEvent,
     DcbSubscription,
 )
-from eventsourcing.persistence.common import IntegrityError, Tracking
 
 
 class DcbRecorderTestCase[TRecorder: DcbRecorder](TestCase):

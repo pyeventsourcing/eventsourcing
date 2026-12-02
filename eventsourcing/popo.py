@@ -7,7 +7,12 @@ from itertools import islice
 from threading import Event, RLock
 from typing import TYPE_CHECKING, Any, override
 
-from eventsourcing.dcb.api import (
+from eventsourcing.persistence.common import (
+    IntegrityError,
+    Tracking,
+    TrackingRecorder,
+)
+from eventsourcing.persistence.dcb import (
     DcbAppendCondition,
     DcbEvent,
     DcbInfrastructureFactory,
@@ -16,11 +21,6 @@ from eventsourcing.dcb.api import (
     DcbReadResponse,
     DcbRecorder,
     DcbSequencedEvent,
-)
-from eventsourcing.persistence.common import (
-    IntegrityError,
-    Tracking,
-    TrackingRecorder,
 )
 from eventsourcing.persistence.streams import (
     AggregateRecorder,

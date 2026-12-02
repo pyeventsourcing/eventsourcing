@@ -9,7 +9,6 @@ from eventsourcing.application import (
     AggregateNotFoundError,
     ProcessingEvent,
 )
-from eventsourcing.dcb.api import NotFoundError
 from eventsourcing.decorator import triggers
 from eventsourcing.domain import EventEnvelope, Perspective, StreamEvent
 from eventsourcing.metadata import put_metadata_in_context
@@ -27,6 +26,7 @@ from eventsourcing.persistence.common import (
     Tracking,
     TrackingRecorder,
 )
+from eventsourcing.persistence.dcb import NotFoundError
 from eventsourcing.projection import (
     ReadModelPolicy,
     run_application_policy,

@@ -1,11 +1,14 @@
 from unittest import TestCase
 
-from eventsourcing.dcb.api import DcbEventStore, NotFoundError
 from eventsourcing.dcb.application import DcbRepository
 from eventsourcing.domain import EnduringObject, TaggedEvent
 from eventsourcing.msgspec.immutable import Decision
 from eventsourcing.msgspec.transcoder import Transcoder
-from eventsourcing.persistence.dcb import TaggedEventMapper
+from eventsourcing.persistence.dcb import (
+    DcbEventStore,
+    NotFoundError,
+    TaggedEventMapper,
+)
 from eventsourcing.popo import POPODcbRecorder
 
 

@@ -6,7 +6,9 @@ from typing import TYPE_CHECKING, Any, NamedTuple, override
 from psycopg.sql import SQL, Composed, Identifier
 from psycopg.types.json import Jsonb
 
-from eventsourcing.dcb.api import (
+from eventsourcing.domain import NIL_UUID
+from eventsourcing.persistence.common import IntegrityError, InternalError, Tracking
+from eventsourcing.persistence.dcb import (
     DcbAppendCondition,
     DcbEvent,
     DcbInfrastructureFactory,
@@ -17,8 +19,6 @@ from eventsourcing.dcb.api import (
     DcbRecorder,
     DcbSequencedEvent,
 )
-from eventsourcing.domain import NIL_UUID
-from eventsourcing.persistence.common import IntegrityError, InternalError, Tracking
 from eventsourcing.popo import SimpleDcbReadResponse
 from eventsourcing.postgres.common import (
     BasePostgresFactory,
