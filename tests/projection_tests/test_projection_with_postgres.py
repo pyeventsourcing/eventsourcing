@@ -17,7 +17,7 @@ from eventsourcing.postgres import (
     PostgresDatastore,
     PostgresTrackingRecorder,
 )
-from eventsourcing.projection import run_application_policy, run_read_model_policy
+from eventsourcing.projection import run_application_policy, run_read_model
 from eventsourcing.tests.postgres_utils import drop_tables, pg_close_all_connections
 from eventsourcing.tests.projection import (
     AggregatesToAggregatesTestCase,
@@ -183,16 +183,17 @@ class TestAggregatesToReadModelWithPostgres(
         # Resume....
         # Construct separate instances of "write model" and "read model".
         with (
-            run_read_model_policy(
-                upstream_class=AggregatesApplication,
-                policy_class=StudentAnalyticsReadModelPolicy,
-                read_model_class=self.read_model_class,
-                env=self.env,
+            run_read_model(
+                upstream=AggregatesApplication(env=self.env),
+                policy=StudentAnalyticsReadModelPolicy.construct(
+                    read_model_class=self.read_model_class,
+                    env=self.env,
+                ),
             ),
             AggregatesApplication(env=self.env) as write_model,
             InfrastructureFactory[StudentAnalyticsReadModel].construct(
                 environment=Environment(
-                    name=StudentAnalyticsReadModelPolicy.name, env=self.env
+                    name=StudentAnalyticsReadModelPolicy.read_model_name, env=self.env
                 )
             ) as factory,
         ):
@@ -237,11 +238,12 @@ class TestAggregatesToReadModelWithPostgres(
         super().test_run_forever_raises_projection_error()
 
         # Resume...
-        with run_read_model_policy(
-            upstream_class=AggregatesApplication,
-            policy_class=StudentAnalyticsReadModelPolicy,
-            read_model_class=self.read_model_class,
-            env=self.env,
+        with run_read_model(
+            upstream=AggregatesApplication(env=self.env),
+            policy=StudentAnalyticsReadModelPolicy.construct(
+                read_model_class=self.read_model_class,
+                env=self.env,
+            ),
         ) as p:
 
             # Construct separate instance of "write model".
@@ -251,7 +253,8 @@ class TestAggregatesToReadModelWithPostgres(
             factory: InfrastructureFactory[PostgresTrackingRecorder] = (
                 InfrastructureFactory.construct(
                     environment=Environment(
-                        name=StudentAnalyticsReadModelPolicy.name, env=self.env
+                        name=StudentAnalyticsReadModelPolicy.read_model_name,
+                        env=self.env,
                     )
                 )
             )
@@ -288,9 +291,8 @@ class TestDcbToReadModelWithPostgres(DcbToReadModelTestCase):
             "POSTGRES_PORT": "5432",
             "POSTGRES_USER": "eventsourcing",
             "POSTGRES_PASSWORD": "eventsourcing",
-            f"{StudentAnalyticsReadModelPolicy.name.upper()}_PERSISTENCE_MODULE": (
-                "eventsourcing.postgres"
-            ),
+            f"{StudentAnalyticsReadModelPolicy.read_model_name.upper()}"
+            f"_PERSISTENCE_MODULE": "eventsourcing.postgres",
         }
 
     @override

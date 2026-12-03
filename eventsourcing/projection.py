@@ -5,7 +5,7 @@ import threading
 import weakref
 from abc import ABC, abstractmethod
 from traceback import format_exc
-from typing import TYPE_CHECKING, Any, ClassVar, override
+from typing import TYPE_CHECKING, Any, ClassVar, Self, override
 from warnings import warn
 
 from eventsourcing.application import (
@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     )
 
 
-class AbstractPolicy[TEvent: EventEnvelopeProtocol[Any]](ABC):
+class EventProcessingPolicy[TEvent: EventEnvelopeProtocol[Any]](ABC):
     topics: ClassVar[Sequence[str]] = ()
     """
     Event topics, used to filter events in database when subscribing to an application.
@@ -58,18 +58,18 @@ class AbstractPolicy[TEvent: EventEnvelopeProtocol[Any]](ABC):
 
 
 class ReadModelPolicy[TEvent: EventEnvelopeProtocol[Any], TReadModel](
-    AbstractPolicy[TEvent], ABC
+    EventProcessingPolicy[TEvent], ABC
 ):
-    name: ClassVar[str] = ""
+    read_model_name: ClassVar[str] = ""
     """
     Name of policy, used to pick prefixed environment
-    variables and define database table names.
+    variables and in some cases define database table names.
     """
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
-        if "name" not in cls.__dict__:
-            cls.name = cls.__name__
+        if "read_model_name" not in cls.__dict__:
+            cls.read_model_name = cls.__name__
 
     def __init__(
         self,
@@ -84,9 +84,49 @@ class ReadModelPolicy[TEvent: EventEnvelopeProtocol[Any], TReadModel](
         return self._read_model
 
 
+class TrackingReadModelPolicy[
+    TEvent: EventEnvelopeProtocol[Any], TReadModel: TrackingRecorder
+](ReadModelPolicy[TEvent, TReadModel], ABC):
+    def __init__(
+        self,
+        read_model: TReadModel,
+        closer: Callable[[], None],
+    ):
+        super().__init__(read_model)
+        self.close = closer
+
+    @classmethod
+    def construct(
+        cls,
+        read_model_class: type[TReadModel],
+        env: EnvType | None = None,
+        name: str = "",
+    ) -> Self:
+        # Construct the materialised view using an infrastructure factory.
+        factory = InfrastructureFactory[TReadModel].construct(
+            environment=Environment.with_os_environ(
+                name=name or cls.read_model_name,
+                env=env,
+            )
+        )
+        try:
+            # Construct the policy.
+            policy = cls(
+                read_model=factory.tracking_recorder(read_model_class),
+                closer=factory.close,
+            )
+
+        except BaseException:
+            factory.close()
+            raise
+        else:
+            # Construct the consumer.
+            return policy
+
+
 class AggregatesApplicationPolicy[TUpstreamDecision, TDownstreamDecision](
     AggregatesApplication[ProcessRecorder, TDownstreamDecision],
-    AbstractPolicy[StreamEvent[TUpstreamDecision]],
+    EventProcessingPolicy[StreamEvent[TUpstreamDecision]],
 ):
     """Extends the :py:class:`~eventsourcing.application.AggregatesApplication` class
     by using a process recorder as its application recorder, and by
@@ -154,7 +194,7 @@ class AggregatesApplicationPolicy[TUpstreamDecision, TDownstreamDecision](
 
 class DcbApplicationPolicy[TUpstreamDecision, TDownstreamDecision](
     DcbApplication[TDownstreamDecision],
-    AbstractPolicy[TaggedEvent[TUpstreamDecision]],
+    EventProcessingPolicy[TaggedEvent[TUpstreamDecision]],
 ):
     """Extends the :py:class:`~eventsourcing.dcb.application.DcbApplication`
     by  processing domain events through a :py:func:`policy` method.
@@ -202,7 +242,7 @@ class EventProcessor[
         self,
         *,
         upstream: TUpstream,
-        policy: AbstractPolicy[Any],
+        policy: EventProcessingPolicy[Any],
         downstream: TDownstream,
         tracking_recorder: TrackingRecorder,
         topics: Sequence[str],
@@ -282,7 +322,7 @@ class EventProcessor[
     @staticmethod
     def _event_processing_loop(
         subscription: AbstractApplicationSubscription[Any],
-        policy: AbstractPolicy[Any],
+        policy: EventProcessingPolicy[Any],
         is_stopping: threading.Event,
         event_processor: weakref.ReferenceType[Any],
     ) -> None:
@@ -357,16 +397,14 @@ class EventProcessor[
             self._on_close()
 
 
-def run_read_model_policy[
+def run_read_model[
     TUpstream: SupportsApplicationSubscriptions[Any, Any],
-    TPolicy: ReadModelPolicy[Any, Any],
+    TEvent: EventEnvelopeProtocol[Any],
     TReadModel: TrackingRecorder,
 ](
     *,
-    upstream_class: type[TUpstream],
-    policy_class: type[TPolicy],
-    read_model_class: type[TReadModel],
-    env: EnvType | None = None,
+    upstream: TUpstream,
+    policy: TrackingReadModelPolicy[TEvent, TReadModel],
 ) -> EventProcessor[TUpstream, TReadModel]:
     """Constructs application from given application class with given environment.
     Also constructs a materialised view from given class using an infrastructure
@@ -376,26 +414,15 @@ def run_read_model_policy[
     thread, calls policy's process_event() method for each event and tracking
     object pair received from the subscription.
     """
-    # Construct the materialised view using an infrastructure factory.
-    factory = InfrastructureFactory[TReadModel].construct(
-        environment=Environment.with_os_environ(name=policy_class.name, env=env)
+    # Construct the consumer.
+    return EventProcessor(
+        upstream=upstream,
+        policy=policy,
+        downstream=policy.read_model,
+        tracking_recorder=policy.read_model,
+        topics=policy.topics,
+        on_close=policy.close,
     )
-    try:
-        # Construct the policy.
-        policy = policy_class(read_model=factory.tracking_recorder(read_model_class))
-
-        # Construct the consumer.
-        return EventProcessor(
-            upstream=upstream_class(env=env),
-            policy=policy,
-            downstream=policy.read_model,
-            tracking_recorder=policy.read_model,
-            topics=policy.topics,
-            on_close=factory.close,
-        )
-    except BaseException:
-        factory.close()
-        raise
 
 
 def run_application_policy[

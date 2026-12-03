@@ -300,7 +300,9 @@ class POPOFactory(InfrastructureFactory[POPOTrackingRecorder]):
             else:
                 tracking_recorder_class = POPOTrackingRecorder
         assert tracking_recorder_class is not None
-        assert issubclass(tracking_recorder_class, POPOTrackingRecorder)
+        assert issubclass(
+            tracking_recorder_class, POPOTrackingRecorder
+        ), tracking_recorder_class
         return tracking_recorder_class()
 
     @override

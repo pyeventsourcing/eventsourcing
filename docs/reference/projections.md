@@ -17,7 +17,7 @@ Event-driven policies, read-model projectors (`eventsourcing.projection`), multi
 
 .. autofunction:: eventsourcing.projection.run_application_policy
 
-.. autofunction:: eventsourcing.projection.run_read_model_policy
+.. autofunction:: eventsourcing.projection.run_read_model
 ```
 
 ## Process Applications & Runners (`eventsourcing.system`)

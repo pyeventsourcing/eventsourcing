@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from eventsourcing.metadata import put_metadata_in_context
 from eventsourcing.postgres import PostgresDatastore
-from eventsourcing.projection import run_read_model_policy
+from eventsourcing.projection import run_read_model
 from eventsourcing.tests.postgres_utils import drop_tables
 from examples.contentmanagement.application import ContentManagement
 from examples.ftsprojection.projection import FtsPolicy, PostgresFtsReadModel
@@ -27,6 +27,16 @@ class TestFtsProjection(unittest.TestCase):
         "FTSPROJECTION_POSTGRES_USER": "eventsourcing",
         "FTSPROJECTION_POSTGRES_PASSWORD": "eventsourcing",
     }
+
+    @override
+    def setUp(self) -> None:
+        drop_tables()
+        super().setUp()
+
+    @override
+    def tearDown(self) -> None:
+        super().tearDown()
+        drop_tables()
 
     def test(self) -> None:
         # Construct an instance of the application ("write model").
@@ -65,11 +75,12 @@ class TestFtsProjection(unittest.TestCase):
         self.assertEqual(0, len(read_model.search("zinc")))
 
         # Run the projection (independently of read and write model objects).
-        _ = run_read_model_policy(
-            upstream_class=ContentManagement,
-            policy_class=FtsPolicy,
-            read_model_class=PostgresFtsReadModel,
-            env=self.env,
+        _ = run_read_model(
+            upstream=ContentManagement(env=self.env),
+            policy=FtsPolicy.construct(
+                read_model_class=PostgresFtsReadModel,
+                env=self.env,
+            ),
         )
 
         # Wait for content to be processed (projection catches up).
@@ -119,13 +130,3 @@ class TestFtsProjection(unittest.TestCase):
         self.assertEqual(1, len(pages))
         self.assertEqual(pages[0].slug, "minerals")
         self.assertEqual(pages[0].body, "iron zinc calcium")
-
-    @override
-    def setUp(self) -> None:
-        drop_tables()
-        super().setUp()
-
-    @override
-    def tearDown(self) -> None:
-        super().tearDown()
-        drop_tables()

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, override
 from eventsourcing.domain import StreamEvent
 from eventsourcing.persistence.common import TrackingRecorder
 from eventsourcing.postgres import PostgresTrackingRecorder
-from eventsourcing.projection import ReadModelPolicy
+from eventsourcing.projection import TrackingReadModelPolicy
 from eventsourcing.pydantic import Decision
 from examples.contentmanagement.domainmodel import Page
 from examples.contentmanagement.utils import apply_diff
@@ -33,8 +33,8 @@ class FtsReadModel(FtsRecorder, TrackingRecorder, ABC):
         pass
 
 
-class FtsPolicy(ReadModelPolicy[StreamEvent[Decision], FtsReadModel]):
-    name = "FtsProjection"
+class FtsPolicy(TrackingReadModelPolicy[StreamEvent[Decision], FtsReadModel]):
+    read_model_name = "FtsProjection"
 
     @override
     def process_event(

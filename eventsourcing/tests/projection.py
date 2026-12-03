@@ -28,9 +28,9 @@ from eventsourcing.persistence.common import (
 )
 from eventsourcing.persistence.dcb import NotFoundError
 from eventsourcing.projection import (
-    ReadModelPolicy,
+    TrackingReadModelPolicy,
     run_application_policy,
-    run_read_model_policy,
+    run_read_model,
 )
 from eventsourcing.utils import get_topic
 
@@ -182,9 +182,9 @@ class StudentEntity(EnduringObject):
 
 
 class StudentAnalyticsReadModelPolicy(
-    ReadModelPolicy[EventEnvelope[Decision], StudentAnalyticsReadModel]
+    TrackingReadModelPolicy[EventEnvelope[Decision], StudentAnalyticsReadModel]
 ):
-    name = "eventcounters"
+    read_model_name = "eventcounters"
     topics: ClassVar[Sequence[str]] = (
         get_topic(StudentRegistered),
         get_topic(StudentNameChanged),
@@ -214,11 +214,12 @@ class AggregatesToReadModelTestCase[TReadModel: StudentAnalyticsReadModel](
     env: ClassVar[dict[str, str]] = {}
 
     def test_event_counters_projection(self) -> None:
-        with run_read_model_policy(
-            upstream_class=AggregatesApplication,
-            policy_class=StudentAnalyticsReadModelPolicy,
-            read_model_class=self.read_model_class,
-            env=self.env,
+        with run_read_model(
+            upstream=AggregatesApplication(env=self.env),
+            policy=StudentAnalyticsReadModelPolicy.construct(
+                self.read_model_class,
+                self.env,
+            ),
         ) as p:
 
             # Write some events.
@@ -256,11 +257,12 @@ class AggregatesToReadModelTestCase[TReadModel: StudentAnalyticsReadModel](
             self.assertEqual(p.downstream.get_student_name_changed_counter(), 4)
 
     def test_run_forever_raises_projection_error(self) -> None:
-        with run_read_model_policy(
-            upstream_class=AggregatesApplication,
-            policy_class=StudentAnalyticsReadModelPolicy,
-            read_model_class=self.read_model_class,
-            env=self.env,
+        with run_read_model(
+            upstream=AggregatesApplication(env=self.env),
+            policy=StudentAnalyticsReadModelPolicy.construct(
+                read_model_class=self.read_model_class,
+                env=self.env,
+            ),
         ) as p:
             # Write some events.
             aggregate = StudentAggregate(student_id=str(uuid4()))
@@ -291,11 +293,12 @@ class DcbToReadModelTestCase(TestCase, ABC):
         return {}
 
     def test_event_counters_projection(self) -> None:
-        with run_read_model_policy(
-            upstream_class=DcbApplication,
-            policy_class=StudentAnalyticsReadModelPolicy,
-            read_model_class=self.read_model_class,
-            env=self.env,
+        with run_read_model(
+            upstream=DcbApplication(env=self.env),
+            policy=StudentAnalyticsReadModelPolicy.construct(
+                read_model_class=self.read_model_class,
+                env=self.env,
+            ),
         ) as p:
 
             # Write some events.
@@ -332,11 +335,12 @@ class DcbToReadModelTestCase(TestCase, ABC):
             self.assertEqual(p.downstream.get_student_name_changed_counter(), 4)
 
     def test_run_forever_raises_projection_error(self) -> None:
-        with run_read_model_policy(
-            upstream_class=DcbApplication,
-            policy_class=StudentAnalyticsReadModelPolicy,
-            read_model_class=self.read_model_class,
-            env=self.env,
+        with run_read_model(
+            upstream=DcbApplication(env=self.env),
+            policy=StudentAnalyticsReadModelPolicy.construct(
+                read_model_class=self.read_model_class,
+                env=self.env,
+            ),
         ) as p:
             # Write some events.
             student = StudentEntity()
