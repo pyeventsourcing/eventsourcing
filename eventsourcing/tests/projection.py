@@ -232,8 +232,7 @@ class AggregatesToReadModelTestCase[TReadModel: StudentAnalyticsReadModel](
             notication_id = p.upstream.save(aggregate)
 
             # Wait for the events to be processed.
-            p.downstream.wait(
-                context_name=p.upstream.environment.name,
+            p.wait(
                 notification_id=notication_id,
                 timeout=100,
             )
@@ -249,8 +248,7 @@ class AggregatesToReadModelTestCase[TReadModel: StudentAnalyticsReadModel](
             notification_id = p.upstream.save(aggregate)
 
             # Wait for the events to be processed.
-            p.downstream.wait(
-                context_name=p.upstream.environment.name,
+            p.wait(
                 notification_id=notification_id,
                 timeout=100,
             )
@@ -279,10 +277,7 @@ class AggregatesToReadModelTestCase[TReadModel: StudentAnalyticsReadModel](
 
             # Wait times out (event has not been processed).
             with self.assertRaises(TimeoutError):
-                p.downstream.wait(
-                    context_name=p.upstream.environment.name,
-                    notification_id=notification_id,
-                )
+                p.wait(notification_id)
 
 
 class DcbToReadModelTestCase(TestCase, ABC):
@@ -310,10 +305,7 @@ class DcbToReadModelTestCase(TestCase, ABC):
             position = p.upstream.repository.save(student)
 
             # Wait for the events to be processed.
-            p.downstream.wait(
-                context_name=p.upstream.environment.name,
-                notification_id=position,
-            )
+            p.wait(position)
 
             # Query the read model.
             self.assertEqual(p.downstream.get_student_registered_counter(), 1)
@@ -326,10 +318,7 @@ class DcbToReadModelTestCase(TestCase, ABC):
             position = p.upstream.repository.save(student)
 
             # Wait for the events to be processed.
-            p.downstream.wait(
-                context_name=p.upstream.environment.name,
-                notification_id=position,
-            )
+            p.wait(position)
 
             # Query the read model.
             self.assertEqual(p.downstream.get_student_registered_counter(), 2)
@@ -352,10 +341,7 @@ class DcbToReadModelTestCase(TestCase, ABC):
 
             # Wait times out (event has not been processed).
             with self.assertRaises(TimeoutError):
-                p.downstream.wait(
-                    context_name=p.upstream.environment.name,
-                    notification_id=position,
-                )
+                p.wait(position)
 
 
 class CounterAggregate(Aggregate):
