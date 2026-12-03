@@ -1045,8 +1045,9 @@ class AggregatesApplication[
 
     @override
     def close(self) -> None:
-        self.closing.set()
-        self.factory.close()
+        with contextlib.suppress(AttributeError):
+            self.closing.set()
+            self.factory.close()
 
 
 class AggregateNotFoundError(EventSourcingError):
@@ -1112,7 +1113,8 @@ class BasicDcbApplication(
 
     @override
     def close(self) -> None:
-        self.factory.close()
+        with contextlib.suppress(AttributeError):
+            self.factory.close()
 
 
 class DcbApplication[TDecision](

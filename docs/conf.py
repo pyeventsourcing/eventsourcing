@@ -138,6 +138,7 @@ intersphinx_mapping = {
 # python_use_unqualified_type_names = True
 autodoc_default_options = {
     "members": True,
+    "member-order": "bysource",
     "show-inheritance": True,
     "undoc-members": False,
 }

@@ -5,13 +5,17 @@ Event-driven policies, read-model projectors (`eventsourcing.projection`), multi
 ## Policies & Event Processors (`eventsourcing.projection`)
 
 ```{eval-rst}
-.. autoclass:: eventsourcing.projection.AbstractPolicy
+.. autoclass:: eventsourcing.projection.EventProcessingPolicy
 
 .. autoclass:: eventsourcing.projection.DcbApplicationPolicy
 
 .. autoclass:: eventsourcing.projection.AggregatesApplicationPolicy
 
 .. autoclass:: eventsourcing.projection.ReadModelPolicy
+
+.. autoclass:: eventsourcing.projection.TrackingReadModelPolicy
+
+.. autoclass:: eventsourcing.projection.DcbReadModelPolicy
 
 .. autoclass:: eventsourcing.projection.EventProcessor
 

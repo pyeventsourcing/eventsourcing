@@ -17,13 +17,13 @@ from eventsourcing.postgres import (
     PostgresDatastore,
     PostgresTrackingRecorder,
 )
-from eventsourcing.projection import run_application_policy, run_read_model
+from eventsourcing.projection import run_application_policy
 from eventsourcing.tests.postgres_utils import drop_tables, pg_close_all_connections
 from eventsourcing.tests.projection import (
     AggregatesToAggregatesTestCase,
     AggregatesToReadModelTestCase,
     CounterAggregatesApplication,
-    DcbToDcbTestCase,
+    DcbToDcbReadModelTestCase,
     DcbToReadModelTestCase,
     SpannerThrownError,
     StudentAggregate,
@@ -183,13 +183,10 @@ class TestAggregatesToReadModelWithPostgres(
         # Resume....
         # Construct separate instances of "write model" and "read model".
         with (
-            run_read_model(
-                upstream=AggregatesApplication(env=self.env),
-                policy=StudentAnalyticsReadModelPolicy.construct(
-                    read_model_class=self.read_model_class,
-                    env=self.env,
-                ),
-            ),
+            StudentAnalyticsReadModelPolicy.construct(
+                read_model_class=self.read_model_class,
+                env=self.env,
+            ).process(AggregatesApplication(env=self.env)),
             AggregatesApplication(env=self.env) as write_model,
             InfrastructureFactory[StudentAnalyticsReadModel].construct(
                 environment=Environment(
@@ -238,13 +235,10 @@ class TestAggregatesToReadModelWithPostgres(
         super().test_run_forever_raises_projection_error()
 
         # Resume...
-        with run_read_model(
-            upstream=AggregatesApplication(env=self.env),
-            policy=StudentAnalyticsReadModelPolicy.construct(
-                read_model_class=self.read_model_class,
-                env=self.env,
-            ),
-        ) as p:
+        with StudentAnalyticsReadModelPolicy.construct(
+            read_model_class=self.read_model_class,
+            env=self.env,
+        ).process(AggregatesApplication(env=self.env)) as p:
 
             # Construct separate instance of "write model".
             write_model = AggregatesApplication(env=self.env)
@@ -491,7 +485,7 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
             self.assertTrue(projection_stopped.is_set())
 
 
-class TestDcbToDcbWithPostgres(DcbToDcbTestCase):
+class TestDcbToDcbReadModelWithPostgres(DcbToDcbReadModelTestCase):
     @override
     def setUp(self) -> None:
         drop_tables()
@@ -500,7 +494,7 @@ class TestDcbToDcbWithPostgres(DcbToDcbTestCase):
     @override
     def build_env(self) -> dict[str, str]:
         return {
-            "PERSISTENCE_MODULE": "eventsourcing.postgres.dcb",
+            "PERSISTENCE_MODULE": "eventsourcing.postgres",
             "POSTGRES_DBNAME": "eventsourcing",
             "POSTGRES_HOST": "127.0.0.1",
             "POSTGRES_PORT": "5432",
@@ -516,5 +510,4 @@ class TestDcbToDcbWithPostgres(DcbToDcbTestCase):
 del AggregatesToReadModelTestCase
 del StudentAnalyticsReadModelTestCase
 del AggregatesToAggregatesTestCase
-del DcbToDcbTestCase
 del DcbToReadModelTestCase

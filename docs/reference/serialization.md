@@ -9,7 +9,7 @@ Drop-in concrete domain and application classes backed by `dataclasses`, `msgspe
 .. automodule:: eventsourcing.pydantic
    :members:
    :imported-members:
-   :exclude-members: model_config, works_with_decision_type
+   :exclude-members: model_config
 ```
 
 ## `msgspec` (`eventsourcing.msgspec`)
@@ -18,7 +18,6 @@ Drop-in concrete domain and application classes backed by `dataclasses`, `msgspe
 .. automodule:: eventsourcing.msgspec
    :members:
    :imported-members:
-   :exclude-members: works_with_decision_type
 ```
 
 ## Standard Library (`eventsourcing.dataclasses`)
@@ -27,7 +26,6 @@ Drop-in concrete domain and application classes backed by `dataclasses`, `msgspe
 .. automodule:: eventsourcing.dataclasses
    :members:
    :imported-members:
-   :exclude-members: works_with_decision_type
 ```
 
 ### Legacy JSON Transcoding

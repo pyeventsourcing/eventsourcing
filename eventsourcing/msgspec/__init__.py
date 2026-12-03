@@ -3,7 +3,7 @@ from eventsourcing.msgspec.application import (
     AggregatesApplication,
     AggregatesApplicationPolicy,
     DcbApplication,
-    DcbApplicationPolicy,
+    DcbReadModelPolicy,
     ProcessApplication,
 )
 from eventsourcing.msgspec.immutable import (
@@ -37,7 +37,7 @@ __all__ = [
     "AggregatesApplicationPolicy",
     "CommandSlice",
     "DcbApplication",
-    "DcbApplicationPolicy",
+    "DcbReadModelPolicy",
     "Decision",
     "EnduringObject",
     "Group",

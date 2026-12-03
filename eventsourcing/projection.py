@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import contextlib
 import threading
+import typing
 import weakref
 from abc import ABC, abstractmethod
+from contextlib import contextmanager
 from traceback import format_exc
-from typing import TYPE_CHECKING, Any, ClassVar, Self, override
+from typing import TYPE_CHECKING, Any, ClassVar, Self, final, override
 from warnings import warn
 
 from eventsourcing.application import (
@@ -15,7 +17,7 @@ from eventsourcing.application import (
     ProcessingEvent,
     SupportsApplicationSubscriptions,
 )
-from eventsourcing.domain import Perspective, StreamEvent, TaggedEvent
+from eventsourcing.domain import Perspective, StreamEvent
 from eventsourcing.errors import WaitInterruptedError
 from eventsourcing.metadata import put_metadata_in_context
 from eventsourcing.persistence.common import ClosingContextManager
@@ -32,24 +34,35 @@ if TYPE_CHECKING:
     )
 
 
-class EventProcessingPolicy[TEvent: EventEnvelopeProtocol[Any]](ABC):
+class EventProcessingPolicy[TUpstreamEnvelope: EventEnvelopeProtocol[Any]](
+    ClosingContextManager, ABC
+):
     topics: ClassVar[Sequence[str]] = ()
     """
     Event topics, used to filter events in database when subscribing to an application.
     """
 
     @abstractmethod
-    def process_event(self, envelope: TEvent, tracking: Tracking) -> None:
+    def process_event(self, envelope: TUpstreamEnvelope, tracking: Tracking) -> None:
         """Process a domain event and track it."""
 
-    def inject_metadata(
+    @contextmanager
+    def metadata(
+        self, envelope: TUpstreamEnvelope, tracking: Tracking
+    ) -> typing.Generator[None]:
+        with put_metadata_in_context(self.metadata_policy({}, envelope, tracking)):
+            yield
+
+    def metadata_policy(
         self,
         metadata: dict[str, str],
-        envelope: TEvent,
+        envelope: TUpstreamEnvelope,
         tracking: Tracking,
     ) -> dict[str, str]:
         """
-        Supplement metadata.
+        Supplement metadata set on generated events. By default we
+        set the new causation ID as the received event ID, and the
+        new correlation ID as the received correlation ID.
         """
         with contextlib.suppress(KeyError):
             metadata["correlation_id"] = envelope.metadata["correlation_id"]
@@ -74,9 +87,15 @@ class ReadModelPolicy[TEvent: EventEnvelopeProtocol[Any], TReadModel](
     def __init__(
         self,
         read_model: TReadModel,
+        closer: Callable[[], None] | None = None,
     ):
         """Initialises the read_model property."""
         self._read_model = read_model
+        self._closer = closer
+
+    def close(self) -> None:
+        if self._closer:
+            self._closer()
 
     @property
     def read_model(self) -> TReadModel:
@@ -87,14 +106,6 @@ class ReadModelPolicy[TEvent: EventEnvelopeProtocol[Any], TReadModel](
 class TrackingReadModelPolicy[
     TEvent: EventEnvelopeProtocol[Any], TReadModel: TrackingRecorder
 ](ReadModelPolicy[TEvent, TReadModel], ABC):
-    def __init__(
-        self,
-        read_model: TReadModel,
-        closer: Callable[[], None],
-    ):
-        super().__init__(read_model)
-        self.close = closer
-
     @classmethod
     def construct(
         cls,
@@ -102,7 +113,7 @@ class TrackingReadModelPolicy[
         env: EnvType | None = None,
         name: str = "",
     ) -> Self:
-        # Construct the materialised view using an infrastructure factory.
+        # Construct an infrastructure factory for constructing the read model.
         factory = InfrastructureFactory[TReadModel].construct(
             environment=Environment.with_os_environ(
                 name=name or cls.read_model_name,
@@ -110,11 +121,11 @@ class TrackingReadModelPolicy[
             )
         )
         try:
-            # Construct the policy.
-            policy = cls(
-                read_model=factory.tracking_recorder(read_model_class),
-                closer=factory.close,
-            )
+            # Construct the read model tracking recorder using the factory.
+            read_model = factory.tracking_recorder(read_model_class)
+
+            # Construct the policy with the read model.
+            policy = cls(read_model=read_model, closer=factory.close)
 
         except BaseException:
             factory.close()
@@ -122,6 +133,103 @@ class TrackingReadModelPolicy[
         else:
             # Construct the consumer.
             return policy
+
+    def process[
+        TUpstream: SupportsApplicationSubscriptions[Any, Any],
+    ](
+        self,
+        upstream: TUpstream,
+    ) -> EventProcessor[TUpstream, TReadModel]:
+        """Constructs application from given application class with given environment.
+        Also constructs a materialised view from given class using an infrastructure
+        factory constructed with an environment named after the policy. Also
+        constructs a policy with the constructed materialised view object.
+        Starts a subscription to application and, in a separate event-processing
+        thread, calls policy's process_event() method for each event and tracking
+        object pair received from the subscription.
+        """
+        # Construct the consumer.
+        return EventProcessor(
+            upstream=upstream,
+            policy=self,
+            downstream=self.read_model,
+            tracking_recorder=self.read_model,
+            topics=self.topics,
+            on_close=self.close,
+        )
+
+
+class DcbReadModelPolicy[TDecision, TApplication: DcbApplication[Any]](
+    ReadModelPolicy[EventEnvelopeProtocol[Any], DcbApplication[TDecision]]
+):
+    dcb_application_class: ClassVar[type[DcbApplication[Any]] | None] = None
+
+    @property
+    def app(self) -> DcbApplication[TDecision]:
+        return self._read_model
+
+    @classmethod
+    def construct(
+        cls,
+        env: EnvType | None = None,
+        context_name: str = "",
+    ) -> Self:
+        assert cls.dcb_application_class, "Please set 'dcb_application_class'"
+        # Construct the application (has its own infrastructure factory).
+        read_model = cls.dcb_application_class(
+            env=env,
+            context_name=context_name or cls.read_model_name,
+        )
+        try:
+            # Construct the policy.
+            policy = cls(
+                read_model=read_model,
+                closer=read_model.close,
+            )
+
+        except BaseException:
+            read_model.close()
+            raise
+        else:
+            # Construct the consumer.
+            return policy
+
+    def process[TUpstream: SupportsApplicationSubscriptions[Any, Any]](
+        self, upstream: TUpstream
+    ) -> EventProcessor[TUpstream, Self]:
+        return EventProcessor(
+            upstream=upstream,
+            policy=self,
+            downstream=self,
+            tracking_recorder=self.read_model.recorder,
+            topics=self.topics,
+            on_close=self.read_model.close,
+        )
+
+    @final
+    def process_event(
+        self, envelope: EventEnvelopeProtocol[Any], tracking: Tracking
+    ) -> None:
+        """
+        Calls :func:`~eventsourcing.projection.DcbReadModelPolicy.policy`
+        method with the given domain event, and saves the returned
+        :class:`eventsourcing.domain.Perspective` along with
+        :class:`~eventsourcing.persistence.common.Tracking` information.
+        """
+        perspective = self.policy(envelope)
+        # TODO: Performance: checkpoint only at intervals when perspective is None.
+        self.app.repository.save(perspective, tracking=tracking)
+
+    @abstractmethod
+    def policy(
+        self,
+        envelope: EventEnvelopeProtocol[Any],
+    ) -> Perspective[TDecision] | None:
+        """Abstract domain event processing policy method.
+
+        A policy() method must implemented by subclasses, and return either
+        a :class:`eventsourcing.domain.Perspective` or `None`.
+        """
 
 
 class AggregatesApplicationPolicy[TUpstreamDecision, TDownstreamDecision](
@@ -167,8 +275,7 @@ class AggregatesApplicationPolicy[TUpstreamDecision, TDownstreamDecision](
         :py:func:`~eventsourcing.application.Application._notify`.
         """
         processing_event = ProcessingEvent[TDownstreamDecision](tracking=tracking)
-        with put_metadata_in_context(self.inject_metadata({}, envelope, tracking)):
-            self.policy(envelope, processing_event)
+        self.policy(envelope, processing_event)
         # TODO: Performance: checkpoint only at intervals when perspective is None.
         notification_id = self._record(processing_event)
         self._take_snapshots(processing_event)
@@ -187,48 +294,6 @@ class AggregatesApplicationPolicy[TUpstreamDecision, TDownstreamDecision](
         method of the given :py:class:`~ProcessingEvent` object (not
         the application's :func:`~eventsourcing.application.Application.save`
         method) so that the new domain events will be recorded atomically
-        and uniquely with tracking information about the position of the processed
-        event in its application sequence.
-        """
-
-
-class DcbApplicationPolicy[TUpstreamDecision, TDownstreamDecision](
-    DcbApplication[TDownstreamDecision],
-    EventProcessingPolicy[TaggedEvent[TUpstreamDecision]],
-):
-    """Extends the :py:class:`~eventsourcing.dcb.application.DcbApplication`
-    by  processing domain events through a :py:func:`policy` method.
-    """
-
-    @override
-    def process_event(
-        self, envelope: TaggedEvent[TUpstreamDecision], tracking: Tracking
-    ) -> None:
-        """
-        Calls :func:`~eventsourcing.projection.DcbApplicationPolicy.policy`
-        method with the given domain event.
-
-        The policy method should return a perspective object that will be
-        saved along with tracking information that describes the sequence
-        position of the upstream event.
-        """
-        with put_metadata_in_context(self.inject_metadata({}, envelope, tracking)):
-            perspective = self.policy(envelope)
-        # TODO: Performance: checkpoint only at intervals when perspective is None.
-        self.repository.save(perspective, tracking=tracking)
-
-    @abstractmethod
-    def policy(
-        self,
-        envelope: TaggedEvent[TUpstreamDecision],
-    ) -> Perspective[TDownstreamDecision] | None:
-        """Abstract domain event processing policy method. Must be
-        implemented by event processing applications. When
-        processing the given domain event, event processing
-        applications must return a perspective (and not call
-        the application repository's
-        :func:`~eventsourcing.application.dcb.DcbRepository.save`
-        method directly) so that the new domain events will be recorded atomically
         and uniquely with tracking information about the position of the processed
         event in its application sequence.
         """
@@ -321,7 +386,7 @@ class EventProcessor[
 
     @staticmethod
     def _event_processing_loop(
-        subscription: AbstractApplicationSubscription[Any],
+        subscription: AbstractApplicationSubscription[EventEnvelopeProtocol[Any]],
         policy: EventProcessingPolicy[Any],
         is_stopping: threading.Event,
         event_processor: weakref.ReferenceType[Any],
@@ -329,7 +394,8 @@ class EventProcessor[
         """Iterates over the subscription and calls process_event()."""
         try:
             for envelope, tracking in subscription:
-                policy.process_event(envelope, tracking)
+                with policy.metadata(envelope=envelope, tracking=tracking):
+                    policy.process_event(envelope, tracking)
         except BaseException as e:
             p = event_processor()  # get reference from weakref
             if p is not None:
@@ -397,37 +463,9 @@ class EventProcessor[
             self._on_close()
 
 
-def run_read_model[
-    TUpstream: SupportsApplicationSubscriptions[Any, Any],
-    TEvent: EventEnvelopeProtocol[Any],
-    TReadModel: TrackingRecorder,
-](
-    *,
-    upstream: TUpstream,
-    policy: TrackingReadModelPolicy[TEvent, TReadModel],
-) -> EventProcessor[TUpstream, TReadModel]:
-    """Constructs application from given application class with given environment.
-    Also constructs a materialised view from given class using an infrastructure
-    factory constructed with an environment named after the policy. Also
-    constructs a policy with the constructed materialised view object.
-    Starts a subscription to application and, in a separate event-processing
-    thread, calls policy's process_event() method for each event and tracking
-    object pair received from the subscription.
-    """
-    # Construct the consumer.
-    return EventProcessor(
-        upstream=upstream,
-        policy=policy,
-        downstream=policy.read_model,
-        tracking_recorder=policy.read_model,
-        topics=policy.topics,
-        on_close=policy.close,
-    )
-
-
 def run_application_policy[
     TUpstream: SupportsApplicationSubscriptions[Any, Any],
-    TDownstream: AggregatesApplicationPolicy[Any, Any] | DcbApplicationPolicy[Any, Any],
+    TDownstream: AggregatesApplicationPolicy[Any, Any],
 ](
     *,
     upstream: TUpstream,

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import override
 
+from typing_extensions import TypeVar
+
 import eventsourcing.application
 import eventsourcing.projection
 import eventsourcing.system
@@ -42,8 +44,11 @@ class DcbApplication(
     pass
 
 
-class DcbApplicationPolicy[TUpstreamDecision](
-    WithTranscoder,
-    eventsourcing.projection.DcbApplicationPolicy[TUpstreamDecision, Decision],
+# Removed this in favour of inline type param with default when dropping Python 3.12.
+TApplication = TypeVar("TApplication", bound=DcbApplication, default=DcbApplication)
+
+
+class DcbReadModelPolicy(
+    eventsourcing.projection.DcbReadModelPolicy[Decision, TApplication]
 ):
-    pass
+    dcb_application_class = DcbApplication

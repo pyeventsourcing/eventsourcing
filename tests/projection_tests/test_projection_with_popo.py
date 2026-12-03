@@ -4,18 +4,14 @@ import sys
 from typing import TYPE_CHECKING, ClassVar, override
 from unittest import skipIf
 
-from eventsourcing.msgspec.transcoder import Transcoder
-from eventsourcing.persistence.streams import StreamEventMapper
 from eventsourcing.popo import POPOTrackingRecorder
 from eventsourcing.tests.projection import (
     AggregatesToAggregatesTestCase,
     AggregatesToReadModelTestCase,
-    DcbToDcbTestCase,
     DcbToReadModelTestCase,
     StudentAnalyticsReadModel,
     StudentAnalyticsReadModelTestCase,
 )
-from eventsourcing.utils import get_topic
 
 if TYPE_CHECKING:
     from eventsourcing.persistence.common import Tracking
@@ -61,10 +57,6 @@ class TestStudentAnalyticsReadModelWithPOPO(StudentAnalyticsReadModelTestCase):
 class TestAggregatesToReadModelWithPOPO(
     AggregatesToReadModelTestCase[StudentAnalyticsReadModelWithPOPO]
 ):
-    env: ClassVar[dict[str, str]] = {
-        "MAPPER_TOPIC": get_topic(StreamEventMapper),
-        "TRANSCODER_TOPIC": get_topic(Transcoder),
-    }
     read_model_class = StudentAnalyticsReadModelWithPOPO
 
 
@@ -85,12 +77,7 @@ class TestAggregatesToAggregatesWithPOPO(AggregatesToAggregatesTestCase):
     }
 
 
-class TestDcbToDcbWithPOPO(DcbToDcbTestCase):
-    pass
-
-
 del AggregatesToAggregatesTestCase
-del DcbToDcbTestCase
 del DcbToReadModelTestCase
 del AggregatesToReadModelTestCase
 del StudentAnalyticsReadModelTestCase

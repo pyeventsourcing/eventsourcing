@@ -18,7 +18,7 @@ from eventsourcing.msgspec import (
     AggregatesApplication,
     AggregatesApplicationPolicy,
     DcbApplication,
-    DcbApplicationPolicy,
+    DcbReadModelPolicy,
     Decision,
     EnduringObject,
 )
@@ -30,14 +30,17 @@ from eventsourcing.persistence.dcb import NotFoundError
 from eventsourcing.projection import (
     TrackingReadModelPolicy,
     run_application_policy,
-    run_read_model,
 )
 from eventsourcing.utils import get_topic
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from eventsourcing.types import StreamEventProtocol, TaggedEventProtocol
+    from eventsourcing.types import (
+        EventEnvelopeProtocol,
+        StreamEventProtocol,
+        TaggedEventProtocol,
+    )
 
 
 class StudentAnalyticsReadModel(TrackingRecorder):
@@ -214,14 +217,14 @@ class AggregatesToReadModelTestCase[TReadModel: StudentAnalyticsReadModel](
     env: ClassVar[dict[str, str]] = {}
 
     def test_event_counters_projection(self) -> None:
-        with run_read_model(
-            upstream=AggregatesApplication(env=self.env),
-            policy=StudentAnalyticsReadModelPolicy.construct(
+        with (
+            AggregatesApplication(env=self.env) as upstream,
+            StudentAnalyticsReadModelPolicy.construct(
                 self.read_model_class,
                 self.env,
-            ),
-        ) as p:
-
+            ) as policy,
+            policy.process(upstream) as p,
+        ):
             # Write some events.
             aggregate = StudentAggregate(student_id=str(uuid4()))
             aggregate.change_name()
@@ -257,13 +260,14 @@ class AggregatesToReadModelTestCase[TReadModel: StudentAnalyticsReadModel](
             self.assertEqual(p.downstream.get_student_name_changed_counter(), 4)
 
     def test_run_forever_raises_projection_error(self) -> None:
-        with run_read_model(
-            upstream=AggregatesApplication(env=self.env),
-            policy=StudentAnalyticsReadModelPolicy.construct(
-                read_model_class=self.read_model_class,
-                env=self.env,
-            ),
-        ) as p:
+        with (
+            AggregatesApplication(env=self.env) as upstream,
+            StudentAnalyticsReadModelPolicy.construct(
+                self.read_model_class,
+                self.env,
+            ) as policy,
+            policy.process(upstream) as p,
+        ):
             # Write some events.
             aggregate = StudentAggregate(student_id=str(uuid4()))
             aggregate.trigger_event(SpannerThrown, student_id=aggregate.id)
@@ -293,13 +297,10 @@ class DcbToReadModelTestCase(TestCase, ABC):
         return {}
 
     def test_event_counters_projection(self) -> None:
-        with run_read_model(
-            upstream=DcbApplication(env=self.env),
-            policy=StudentAnalyticsReadModelPolicy.construct(
-                read_model_class=self.read_model_class,
-                env=self.env,
-            ),
-        ) as p:
+        with StudentAnalyticsReadModelPolicy.construct(
+            read_model_class=self.read_model_class,
+            env=self.env,
+        ).process(DcbApplication(env=self.env)) as p:
 
             # Write some events.
             student = StudentEntity()
@@ -335,13 +336,10 @@ class DcbToReadModelTestCase(TestCase, ABC):
             self.assertEqual(p.downstream.get_student_name_changed_counter(), 4)
 
     def test_run_forever_raises_projection_error(self) -> None:
-        with run_read_model(
-            upstream=DcbApplication(env=self.env),
-            policy=StudentAnalyticsReadModelPolicy.construct(
-                read_model_class=self.read_model_class,
-                env=self.env,
-            ),
-        ) as p:
+        with StudentAnalyticsReadModelPolicy.construct(
+            read_model_class=self.read_model_class,
+            env=self.env,
+        ).process(DcbApplication(env=self.env)) as p:
             # Write some events.
             student = StudentEntity()
             student.change_name()
@@ -512,38 +510,35 @@ class CounterEntity(EnduringObject, continuity_id_name="counter_id"):
         self.count += 1
 
 
-class CounterDcbApplication(DcbApplicationPolicy[Decision]):
-    context_name = "counters"
+class EventCountingDcbReadModel(DcbReadModelPolicy):
+    read_model_name: ClassVar[str] = "counters"
 
-    @override
     def policy(
-        self,
-        envelope: EventEnvelope[Decision],
+        self, envelope: EventEnvelopeProtocol[Any]
     ) -> Perspective[Decision] | None:
-        if isinstance(
-            envelope.decision, (CounterEntity.Created, CounterEntity.Incremented)
-        ):
-            return None
-        topic = get_topic(type(envelope.decision))
+        match decision := envelope.decision:
+            case CounterEntity.Created() | CounterEntity.Incremented():
+                pass
+            case _:
+                counter = self._get_counter(type(decision))
+                counter.increment()
+                return counter
+        return None
+
+    def get_count(self, event_type: type[Any]) -> int:
+        return self._get_counter(event_type).count
+
+    def _get_counter(self, event_type: type[Any]) -> CounterEntity:
+        counter_name = get_topic(event_type)
         try:
-            counter_id = CounterEntity.create_id(topic)
-            counter = self.repository.get(counter_id, CounterEntity)
+            counter_id = CounterEntity.create_id(counter_name)
+            counter = self.app.repository.get(counter_id, CounterEntity)
         except NotFoundError:
-            counter = CounterEntity(name=topic)
-        counter.increment()
+            counter = CounterEntity(name=counter_name)
         return counter
 
-    def get_count(self, domain_event_class: type[Any]) -> int:
-        topic = get_topic(domain_event_class)
-        counter_id = CounterEntity.create_id(topic)
-        try:
-            counter = self.repository.get(counter_id, CounterEntity)
-        except NotFoundError:
-            return 0
-        return counter.count
 
-
-class DcbToDcbTestCase(TestCase):
+class DcbToDcbReadModelTestCase(TestCase):
     @override
     def setUp(self) -> None:
         super().setUp()
@@ -552,13 +547,24 @@ class DcbToDcbTestCase(TestCase):
     def build_env(self) -> dict[str, str]:
         return {}
 
-    def test_event_sourced_projection(self) -> None:
-        with run_application_policy(
-            upstream=DcbApplication(env=self.env),
-            downstream=CounterDcbApplication(env=self.env),
-        ) as p:
-            upstream_head = p.upstream.recorder.head()
-            downstream_head = p.downstream.recorder.head()
+    def test_event_sourced_projection_separate_upstream_and_downstream(self) -> None:
+        # Construct the consumer.
+        with (
+            # Upstream DCB event-sourced application.
+            DcbApplication(
+                env=self.env,
+                context_name="upstream",
+            ) as upstream,
+            # Downstream DCB event-sourced read model.
+            EventCountingDcbReadModel.construct(
+                env=self.env,
+                context_name="counters",
+            ) as downstream,
+            # Event processor subscribes to upstream and feeds downstream.
+            downstream.process(upstream) as processor,
+        ):
+            upstream_head = upstream.recorder.head()
+            downstream_head = downstream.read_model.recorder.head()
 
             def fresh_metadata() -> dict[str, str]:
                 correlation_id = uuid4()
@@ -568,50 +574,145 @@ class DcbToDcbTestCase(TestCase):
                 }
 
             with put_metadata_in_context(fresh_metadata()):
-                position = p.upstream.repository.save(StudentEntity())
-            p.wait(position)
-            self.assertEqual(1, p.downstream.get_count(StudentRegistered))
-            self.assertEqual(0, p.downstream.get_count(StudentNameChanged))
+                position = upstream.repository.save(StudentEntity())
+            processor.wait(position)
+
+            self.assertEqual(1, downstream.get_count(StudentRegistered))
+            self.assertEqual(0, downstream.get_count(StudentNameChanged))
 
             with put_metadata_in_context(fresh_metadata()):
-                position = p.upstream.repository.save(StudentEntity())
-            p.wait(position)
-            self.assertEqual(2, p.downstream.get_count(StudentRegistered))
-            self.assertEqual(0, p.downstream.get_count(StudentNameChanged))
+                position = upstream.repository.save(StudentEntity())
+            processor.wait(position)
+
+            self.assertEqual(2, downstream.get_count(StudentRegistered))
+            self.assertEqual(0, downstream.get_count(StudentNameChanged))
 
             with put_metadata_in_context(fresh_metadata()):
-                position = p.upstream.repository.save(StudentEntity())
-            p.wait(position)
-            self.assertEqual(3, p.downstream.get_count(StudentRegistered))
-            self.assertEqual(0, p.downstream.get_count(StudentNameChanged))
+                position = upstream.repository.save(StudentEntity())
+            processor.wait(position)
+
+            self.assertEqual(3, downstream.get_count(StudentRegistered))
+            self.assertEqual(0, downstream.get_count(StudentNameChanged))
 
             with put_metadata_in_context(fresh_metadata()):
                 aggregate = StudentEntity()
                 aggregate.change_name()
-            position = p.upstream.repository.save(aggregate)
-            p.wait(position)
-            self.assertEqual(4, p.downstream.get_count(StudentRegistered))
-            self.assertEqual(1, p.downstream.get_count(StudentNameChanged))
+            position = upstream.repository.save(aggregate)
+            processor.wait(position)
+
+            self.assertEqual(4, downstream.get_count(StudentRegistered))
+            self.assertEqual(1, downstream.get_count(StudentNameChanged))
 
             # Check the correlation and causation IDs.
             original_events: dict[str, TaggedEventProtocol[Decision]] = {}
-            for tagged_event in p.upstream.events.read(
+            for tagged_event in upstream.events.read(
                 after=upstream_head,
                 limit=10,
             ):
+                self.assertNotIsInstance(
+                    tagged_event.decision,
+                    (CounterEntity.Created, CounterEntity.Incremented),
+                )
                 self.assertEqual(
                     tagged_event.metadata["correlation_id"],
                     tagged_event.metadata["causation_id"],
                 )
                 original_events[str(tagged_event.event_id)] = tagged_event
 
-            for tagged_event in p.downstream.events.read(
+            for tagged_event in downstream.read_model.events.read(
                 after=downstream_head,
                 limit=10,
             ):
-                self.assertIn(tagged_event.metadata["causation_id"], original_events)
-                causal_event = original_events[tagged_event.metadata["causation_id"]]
-                self.assertEqual(
-                    causal_event.metadata["correlation_id"],
-                    tagged_event.metadata["correlation_id"],
+                self.assertIsInstance(
+                    tagged_event.decision,
+                    (CounterEntity.Created, CounterEntity.Incremented),
                 )
+                if isinstance(
+                    tagged_event.decision,
+                    (CounterEntity.Created, CounterEntity.Incremented),
+                ):
+                    self.assertIn(
+                        tagged_event.metadata["causation_id"], original_events
+                    )
+                    causal_event = original_events[
+                        tagged_event.metadata["causation_id"]
+                    ]
+                    self.assertEqual(
+                        causal_event.metadata["correlation_id"],
+                        tagged_event.metadata["correlation_id"],
+                    )
+
+    def test_event_sourced_projection_consume_own_events(self) -> None:
+        # Construct the consumer.
+        with (
+            EventCountingDcbReadModel.construct(env=self.env) as policy,
+            policy.process(policy.read_model) as processor,
+        ):
+            app = policy.read_model
+            head = app.recorder.head()
+
+            def fresh_metadata() -> dict[str, str]:
+                correlation_id = uuid4()
+                return {
+                    "correlation_id": str(correlation_id),
+                    "causation_id": str(correlation_id),
+                }
+
+            with put_metadata_in_context(fresh_metadata()):
+                position = app.repository.save(StudentEntity())
+            processor.wait(position)
+
+            self.assertEqual(1, policy.get_count(StudentRegistered))
+            self.assertEqual(0, policy.get_count(StudentNameChanged))
+
+            with put_metadata_in_context(fresh_metadata()):
+                position = app.repository.save(StudentEntity())
+            processor.wait(position)
+
+            self.assertEqual(2, policy.get_count(StudentRegistered))
+            self.assertEqual(0, policy.get_count(StudentNameChanged))
+
+            with put_metadata_in_context(fresh_metadata()):
+                position = app.repository.save(StudentEntity())
+            processor.wait(position)
+
+            self.assertEqual(3, policy.get_count(StudentRegistered))
+            self.assertEqual(0, policy.get_count(StudentNameChanged))
+
+            with put_metadata_in_context(fresh_metadata()):
+                aggregate = StudentEntity()
+                aggregate.change_name()
+            position = app.repository.save(aggregate)
+            processor.wait(position)
+
+            self.assertEqual(4, policy.get_count(StudentRegistered))
+            self.assertEqual(1, policy.get_count(StudentNameChanged))
+
+            # Check the correlation and causation IDs.
+            original_events: dict[str, TaggedEventProtocol[Decision]] = {}
+            for tagged_event in app.events.read(after=head):
+                if not isinstance(
+                    tagged_event.decision,
+                    (CounterEntity.Created, CounterEntity.Incremented),
+                ):
+                    self.assertEqual(
+                        tagged_event.metadata["correlation_id"],
+                        tagged_event.metadata["causation_id"],
+                    )
+                    original_events[str(tagged_event.event_id)] = tagged_event
+
+            for tagged_event in policy.read_model.events.read(after=head):
+                if isinstance(
+                    tagged_event.decision,
+                    (CounterEntity.Created, CounterEntity.Incremented),
+                ):
+                    self.assertIn(
+                        tagged_event.metadata["causation_id"], original_events
+                    )
+                    causal_event = original_events[
+                        tagged_event.metadata["causation_id"]
+                    ]
+                    self.assertEqual(
+                        causal_event.metadata["correlation_id"],
+                        tagged_event.metadata["correlation_id"],
+                    )
