@@ -160,13 +160,13 @@ class TrackingReadModelPolicy[
 
 
 class DcbReadModelPolicy[TDecision, TApplication: DcbApplication[Any]](
-    ReadModelPolicy[EventEnvelopeProtocol[Any], DcbApplication[TDecision]]
+    ReadModelPolicy[EventEnvelopeProtocol[Any], TApplication]
 ):
-    dcb_application_class: ClassVar[type[DcbApplication[Any]] | None] = None
+    dcb_application_class: type[TApplication] | None = None
 
     @property
-    def app(self) -> DcbApplication[TDecision]:
-        return self._read_model
+    def app(self) -> TApplication:
+        return self.read_model
 
     @classmethod
     def construct(
@@ -205,6 +205,9 @@ class DcbReadModelPolicy[TDecision, TApplication: DcbApplication[Any]](
             topics=self.topics,
             on_close=self.read_model.close,
         )
+
+    def process_self(self) -> EventProcessor[TApplication, Self]:
+        return self.process(upstream=self.app)
 
     @final
     def process_event(

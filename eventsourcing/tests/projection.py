@@ -644,11 +644,9 @@ class DcbToDcbReadModelTestCase(TestCase):
 
     def test_event_sourced_projection_consume_own_events(self) -> None:
         # Construct the consumer.
-        with (
-            EventCountingDcbReadModel.construct(env=self.env) as policy,
-            policy.process(policy.read_model) as processor,
-        ):
-            app = policy.read_model
+        with EventCountingDcbReadModel.construct(env=self.env).process_self() as p:
+            app = p.upstream
+            policy = p.downstream
             head = app.recorder.head()
 
             def fresh_metadata() -> dict[str, str]:
@@ -660,21 +658,21 @@ class DcbToDcbReadModelTestCase(TestCase):
 
             with put_metadata_in_context(fresh_metadata()):
                 position = app.repository.save(StudentEntity())
-            processor.wait(position)
+            p.wait(position)
 
             self.assertEqual(1, policy.get_count(StudentRegistered))
             self.assertEqual(0, policy.get_count(StudentNameChanged))
 
             with put_metadata_in_context(fresh_metadata()):
                 position = app.repository.save(StudentEntity())
-            processor.wait(position)
+            p.wait(position)
 
             self.assertEqual(2, policy.get_count(StudentRegistered))
             self.assertEqual(0, policy.get_count(StudentNameChanged))
 
             with put_metadata_in_context(fresh_metadata()):
                 position = app.repository.save(StudentEntity())
-            processor.wait(position)
+            p.wait(position)
 
             self.assertEqual(3, policy.get_count(StudentRegistered))
             self.assertEqual(0, policy.get_count(StudentNameChanged))
@@ -683,7 +681,7 @@ class DcbToDcbReadModelTestCase(TestCase):
                 aggregate = StudentEntity()
                 aggregate.change_name()
             position = app.repository.save(aggregate)
-            processor.wait(position)
+            p.wait(position)
 
             self.assertEqual(4, policy.get_count(StudentRegistered))
             self.assertEqual(1, policy.get_count(StudentNameChanged))
