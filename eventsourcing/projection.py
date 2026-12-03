@@ -323,7 +323,8 @@ class EventProcessor[
         self._has_called_stop = False
         self._tracking_recorder = tracking_recorder
         self._on_close = on_close
-        self.thread_error: BaseException | None = None
+        self._unhandled_thread_error: BaseException | None = None
+        self._handled_thread_error: BaseException | None = None
 
         # Subscribe to the upstream application.
         try:
@@ -402,7 +403,7 @@ class EventProcessor[
         except BaseException as e:
             p = event_processor()  # get reference from weakref
             if p is not None:
-                p.thread_error = e
+                p._unhandled_thread_error = e  # noqa: SLF001
             else:
                 msg = "Event processor was deleted before error could be assigned:\n"
                 msg += format_exc()
@@ -418,10 +419,8 @@ class EventProcessor[
         """Blocks until timeout, or until the runner is stopped or errors. Re-raises
         any error otherwise exits normally
         """
-        if self._is_interrupted.wait(timeout=timeout) and self.thread_error is not None:
-            error = self.thread_error
-            self.thread_error = None
-            raise error from None
+        if self._is_interrupted.wait(timeout=timeout):
+            self._maybe_raise_unhandled_thread_error()
 
     def wait(self, notification_id: int | None, timeout: float = 1.0) -> None:
         """Blocks until timeout, or until the materialised view has recorded a tracking
@@ -434,14 +433,23 @@ class EventProcessor[
                 timeout=timeout,
                 interrupt=self._is_interrupted,
             )
-        except WaitInterruptedError as e:
-            if self.thread_error:
-                error = self.thread_error
-                self.thread_error = None
-                raise error from None
+        except WaitInterruptedError:
+            self._maybe_raise_unhandled_thread_error()
+            self._maybe_reraise_handled_thread_error()
             if self._has_called_stop:
                 return
-            raise e from None
+            raise
+
+    def _maybe_raise_unhandled_thread_error(self) -> None:
+        error = self._unhandled_thread_error
+        if error is not None:
+            self._handled_thread_error = error
+            self._unhandled_thread_error = None
+            raise error from None
+
+    def _maybe_reraise_handled_thread_error(self) -> None:
+        if self._handled_thread_error:
+            raise self._handled_thread_error
 
     @override
     def close(self) -> None:
@@ -456,12 +464,9 @@ class EventProcessor[
                 try:
                     self.upstream.close()
                 except Exception:
-                    if self.thread_error is None:
-                        raise
-                thread_error = self.thread_error
-                if thread_error is not None:
-                    self.thread_error = None
-                    raise thread_error
+                    self._maybe_raise_unhandled_thread_error()
+                    raise
+                self._maybe_raise_unhandled_thread_error()
         finally:
             self._on_close()
 

@@ -70,6 +70,10 @@ class TestDcbToReadModelWithPOPO(DcbToReadModelTestCase):
         StudentAnalyticsReadModelWithPOPO
     )
 
+    @override
+    def test_run_forever_raises_projection_error(self) -> None:
+        super().test_run_forever_raises_projection_error()
+
 
 class TestAggregatesToAggregatesWithPOPO(AggregatesToAggregatesTestCase):
     env: ClassVar[dict[str, str]] = {

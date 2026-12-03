@@ -277,6 +277,13 @@ class AggregatesToReadModelTestCase[TReadModel: StudentAnalyticsReadModel](
 
             # Wait times out (event has not been processed).
             with self.assertRaises(TimeoutError):
+                p.downstream.wait(
+                    context_name=p.upstream.environment.name,
+                    notification_id=notification_id,
+                )
+
+            # Wait times out (event has not been processed).
+            with self.assertRaises(SpannerThrownError):
                 p.wait(notification_id)
 
 
@@ -336,11 +343,17 @@ class DcbToReadModelTestCase(TestCase, ABC):
             position = p.upstream.repository.save(student)
 
             # Runner terminates with projection error.
+            # p.run_forever(timeout=5)
             with self.assertRaises(SpannerThrownError):
                 p.run_forever(timeout=5)
 
             # Wait times out (event has not been processed).
             with self.assertRaises(TimeoutError):
+                p.downstream.wait(
+                    context_name=p.upstream.environment.name,
+                    notification_id=position,
+                )
+            with self.assertRaises(SpannerThrownError):
                 p.wait(position)
 
 
