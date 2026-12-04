@@ -162,7 +162,7 @@ class TrackingReadModelPolicy[
 class DcbReadModelPolicy[TDecision, TApplication: DcbApplication[Any]](
     ReadModelPolicy[EventEnvelopeProtocol[Any], TApplication]
 ):
-    dcb_application_class: type[TApplication] | None = None
+    application_class: type[TApplication] | None = None
 
     @property
     def app(self) -> TApplication:
@@ -174,9 +174,9 @@ class DcbReadModelPolicy[TDecision, TApplication: DcbApplication[Any]](
         env: EnvType | None = None,
         context_name: str = "",
     ) -> Self:
-        assert cls.dcb_application_class, "Please set 'dcb_application_class'"
+        assert cls.application_class, "Please set 'application_class'"
         # Construct the application (has its own infrastructure factory).
-        read_model = cls.dcb_application_class(
+        read_model = cls.application_class(
             env=env,
             context_name=context_name or cls.read_model_name,
         )
@@ -232,6 +232,96 @@ class DcbReadModelPolicy[TDecision, TApplication: DcbApplication[Any]](
 
         A policy() method must implemented by subclasses, and return either
         a :class:`eventsourcing.domain.Perspective` or `None`.
+        """
+
+
+class AggregatesReadModelPolicy[
+    TDecision, TApplication: AggregatesApplication[Any, Any]
+](ReadModelPolicy[EventEnvelopeProtocol[Any], TApplication]):
+    application_class: type[TApplication] | None = None
+
+    @property
+    def app(self) -> TApplication:
+        return self.read_model
+
+    @classmethod
+    def construct(
+        cls,
+        env: EnvType | None = None,
+        context_name: str = "",
+    ) -> Self:
+        assert cls.application_class, "Please set 'application_class'"
+        # Construct the application (has its own infrastructure factory).
+        read_model = cls.application_class(
+            env=env,
+            context_name=context_name or cls.read_model_name,
+        )
+        try:
+            # Construct the policy.
+            policy = cls(
+                read_model=read_model,
+                closer=read_model.close,
+            )
+
+        except BaseException:
+            read_model.close()
+            raise
+        else:
+            # Construct the consumer.
+            return policy
+
+    def process[TUpstream: SupportsApplicationSubscriptions[Any, Any]](
+        self, upstream: TUpstream
+    ) -> EventProcessor[TUpstream, Self]:
+        return EventProcessor(
+            upstream=upstream,
+            policy=self,
+            downstream=self,
+            tracking_recorder=self.read_model.recorder,
+            topics=self.topics,
+            on_close=self.read_model.close,
+        )
+
+    def process_self(self) -> EventProcessor[TApplication, Self]:
+        return self.process(upstream=self.app)
+
+    @override
+    def process_event(
+        self, envelope: EventEnvelopeProtocol[Any], tracking: Tracking
+    ) -> None:
+        """
+        Calls :func:`~eventsourcing.projection.AggregatesReadModelPolicy.policy`
+        method with the given event envelope and a new
+        :class:`~eventsourcing.application.ProcessingEvent`
+        constructed with the given tracking object.
+
+        The policy method should collect any new aggregate events on the
+        process event object.
+
+        After the policy method returns, the processing event object
+        will be recorded by calling
+        :py:func:`~eventsourcing.application.AggregatesApplication.save`.
+        """
+        processing_event = ProcessingEvent[TDecision](tracking=tracking)
+        self.policy(envelope, processing_event)
+        # TODO: Performance: checkpoint only at intervals when perspective is None.
+        self.app.save(processing_event=processing_event)
+
+    @abstractmethod
+    def policy(
+        self,
+        envelope: EventEnvelopeProtocol[Any],
+        processing_event: ProcessingEvent[TDecision],
+    ) -> None:
+        """Abstract domain event processing policy method. Must be
+        implemented by event processing applications. When
+        processing the given domain event, event processing
+        applications must use the :func:`~ProcessingEvent.collect_events`
+        method of the given :py:class:`~ProcessingEvent` object (not
+        the application's :func:`~eventsourcing.application.AggregatesApplication.save`
+        method) so that the new domain events will be recorded atomically
+        and uniquely with tracking information about the position of the processed
+        event in its application sequence.
         """
 
 
@@ -469,25 +559,3 @@ class EventProcessor[
                 self._maybe_raise_unhandled_thread_error()
         finally:
             self._on_close()
-
-
-def run_application_policy[
-    TUpstream: SupportsApplicationSubscriptions[Any, Any],
-    TDownstream: AggregatesApplicationPolicy[Any, Any],
-](
-    *,
-    upstream: TUpstream,
-    downstream: TDownstream,
-) -> EventProcessor[TUpstream, TDownstream]:
-    try:
-        return EventProcessor(
-            upstream=upstream,
-            policy=downstream,
-            downstream=downstream,
-            tracking_recorder=downstream.recorder,
-            topics=downstream.topics,
-            on_close=downstream.close,
-        )
-    except BaseException:
-        downstream.close()
-        raise

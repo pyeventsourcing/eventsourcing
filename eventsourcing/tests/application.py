@@ -16,8 +16,8 @@ from eventsourcing.decorator import triggers
 from eventsourcing.domain import Aggregate
 from eventsourcing.errors import InfrastructureFactoryError, IntegrityError
 from eventsourcing.persistence.streams import (
-    ApplicationRecorder,
     InfrastructureFactory,
+    ProcessRecorder,
     StreamEventMapper,
 )
 from eventsourcing.tests.bank_account_with_pydantic import (
@@ -192,7 +192,7 @@ class ApplicationTestCase(TestCase):
         my_context_name = "MyBoundedContext"
 
         class MyAggregatesApplication2(
-            AggregatesApplication[ApplicationRecorder, dataclasses.Decision]
+            AggregatesApplication[ProcessRecorder, dataclasses.Decision]
         ):
             context_name = my_context_name
 

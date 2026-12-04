@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import sys
-from typing import TYPE_CHECKING, ClassVar, override
+from typing import TYPE_CHECKING, override
 from unittest import skipIf
 
 from eventsourcing.popo import POPOTrackingRecorder
@@ -76,9 +76,7 @@ class TestDcbToReadModelWithPOPO(DcbToReadModelTestCase):
 
 
 class TestAggregatesToAggregatesWithPOPO(AggregatesToAggregatesTestCase):
-    env: ClassVar[dict[str, str]] = {
-        "PERSISTENCE_MODULE": "eventsourcing.popo",
-    }
+    pass
 
 
 del AggregatesToAggregatesTestCase

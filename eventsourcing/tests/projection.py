@@ -10,13 +10,13 @@ from eventsourcing.application import (
     ProcessingEvent,
 )
 from eventsourcing.decorator import triggers
-from eventsourcing.domain import EventEnvelope, Perspective, StreamEvent
+from eventsourcing.domain import EventEnvelope, Perspective
 from eventsourcing.errors import IntegrityError
-from eventsourcing.metadata import put_metadata_in_context
+from eventsourcing.metadata import metadata, put_metadata_in_context
 from eventsourcing.msgspec import (
     Aggregate,
     AggregatesApplication,
-    AggregatesApplicationPolicy,
+    AggregatesReadModelPolicy,
     DcbApplication,
     DcbReadModelPolicy,
     Decision,
@@ -29,7 +29,6 @@ from eventsourcing.persistence.common import (
 from eventsourcing.persistence.dcb import NotFoundError
 from eventsourcing.projection import (
     TrackingReadModelPolicy,
-    run_application_policy,
 )
 from eventsourcing.utils import get_topic
 
@@ -378,11 +377,11 @@ class CounterAggregate(Aggregate):
         self.count += 1
 
 
-class CounterAggregatesApplication(AggregatesApplicationPolicy[Decision]):
+class CounterAggregatesReadModel(AggregatesReadModelPolicy[Decision]):
     @override
     def policy(
         self,
-        envelope: StreamEvent[Decision],
+        envelope: EventEnvelopeProtocol[Any],
         processing_event: ProcessingEvent[Decision],
     ) -> None:
         if isinstance(
@@ -393,7 +392,7 @@ class CounterAggregatesApplication(AggregatesApplicationPolicy[Decision]):
             topic = get_topic(type(envelope.decision))
             try:
                 counter_id = CounterAggregate.create_id(topic)
-                counter = self.repository.get(counter_id, CounterAggregate)
+                counter = self.app.repository.get(counter_id, CounterAggregate)
             except AggregateNotFoundError:
                 counter = CounterAggregate(name=topic)
             counter.increment()
@@ -403,7 +402,7 @@ class CounterAggregatesApplication(AggregatesApplicationPolicy[Decision]):
         topic = get_topic(domain_event_class)
         counter_id = CounterAggregate.create_id(topic)
         try:
-            counter = self.repository.get(counter_id, CounterAggregate)
+            counter = self.app.repository.get(counter_id, CounterAggregate)
         except AggregateNotFoundError:
             return 0
         return counter.count
@@ -413,12 +412,11 @@ class AggregatesToAggregatesTestCase(TestCase):
     env: ClassVar[dict[str, str]] = {}
 
     def test_event_sourced_projection(self) -> None:
-        with run_application_policy(
-            upstream=AggregatesApplication(env=self.env),
-            downstream=CounterAggregatesApplication(env=self.env),
+        with CounterAggregatesReadModel.construct(env=self.env).process(
+            AggregatesApplication(env=self.env)
         ) as p:
             app_max_id = p.upstream.recorder.max_notification_id()
-            projection_max_id = p.downstream.recorder.max_notification_id()
+            projection_max_id = p.downstream.app.recorder.max_notification_id()
 
             def fresh_metadata() -> dict[str, str]:
                 correlation_id = uuid4()
@@ -427,7 +425,7 @@ class AggregatesToAggregatesTestCase(TestCase):
                     "causation_id": str(correlation_id),
                 }
 
-            with put_metadata_in_context(fresh_metadata()):
+            with metadata(fresh_metadata()):
                 notification_id = p.upstream.save(
                     StudentAggregate(student_id=str(uuid4()))
                 )
@@ -466,19 +464,19 @@ class AggregatesToAggregatesTestCase(TestCase):
                 limit=10,
                 inclusive_of_start=False,
             ):
-                domain_event = p.downstream.mapper.to_domain_event(notification)
+                domain_event = p.downstream.app.mapper.to_domain_event(notification)
                 self.assertEqual(
                     domain_event.metadata["correlation_id"],
                     domain_event.metadata["causation_id"],
                 )
                 original_events[str(domain_event.event_id)] = domain_event
 
-            for notification in p.downstream.notification_log.select(
+            for notification in p.downstream.app.notification_log.select(
                 start=projection_max_id,
                 limit=10,
                 inclusive_of_start=False,
             ):
-                domain_event = p.downstream.mapper.to_domain_event(notification)
+                domain_event = p.downstream.app.mapper.to_domain_event(notification)
                 self.assertIn(domain_event.metadata["causation_id"], original_events)
                 causal_event = original_events[domain_event.metadata["causation_id"]]
                 self.assertEqual(

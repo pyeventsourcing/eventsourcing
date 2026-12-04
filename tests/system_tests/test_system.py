@@ -11,7 +11,10 @@ from eventsourcing.errors import IntegrityError, ProgrammingError
 from eventsourcing.persistence.common import (
     Tracking,
 )
-from eventsourcing.persistence.streams import ApplicationRecorder, Notification
+from eventsourcing.persistence.streams import (
+    Notification,
+    ProcessRecorder,
+)
 from eventsourcing.system import (
     Follower,
     Leader,
@@ -208,7 +211,7 @@ class TestLeader(TestCase):
         env = {"TRANSCODER_TOPIC": get_topic(dataclasses.Transcoder)}
 
         # Construct leader.
-        class DataclassLeader(Leader[ApplicationRecorder, dataclasses.Decision]):
+        class DataclassLeader(Leader[ProcessRecorder, dataclasses.Decision]):
             pass
 
         leader = DataclassLeader(env=env)

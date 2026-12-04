@@ -55,6 +55,7 @@ from eventsourcing.persistence.streams import (
     InfrastructureFactory,
     Mapper,
     Notification,
+    ProcessRecorder,
     StreamEventMapper,
 )
 from eventsourcing.types import (
@@ -765,7 +766,7 @@ class AggregatesApplicationSubscription[TDecision](
 
 
 class AggregatesApplication[
-    TRecorder: ApplicationRecorder,
+    TRecorder: ProcessRecorder,
     TDecision,
 ](
     SupportsTranscoding[TDecision],
@@ -862,7 +863,7 @@ class AggregatesApplication[
         """Constructs an :class:`~eventsourcing.persistence.ApplicationRecorder`
         for use by the application.
         """
-        return cast(TRecorder, self.factory.application_recorder())
+        return cast(TRecorder, self.factory.process_recorder())
 
     def construct_event_store(self) -> EventStore[TDecision]:
         """Constructs an :class:`~eventsourcing.persistence.EventStore`
@@ -915,6 +916,7 @@ class AggregatesApplication[
         *objs: EventCollectorProtocol[StreamEvent[TDecision]]
         | StreamEvent[TDecision]
         | None,
+        processing_event: ProcessingEvent[TDecision] | None = None,
         **kwargs: Any,
     ) -> int | None:
         """Collects pending events from given aggregates and
@@ -928,7 +930,7 @@ class AggregatesApplication[
                     self.check_decision_type(type(decision))
                 case _:
                     self.check_decision_type(type(obj))
-        processing_event = ProcessingEvent[TDecision]()
+        processing_event = processing_event or ProcessingEvent[TDecision]()
         processing_event.collect_events(*objs, **kwargs)
         notification_id = self._record(processing_event)
         self._take_snapshots(processing_event)

@@ -1,7 +1,7 @@
 import eventsourcing.domain
 from eventsourcing.msgspec.application import (
     AggregatesApplication,
-    AggregatesApplicationPolicy,
+    AggregatesReadModelPolicy,
     DcbApplication,
     DcbReadModelPolicy,
     ProcessApplication,
@@ -34,7 +34,7 @@ __all__ = [
     "Aggregate",
     "AggregateState",
     "AggregatesApplication",
-    "AggregatesApplicationPolicy",
+    "AggregatesReadModelPolicy",
     "CommandSlice",
     "DcbApplication",
     "DcbReadModelPolicy",

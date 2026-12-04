@@ -18,7 +18,6 @@ from eventsourcing.persistence.common import (
     Tracking,
 )
 from eventsourcing.persistence.streams import (
-    ApplicationRecorder,
     Notification,
     ProcessRecorder,
     StreamEventMapper,
@@ -155,7 +154,7 @@ class PromptReceiver[TDecision](ABC):
 
 
 class Leader[
-    TRecorder: ApplicationRecorder,
+    TRecorder: ProcessRecorder,
     TDecision,
 ](
     AggregatesApplication[TRecorder, TDecision],

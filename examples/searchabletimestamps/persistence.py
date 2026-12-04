@@ -3,13 +3,13 @@ from __future__ import annotations
 from abc import abstractmethod
 from typing import TYPE_CHECKING
 
-from eventsourcing.persistence.streams import ApplicationRecorder
+from eventsourcing.persistence.common import Recorder
 
 if TYPE_CHECKING:
     from datetime import datetime
 
 
-class SearchableTimestampsRecorder(ApplicationRecorder):
+class SearchableTimestampsRecorder(Recorder):
     @abstractmethod
     def get_version_at_timestamp(
         self, stream_id: str, timestamp: datetime

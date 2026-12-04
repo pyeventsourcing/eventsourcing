@@ -6,7 +6,7 @@ from eventsourcing import pydantic
 from eventsourcing.application import ProcessingEvent
 from eventsourcing.domain import StreamEvent
 from eventsourcing.errors import IntegrityError
-from eventsourcing.persistence.streams import ApplicationRecorder
+from eventsourcing.persistence.streams import ProcessRecorder
 from eventsourcing.pydantic import Decision, ProcessApplication, Transcoder
 from eventsourcing.system import (
     Follower,
@@ -24,7 +24,7 @@ class TestProcessApplication(TestCase):
             BankAccountsWithPydantic.__name__,
             (
                 BankAccountsWithPydantic,
-                Leader[ApplicationRecorder, Decision],
+                Leader[ProcessRecorder, Decision],
             ),
         )
 

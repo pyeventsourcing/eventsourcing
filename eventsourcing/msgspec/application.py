@@ -7,7 +7,7 @@ import eventsourcing.projection
 import eventsourcing.system
 from eventsourcing.msgspec.immutable import Decision
 from eventsourcing.msgspec.transcoder import Transcoder
-from eventsourcing.persistence.streams import ApplicationRecorder
+from eventsourcing.persistence.streams import ProcessRecorder
 
 
 class WithTranscoder(eventsourcing.application.SupportsTranscoding[Decision]):
@@ -18,16 +18,18 @@ class WithTranscoder(eventsourcing.application.SupportsTranscoding[Decision]):
 
 class AggregatesApplication(
     WithTranscoder,
-    eventsourcing.application.AggregatesApplication[ApplicationRecorder, Decision],
+    eventsourcing.application.AggregatesApplication[ProcessRecorder, Decision],
 ):
     pass
 
 
-class AggregatesApplicationPolicy[TUpstreamDecision](
+class AggregatesReadModelPolicy[TUpstreamDecision](
     WithTranscoder,
-    eventsourcing.projection.AggregatesApplicationPolicy[TUpstreamDecision, Decision],
+    eventsourcing.projection.AggregatesReadModelPolicy[
+        TUpstreamDecision, AggregatesApplication
+    ],
 ):
-    pass
+    application_class = AggregatesApplication
 
 
 class ProcessApplication(
@@ -45,4 +47,4 @@ class DcbApplication(
 class DcbReadModelPolicy(
     eventsourcing.projection.DcbReadModelPolicy[Decision, DcbApplication]
 ):
-    dcb_application_class = DcbApplication
+    application_class = DcbApplication

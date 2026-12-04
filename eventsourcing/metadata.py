@@ -39,6 +39,12 @@ def put_metadata_in_context(metadata: dict[str, str]) -> Generator[None]:
 
 
 @contextmanager
+def metadata(metadata: dict[str, str]) -> Generator[None]:
+    with put_metadata_in_context(metadata):
+        yield
+
+
+@contextmanager
 def set_metadata_in_context(metadata: dict[str, str]) -> Generator[None]:
     """
     Overrides metadata dict in context variable. Used when mutating perspectives.

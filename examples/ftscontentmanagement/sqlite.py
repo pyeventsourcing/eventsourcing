@@ -3,9 +3,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, override
 
 from eventsourcing.sqlite import (
-    SQLiteApplicationRecorder,
     SQLiteCursor,
     SQLiteDatastore,
+    SQLiteProcessRecorder,
     SQLiteRecorder,
 )
 from examples.contentmanagement.application import PageNotFoundError
@@ -127,7 +127,7 @@ class SQLiteFtsRecorder(FtsRecorder, SQLiteRecorder):
         raise PageNotFoundError(msg)
 
 
-class SQLiteFtsApplicationRecorder(SQLiteFtsRecorder, SQLiteApplicationRecorder):
+class SQLiteFtsApplicationRecorder(SQLiteFtsRecorder, SQLiteProcessRecorder):
     @override
     def _insert_events(
         self,

@@ -73,7 +73,7 @@ class FtsContentManagementTestCase(TestCase):
 class TestWithSQLite(FtsContentManagementTestCase):
     env: ClassVar[dict[str, str]] = {
         "PERSISTENCE_MODULE": "eventsourcing.sqlite",
-        "APPLICATION_RECORDER_TOPIC": get_topic(SQLiteFtsApplicationRecorder),
+        "PROCESS_RECORDER_TOPIC": get_topic(SQLiteFtsApplicationRecorder),
         "SQLITE_DBNAME": ":memory:",
     }
 
@@ -86,7 +86,7 @@ class TestWithPostgres(FtsContentManagementTestCase):
         "POSTGRES_PORT": "5432",
         "POSTGRES_USER": "eventsourcing",
         "POSTGRES_PASSWORD": "eventsourcing",
-        "APPLICATION_RECORDER_TOPIC": get_topic(PostgresFtsApplicationRecorder),
+        "PROCESS_RECORDER_TOPIC": get_topic(PostgresFtsApplicationRecorder),
     }
 
     @override

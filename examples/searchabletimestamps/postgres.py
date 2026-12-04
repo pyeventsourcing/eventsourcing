@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING, Any, cast, override
 
 from psycopg.sql import SQL, Identifier
 
-from eventsourcing.postgres.streams import PostgresApplicationRecorder, PostgresFactory
+from eventsourcing.postgres import PostgresProcessRecorder
+from eventsourcing.postgres.streams import PostgresFactory
 from examples.searchabletimestamps.persistence import SearchableTimestampsRecorder
 
 if TYPE_CHECKING:
@@ -14,12 +15,12 @@ if TYPE_CHECKING:
     from psycopg import Cursor
     from psycopg.rows import DictRow
 
-    from eventsourcing.persistence.streams import StoredEvent
+    from eventsourcing.persistence.streams import ProcessRecorder, StoredEvent
     from eventsourcing.postgres import PostgresDatastore
 
 
-class SearchableTimestampsApplicationRecorder(
-    SearchableTimestampsRecorder, PostgresApplicationRecorder
+class PostgresSearchableTimestampsRecorder(
+    SearchableTimestampsRecorder, PostgresProcessRecorder
 ):
     def __init__(
         self,
@@ -100,11 +101,11 @@ class SearchableTimestampsApplicationRecorder(
 
 class SearchableTimestampsInfrastructureFactory(PostgresFactory):
     @override
-    def application_recorder(self) -> PostgresApplicationRecorder:
+    def process_recorder(self) -> ProcessRecorder:
         prefix = self.env.name.lower() or "stored"
         events_table_name = prefix + "_events"
         event_timestamps_table_name = prefix + "_timestamps"
-        recorder = SearchableTimestampsApplicationRecorder(
+        recorder = PostgresSearchableTimestampsRecorder(
             datastore=self.datastore,
             events_table_name=events_table_name,
             event_timestamps_table_name=event_timestamps_table_name,

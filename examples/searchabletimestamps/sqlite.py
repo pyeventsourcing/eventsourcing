@@ -5,17 +5,17 @@ import sqlite3
 from typing import TYPE_CHECKING, Any, cast, override
 
 from eventsourcing.sqlite import (
-    SQLiteApplicationRecorder,
     SQLiteCursor,
     SQLiteDatastore,
     SQLiteFactory,
+    SQLiteProcessRecorder,
 )
 from examples.searchabletimestamps.persistence import SearchableTimestampsRecorder
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from eventsourcing.persistence.streams import ApplicationRecorder, StoredEvent
+    from eventsourcing.persistence.streams import ProcessRecorder, StoredEvent
 
 
 def adapt_date_iso(val: dt.date) -> str:
@@ -58,8 +58,8 @@ sqlite3.register_converter("datetime", convert_datetime)
 sqlite3.register_converter("timestamp", convert_timestamp)
 
 
-class SearchableTimestampsApplicationRecorder(
-    SearchableTimestampsRecorder, SQLiteApplicationRecorder
+class SQLiteSearchableTimestampsRecorder(
+    SQLiteProcessRecorder, SearchableTimestampsRecorder
 ):
     def __init__(
         self,
@@ -68,7 +68,7 @@ class SearchableTimestampsApplicationRecorder(
         event_timestamps_table_name: str = "event_timestamps",
     ):
         self.event_timestamps_table_name = event_timestamps_table_name
-        super().__init__(datastore, events_table_name)
+        super().__init__(datastore, events_table_name=events_table_name)
         self.insert_event_timestamp_statement = (
             f"INSERT INTO {self.event_timestamps_table_name} VALUES (?, ?, ?)"
         )
@@ -128,8 +128,8 @@ class SearchableTimestampsApplicationRecorder(
 
 class SearchableTimestampsInfrastructureFactory(SQLiteFactory):
     @override
-    def application_recorder(self) -> ApplicationRecorder:
-        recorder = SearchableTimestampsApplicationRecorder(datastore=self.datastore)
+    def process_recorder(self) -> ProcessRecorder:
+        recorder = SQLiteSearchableTimestampsRecorder(datastore=self.datastore)
         recorder.create_table()
         return recorder
 

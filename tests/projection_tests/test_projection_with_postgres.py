@@ -17,12 +17,11 @@ from eventsourcing.postgres import (
     PostgresDatastore,
     PostgresTrackingRecorder,
 )
-from eventsourcing.projection import run_application_policy
 from eventsourcing.tests.postgres_utils import drop_tables, pg_close_all_connections
 from eventsourcing.tests.projection import (
     AggregatesToAggregatesTestCase,
     AggregatesToReadModelTestCase,
-    CounterAggregatesApplication,
+    CounterAggregatesReadModel,
     DcbToDcbReadModelTestCase,
     DcbToReadModelTestCase,
     SpannerThrownError,
@@ -318,9 +317,8 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
         super().test_event_sourced_projection()
 
     def test_server_closes_connections_before_run_forever(self) -> None:
-        with run_application_policy(
-            upstream=AggregatesApplication(env=self.env),
-            downstream=CounterAggregatesApplication(env=self.env),
+        with CounterAggregatesReadModel.construct(env=self.env).process(
+            AggregatesApplication(env=self.env)
         ) as p:
             notification_id = p.upstream.save(StudentAggregate(student_id=str(uuid4())))
             p.wait(notification_id)
@@ -335,9 +333,8 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
             self.assertIn("server closed the connection", str(cm.exception))
 
     def test_server_closes_connections_with_run_forever_in_thread(self) -> None:
-        with run_application_policy(
-            upstream=AggregatesApplication(env=self.env),
-            downstream=CounterAggregatesApplication(env=self.env),
+        with CounterAggregatesReadModel.construct(env=self.env).process(
+            AggregatesApplication(env=self.env)
         ) as p:
             notification_id = p.upstream.save(StudentAggregate(student_id=str(uuid4())))
             p.wait(notification_id)
@@ -365,14 +362,13 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
 
     def test_server_closes_connections_with_projection_in_thread(self) -> None:
         app = AggregatesApplication(env=self.env)
-        projection = CounterAggregatesApplication(env=self.env)
+        policy = CounterAggregatesReadModel.construct(env=self.env)
 
         errors = []
 
         def thread_target() -> None:
-            with run_application_policy(
-                upstream=AggregatesApplication(env=self.env),
-                downstream=CounterAggregatesApplication(env=self.env),
+            with CounterAggregatesReadModel.construct(env=self.env).process(
+                AggregatesApplication(env=self.env)
             ) as p:
                 try:
                     p.run_forever(timeout=5)
@@ -383,9 +379,9 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
         projection_thread.start()
 
         notification_id = app.save(StudentAggregate(student_id=str(uuid4())))
-        projection.recorder.wait(app.environment.name, notification_id)
-        self.assertEqual(1, projection.get_count(StudentRegistered))
-        self.assertEqual(0, projection.get_count(StudentNameChanged))
+        policy.app.recorder.wait(app.environment.name, notification_id)
+        self.assertEqual(1, policy.get_count(StudentRegistered))
+        self.assertEqual(0, policy.get_count(StudentNameChanged))
 
         pg_close_all_connections()
 
@@ -402,13 +398,10 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
         projection_stopped: multiprocessing.synchronize.Event,
     ) -> None:
         try:
-            with run_application_policy(
-                upstream=AggregatesApplication(
-                    env=TestAggregatesToAggregatesWithPostgres.env
-                ),
-                downstream=CounterAggregatesApplication(
-                    env=TestAggregatesToAggregatesWithPostgres.env
-                ),
+            with CounterAggregatesReadModel.construct(
+                env=TestAggregatesToAggregatesWithPostgres.env
+            ).process(
+                AggregatesApplication(env=TestAggregatesToAggregatesWithPostgres.env)
             ) as p:
                 projection_started.set()
                 p.run_forever(timeout=5)
@@ -455,7 +448,7 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
 
         with (
             AggregatesApplication(env=self.env) as app,
-            CounterAggregatesApplication(env=self.env) as projection,
+            CounterAggregatesReadModel.construct(env=self.env) as policy,
         ):
 
             projection_process = self.MonitoredProcess(
@@ -465,9 +458,9 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
             projection_process.start()
 
             notification_id = app.save(StudentAggregate(student_id=str(uuid4())))
-            projection.recorder.wait(app.environment.name, notification_id)
-            self.assertEqual(1, projection.get_count(StudentRegistered))
-            self.assertEqual(0, projection.get_count(StudentNameChanged))
+            policy.app.recorder.wait(app.environment.name, notification_id)
+            self.assertEqual(1, policy.get_count(StudentRegistered))
+            self.assertEqual(0, policy.get_count(StudentNameChanged))
 
             self.assertTrue(projection_started.wait(timeout=1))
 
