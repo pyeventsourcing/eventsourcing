@@ -18,7 +18,7 @@ class PageInfo:
     body: str
 
 
-class FtsRecorder(Recorder, ABC):
+class AbstractFtsRecorder(Recorder, ABC):
     @abstractmethod
     def insert_pages(self, pages: Sequence[PageInfo]) -> None:
         """Insert a sequence of pages (id, slug, title, body)."""

@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any, cast, override
 
 from examples.contentmanagement.application import ContentManagement, PageDetailsType
 from examples.contentmanagement.domainmodel import Page
-from examples.ftscontentmanagement.persistence import FtsRecorder, PageInfo
+from examples.ftscontentmanagement.persistence import AbstractFtsRecorder, PageInfo
 
 if TYPE_CHECKING:
     from eventsourcing.domain import StreamEvent
@@ -35,7 +35,7 @@ class FtsContentManagement(ContentManagement):
 
     def search(self, query: str) -> list[PageDetailsType]:
         pages = []
-        recorder = cast(FtsRecorder, self.recorder)
+        recorder = cast(AbstractFtsRecorder, self.recorder)
         for page_id in recorder.search_pages(query):
             page = self.get_page_by_id(page_id)
             pages.append(page)

@@ -9,7 +9,7 @@ from eventsourcing.sqlite import (
     SQLiteRecorder,
 )
 from examples.contentmanagement.application import PageNotFoundError
-from examples.ftscontentmanagement.persistence import FtsRecorder, PageInfo
+from examples.ftscontentmanagement.persistence import AbstractFtsRecorder, PageInfo
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from eventsourcing.persistence.streams import StoredEvent
 
 
-class SQLiteFtsRecorder(FtsRecorder, SQLiteRecorder):
+class SQLiteFtsRecorder(AbstractFtsRecorder, SQLiteRecorder):
     def __init__(
         self,
         datastore: SQLiteDatastore,

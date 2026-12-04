@@ -10,7 +10,7 @@ from eventsourcing.postgres import (
     PostgresRecorder,
 )
 from examples.contentmanagement.application import PageNotFoundError
-from examples.ftscontentmanagement.persistence import FtsRecorder, PageInfo
+from examples.ftscontentmanagement.persistence import AbstractFtsRecorder, PageInfo
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 class PostgresFtsRecorder(
     PostgresRecorder,
-    FtsRecorder,
+    AbstractFtsRecorder,
 ):
     def __init__(
         self,

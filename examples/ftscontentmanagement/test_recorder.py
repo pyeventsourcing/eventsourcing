@@ -10,7 +10,7 @@ from eventsourcing.sqlite import SQLiteDatastore
 from eventsourcing.tests.postgres_utils import drop_tables
 from eventsourcing.utils import get_topic
 from examples.contentmanagement.application import PageNotFoundError
-from examples.ftscontentmanagement.persistence import FtsRecorder, PageInfo
+from examples.ftscontentmanagement.persistence import AbstractFtsRecorder, PageInfo
 from examples.ftscontentmanagement.postgres import (
     PostgresFtsApplicationRecorder,
     PostgresFtsRecorder,
@@ -67,13 +67,13 @@ class FtsRecorderTestCase(TestCase, ABC):
             recorder.select_page(str(uuid4()))
 
     @abstractmethod
-    def construct_recorder(self) -> FtsRecorder:
+    def construct_recorder(self) -> AbstractFtsRecorder:
         pass
 
 
 class TestWithSQLite(FtsRecorderTestCase):
     @override
-    def construct_recorder(self) -> FtsRecorder:
+    def construct_recorder(self) -> AbstractFtsRecorder:
         recorder = SQLiteFtsRecorder(SQLiteDatastore(":memory:"))
         recorder.create_table()
         return recorder
@@ -96,7 +96,7 @@ class TestWithPostgres(FtsRecorderTestCase):
         drop_tables()
 
     @override
-    def construct_recorder(self) -> FtsRecorder:
+    def construct_recorder(self) -> AbstractFtsRecorder:
         datastore = PostgresDatastore(
             "eventsourcing",
             "127.0.0.1",
