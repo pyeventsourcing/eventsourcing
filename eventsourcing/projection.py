@@ -17,17 +17,17 @@ from eventsourcing.application import (
     ProcessingEvent,
     SupportsApplicationSubscriptions,
 )
-from eventsourcing.domain import Perspective, StreamEvent
 from eventsourcing.errors import WaitInterruptedError
 from eventsourcing.metadata import put_metadata_in_context
 from eventsourcing.persistence.common import ClosingContextManager
-from eventsourcing.persistence.streams import InfrastructureFactory, ProcessRecorder
+from eventsourcing.persistence.streams import InfrastructureFactory
 from eventsourcing.types import EventEnvelopeProtocol
 from eventsourcing.utils import Environment, EnvType
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
+    from eventsourcing.domain import Perspective
     from eventsourcing.persistence.common import (
         Tracking,
         TrackingRecorder,
@@ -319,73 +319,6 @@ class AggregatesReadModelPolicy[
         applications must use the :func:`~ProcessingEvent.collect_events`
         method of the given :py:class:`~ProcessingEvent` object (not
         the application's :func:`~eventsourcing.application.AggregatesApplication.save`
-        method) so that the new domain events will be recorded atomically
-        and uniquely with tracking information about the position of the processed
-        event in its application sequence.
-        """
-
-
-class AggregatesApplicationPolicy[TUpstreamDecision, TDownstreamDecision](
-    AggregatesApplication[ProcessRecorder, TDownstreamDecision],
-    EventProcessingPolicy[StreamEvent[TUpstreamDecision]],
-):
-    """Extends the :py:class:`~eventsourcing.application.AggregatesApplication` class
-    by using a process recorder as its application recorder, and by
-    processing domain events through a :py:func:`policy` method.
-    """
-
-    def __init__(self, *, env: EnvType | None = None, context_name: str | None = None):
-        super().__init__(env=env, context_name=context_name)
-        self.processing_lock = threading.Lock()
-
-    @override
-    def construct_recorder(self) -> ProcessRecorder:
-        """Constructs and returns a :class:`~eventsourcing.persistence.ProcessRecorder`
-        for the application to use as its application recorder.
-        """
-        return self.factory.process_recorder()
-
-    @override
-    def process_event(
-        self, envelope: StreamEvent[TUpstreamDecision], tracking: Tracking
-    ) -> None:
-        """
-        Calls :func:`~eventsourcing.projection.AggregatesApplicationPolicy.policy`
-        method with the given domain event and a new
-        :class:`~eventsourcing.application.ProcessingEvent`
-        constructed with the given tracking object.
-
-        The policy method should collect any new aggregate events on the
-        process event object.
-
-        After the policy method returns, the processing event object
-        will be recorded by calling
-        :py:func:`~eventsourcing.application.AggregatesApplication._record`,
-        which then returns list of :py:class:`~eventsourcing.persistence.Recording`.
-
-        After calling :func:`~eventsourcing.application.Application._take_snapshots`,
-        the notification_id is passed in a call to
-        :py:func:`~eventsourcing.application.Application._notify`.
-        """
-        processing_event = ProcessingEvent[TDownstreamDecision](tracking=tracking)
-        self.policy(envelope, processing_event)
-        # TODO: Performance: checkpoint only at intervals when perspective is None.
-        notification_id = self._record(processing_event)
-        self._take_snapshots(processing_event)
-        self._notify(notification_id)
-
-    @abstractmethod
-    def policy(
-        self,
-        envelope: StreamEvent[TUpstreamDecision],
-        processing_event: ProcessingEvent[TDownstreamDecision],
-    ) -> None:
-        """Abstract domain event processing policy method. Must be
-        implemented by event processing applications. When
-        processing the given domain event, event processing
-        applications must use the :func:`~ProcessingEvent.collect_events`
-        method of the given :py:class:`~ProcessingEvent` object (not
-        the application's :func:`~eventsourcing.application.Application.save`
         method) so that the new domain events will be recorded atomically
         and uniquely with tracking information about the position of the processed
         event in its application sequence.

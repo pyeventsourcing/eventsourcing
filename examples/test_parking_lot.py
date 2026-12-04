@@ -14,7 +14,6 @@ from eventsourcing.domain import (
     StreamEvent,
 )
 from eventsourcing.pydantic import Aggregate, AggregatesApplication, Decision
-from eventsourcing.system import NotificationLogReader
 from eventsourcing.timestamp import datetime_now_with_tzinfo
 
 
@@ -173,7 +172,7 @@ class TestParkingLot(TestCase):
         self.assertEqual(len(vehicle.inspection_failures), 1)
 
         # Check all domain events in bounded context.
-        notifications = NotificationLogReader(app.notification_log).read(start=1)
+        notifications = app.notification_log.select(start=None, limit=10)
         domain_events = [app.mapper.to_domain_event(n) for n in notifications]
         self.assertEqual(len(domain_events), 4)
 

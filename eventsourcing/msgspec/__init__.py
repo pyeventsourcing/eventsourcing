@@ -4,7 +4,6 @@ from eventsourcing.msgspec.application import (
     AggregatesReadModelPolicy,
     DcbApplication,
     DcbReadModelPolicy,
-    ProcessApplication,
 )
 from eventsourcing.msgspec.immutable import (
     Decision,
@@ -45,7 +44,6 @@ __all__ = [
     "ImmutableAggregate",
     "ImmutableAggregateSnapshot",
     "MutableAggregateSnapshot",
-    "ProcessApplication",
     "QuerySlice",
     "Selector",
     "StreamEvent",

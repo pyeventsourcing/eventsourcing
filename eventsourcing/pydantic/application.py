@@ -4,7 +4,6 @@ from typing import override
 
 import eventsourcing.application
 import eventsourcing.projection
-import eventsourcing.system
 from eventsourcing.persistence.streams import ProcessRecorder
 from eventsourcing.pydantic.immutable import Decision
 from eventsourcing.pydantic.transcoder import Transcoder
@@ -30,12 +29,6 @@ class AggregatesReadModelPolicy[TUpstreamDecision](
     ],
 ):
     application_class = AggregatesApplication
-
-
-class ProcessApplication(
-    WithTranscoder, eventsourcing.system.ProcessApplication[Decision]
-):
-    pass
 
 
 class DcbApplication(

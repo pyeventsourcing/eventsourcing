@@ -110,7 +110,6 @@ jobs:
         rm -r eventsourcing
         python -m unittest -v tests/domain_tests/test_aggregate.py
         python -m unittest -v tests/application_tests/test_application_with_popo.py
-        python -m unittest -v tests/application_tests/test_processapplication.py
         python -c "import eventsourcing.postgres"
 
 #  coveralls_finish:
