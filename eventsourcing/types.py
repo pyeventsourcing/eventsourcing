@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 if TYPE_CHECKING:
     from uuid import UUID
 
-    from eventsourcing.domain import StreamEvent
+    from eventsourcing.domain import Streamed
 
 type Evolver[TState, TEvent] = Callable[
     [TState | None, TEvent],
@@ -20,21 +20,7 @@ type Projector[TState, TEvent] = Callable[
 
 
 @runtime_checkable
-class EventCollectorProtocol[TEvent: EventEnvelopeProtocol[Any]](Protocol):
-    """Protocol for objects that support collecting pending events."""
-
-    def collect_events(self) -> Sequence[TEvent]:
-        """Returns a sequence of events."""
-        raise NotImplementedError  # pragma: no cover
-
-
-@runtime_checkable
-class StateMutatorProtocol(Protocol):
-    def mutate[TState](self, obj: TState | None) -> TState | None: ...
-
-
-@runtime_checkable
-class EventEnvelopeProtocol[TDecision](Protocol):
+class EnvelopeProtocol[TDecision](Protocol):
     @property
     def decision(self) -> TDecision: ...
     @property
@@ -44,7 +30,13 @@ class EventEnvelopeProtocol[TDecision](Protocol):
 
 
 @runtime_checkable
-class StreamEventProtocol[TDecision](EventEnvelopeProtocol[TDecision], Protocol):
+class TaggedProtocol[TDecision](EnvelopeProtocol[TDecision], Protocol):
+    @property
+    def tags(self) -> list[str]: ...
+
+
+@runtime_checkable
+class StreamedProtocol[TDecision](EnvelopeProtocol[TDecision], Protocol):
     @property
     def stream_id(self) -> str: ...
     @property
@@ -52,9 +44,44 @@ class StreamEventProtocol[TDecision](EventEnvelopeProtocol[TDecision], Protocol)
 
 
 @runtime_checkable
-class TaggedEventProtocol[TDecision](EventEnvelopeProtocol[TDecision], Protocol):
-    @property
-    def tags(self) -> list[str]: ...
+class SelectorProtocol[TDecision](Protocol):
+    types: Sequence[type[TDecision]] = ()
+    tags: Sequence[str] = ()
+
+
+@runtime_checkable
+class CollectorProtocol[TEnvelope: EnvelopeProtocol[Any]](Protocol):
+    """Protocol for objects that support collecting pending events."""
+
+    def collect_new_envelopes(self) -> Sequence[TEnvelope]:
+        """Returns a sequence of events."""
+        raise NotImplementedError  # pragma: no cover
+
+
+@runtime_checkable
+class PerspectiveProtocol[
+    TEnvelope: TaggedProtocol[Any],
+    TDecision,
+](
+    CollectorProtocol[TEnvelope],
+    Protocol,
+):
+    last_known_position: int | None
+
+    def consistency_boundary(
+        self,
+    ) -> SelectorProtocol[TDecision] | Sequence[SelectorProtocol[TDecision]]: ...
+
+
+@runtime_checkable
+class MutableAggregateProtocol[
+    TEnvelope: StreamedProtocol[Any],
+](
+    CollectorProtocol[TEnvelope],
+    Protocol,
+):
+    id: str
+    version: int
 
 
 @runtime_checkable
@@ -66,39 +93,13 @@ class ImmutableAggregateProtocol(Protocol):
 
 
 @runtime_checkable
-class MutableAggregateProtocol[
-    TEnvelope: StreamEventProtocol[Any],
-](
-    EventCollectorProtocol[TEnvelope],
-    Protocol,
-):
-    id: str
-    version: int
+class StateMutatorProtocol(Protocol):
+    def mutate[TState](self, obj: TState | None) -> TState | None: ...
 
-
-@runtime_checkable
-class SelectorProtocol[TDecision](Protocol):
-    types: Sequence[type[TDecision]] = ()
-    tags: Sequence[str] = ()
-
-
-@runtime_checkable
-class PerspectiveProtocol[
-    TEnvelope: TaggedEventProtocol[Any],
-    TDecision,
-](
-    EventCollectorProtocol[TEnvelope],
-    Protocol,
-):
-    last_known_position: int | None
-
-    def consistency_boundary(
-        self,
-    ) -> SelectorProtocol[TDecision] | Sequence[SelectorProtocol[TDecision]]: ...
 
 
 @runtime_checkable
 class SnapshotProtocol[TDecision](Protocol):
     def take(
         self, obj: MutableAggregateProtocol[Any] | ImmutableAggregateProtocol
-    ) -> StreamEvent[TDecision]: ...
+    ) -> Streamed[TDecision]: ...

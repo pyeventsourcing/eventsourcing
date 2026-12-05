@@ -32,7 +32,7 @@ class ContentManagement(AggregatesApplication):
 
     def create_page(self, title: str, slug: str) -> int | None:
         page = Page(title=title, slug=slug, body="")
-        page_logged = self.page_log.trigger_event(page_id=page.id)
+        page_logged = self.page_log.trigger_decision(page_id=page.id)
         index_entry = Slug(name=slug, page_id=page.id)
         return self.save(page, page_logged, index_entry)
 

@@ -82,7 +82,7 @@
 #         aggregate_id = a.id
 #
 #         # Trigger a subsequent event.
-#         a.trigger_event(Aggregate.Event)
+#         a.trigger_decision(Aggregate.Event)
 #         self.assertIsInstance(a.id, UUID)
 #         self.assertEqual(a.id, aggregate_id)
 #         self.assertIsInstance(a.version, int)
@@ -119,7 +119,7 @@
 #
 #         # Raises type error if event class can't be constructed.
 #         with self.assertRaises(TypeError) as cm:
-#             a.trigger_event(Aggregate.Event, b=23)
+#             a.trigger_decision(Aggregate.Event, b=23)
 #
 #         self.assertEqual(
 #             str(cm.exception),
@@ -131,10 +131,10 @@
 #
 #     def test_events_can_reconstruct_aggregate(self) -> None:
 #         a = Aggregate()
-#         a.trigger_event(Aggregate.Event)
+#         a.trigger_decision(Aggregate.Event)
 #
 #         # Collect events and reconstruct copy.
-#         a_events = a.collect_events()
+#         a_events = a.collect_new_envelopes()
 #         self.assertEqual(len(a_events), 2)
 #
 #         a_copy: Aggregate | None = Aggregate.__new__(Aggregate)
@@ -144,8 +144,8 @@
 #
 #         # Check we can't mix events from aggregates.
 #         b = Aggregate()
-#         b.trigger_event(Aggregate.Event)
-#         b_events = b.collect_events()
+#         b.trigger_decision(Aggregate.Event)
+#         b_events = b.collect_new_envelopes()
 #
 #         b_copy = b_events[0].mutate(Aggregate.__new__(Aggregate))
 #         with self.assertRaises(OriginatorIDError):
@@ -204,7 +204,7 @@
 #         aggregate_id = a.id
 #
 #         # Trigger a subsequent event.
-#         a.trigger_event(A.Event)
+#         a.trigger_decision(A.Event)
 #         self.assertIsInstance(a.id, UUID)
 #         self.assertEqual(a.id, aggregate_id)
 #         self.assertIsInstance(a.version, int)

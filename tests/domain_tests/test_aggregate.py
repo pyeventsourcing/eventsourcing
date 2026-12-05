@@ -7,7 +7,7 @@ from eventsourcing.decorator import event
 from eventsourcing.domain import (
     NIL_UUID,
     Aggregate,
-    StreamEvent,
+    Streamed,
 )
 from eventsourcing.msgspec import Decision
 
@@ -122,7 +122,7 @@ class TestAggregate(TestCase):
         a.value = "something"
         self.assertEqual(a.a, "something")
 
-        new_events = a.collect_events()
+        new_events = a.collect_new_envelopes()
         self.assertEqual(len(new_events), 2)
 
     def test_with_app(self) -> None:
@@ -200,7 +200,7 @@ class TestDataclassAggregate(TestCase):
         a.do(b=2)
         self.assertEqual(a.a, 1)
         self.assertEqual(a.b, 2)
-        collected = a.collect_events()
+        collected = a.collect_new_envelopes()
         self.assertEqual(len(collected), 2)
         self.assertEqual(collected[0].stream_id, a.id)
         self.assertEqual(collected[0].stream_position, 1)
@@ -215,7 +215,7 @@ class TestDataclassAggregate(TestCase):
 
         copy: MyAggregate | None = MyAggregate.__new__(MyAggregate)
         for c in collected:
-            copy = cast(StreamEvent[Decision], c).mutate(copy)
+            copy = cast(Streamed[Decision], c).mutate(copy)
 
         self.assertEqual(copy, a)
 
@@ -237,7 +237,7 @@ class TestDataclassAggregate(TestCase):
         a.do(b=2)
         self.assertEqual(a.a, 1)
         self.assertEqual(a.b, 2)
-        collected = a.collect_events()
+        collected = a.collect_new_envelopes()
         self.assertEqual(len(collected), 2)
         self.assertEqual(collected[0].stream_id, a.id)
         self.assertEqual(collected[0].stream_position, 1)
@@ -250,7 +250,7 @@ class TestDataclassAggregate(TestCase):
 
         copy: MyAggregate | None = MyAggregate.__new__(MyAggregate)
         for c in collected:
-            copy = cast(StreamEvent[Decision], c).mutate(copy)
+            copy = cast(Streamed[Decision], c).mutate(copy)
 
         self.assertEqual(copy, a)
 
@@ -280,7 +280,7 @@ class TestPydanticAggregate(TestCase):
         a.do(b=2)
         self.assertEqual(a.a, 1)
         self.assertEqual(a.b, 2)
-        collected = a.collect_events()
+        collected = a.collect_new_envelopes()
         self.assertEqual(len(collected), 2)
         self.assertEqual(collected[0].stream_id, a.id)
         self.assertEqual(collected[0].stream_position, 1)
@@ -293,7 +293,7 @@ class TestPydanticAggregate(TestCase):
 
         copy: MyAggregate | None = MyAggregate.__new__(MyAggregate)
         for c in collected:
-            copy = cast(StreamEvent[Decision], c).mutate(copy)
+            copy = cast(Streamed[Decision], c).mutate(copy)
 
         self.assertEqual(copy, a)
 
@@ -315,7 +315,7 @@ class TestPydanticAggregate(TestCase):
         a.do(b=2)
         self.assertEqual(a.a, 1)
         self.assertEqual(a.b, 2)
-        collected = a.collect_events()
+        collected = a.collect_new_envelopes()
         self.assertEqual(len(collected), 2)
         self.assertEqual(collected[0].stream_id, a.id)
         self.assertEqual(collected[0].stream_position, 1)
@@ -328,7 +328,7 @@ class TestPydanticAggregate(TestCase):
 
         copy: MyAggregate | None = MyAggregate.__new__(MyAggregate)
         for c in collected:
-            copy = cast(StreamEvent[Decision], c).mutate(copy)
+            copy = cast(Streamed[Decision], c).mutate(copy)
 
         self.assertEqual(copy, a)
 
@@ -358,7 +358,7 @@ class TestMsgspecAggregate(TestCase):
         a.do(b=2)
         self.assertEqual(a.a, 1)
         self.assertEqual(a.b, 2)
-        collected = a.collect_events()
+        collected = a.collect_new_envelopes()
         self.assertEqual(len(collected), 2)
         self.assertEqual(collected[0].stream_id, a.id)
         self.assertEqual(collected[0].stream_position, 1)
@@ -395,7 +395,7 @@ class TestMsgspecAggregate(TestCase):
         a.do(b=2)
         self.assertEqual(a.a, 1)
         self.assertEqual(a.b, 2)
-        collected = a.collect_events()
+        collected = a.collect_new_envelopes()
         self.assertEqual(len(collected), 2)
         self.assertEqual(collected[0].stream_id, a.id)
         self.assertEqual(collected[0].stream_position, 1)

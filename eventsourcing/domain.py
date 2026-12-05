@@ -34,8 +34,8 @@ from eventsourcing.types import (
     Projector,
     SelectorProtocol,
     StateMutatorProtocol,
-    StreamEventProtocol,
-    TaggedEventProtocol,
+    StreamedProtocol,
+    TaggedProtocol,
 )
 from eventsourcing.utils import (
     to_snake_case,
@@ -84,7 +84,7 @@ class Decision(ABC):
 
 
 @dataclass(kw_only=True, frozen=True)
-class EventEnvelope[TDecision]:
+class Envelope[TDecision]:
     decision: TDecision
     event_id: UUID = field(default_factory=uuid4)
     metadata: dict[str, str] = field(default_factory=get_metadata_from_context)
@@ -95,12 +95,12 @@ class EventEnvelope[TDecision]:
 
 
 @dataclass(kw_only=True, frozen=True)
-class TaggedEvent[TDecision](EventEnvelope[TDecision]):
+class Tagged[TDecision](Envelope[TDecision]):
     tags: list[str]
 
 
 @dataclass(kw_only=True, frozen=True)
-class StreamEvent[TDecision](EventEnvelope[TDecision]):
+class Streamed[TDecision](Envelope[TDecision]):
     stream_id: str
     stream_position: int
 
@@ -136,12 +136,25 @@ class StreamEvent[TDecision](EventEnvelope[TDecision]):
         return obj
 
 
-class MetaCallTriggersEvent(ABCMeta):
+# TODO: Adjust error messages in __call__ to say something like
+#   like "can't call class that does not have a
+#   decorated __init__ method"
+
+# TODO: For convenience, make __call__ error out in the same way
+#  as it would if the arguments didn't match the __init__
+#  method and __init__was called directly, and verify the
+#  event's __init__ is valid when initialising the class,
+#  just like we do for event-sourced aggregates.
+
+
+class MetaCallTriggersDecision(ABCMeta):
+    """
+    Metaclass that intercepts instantiation of concrete subclasses (those with
+    an `@event`-decorated `__init__`) and delegates construction to `_create()`.
+    """
+
     def __call__[T](cls: type[T], *args: Any, **kwargs: Any) -> T:
         if cls in _abstract_enduring_object_classes:
-            # TODO: Adjust these error messages to say something like
-            #   like "can't call class that does not have a
-            #   decorated __init__ method"
             try:
                 cls.__dict__["__init__"]
             except KeyError:
@@ -150,21 +163,20 @@ class MetaCallTriggersEvent(ABCMeta):
             msg = f"__init__ method on {cls} " f"is not decorated with @event decorator"
             raise ProgrammingError(msg) from None
 
-        # TODO: For convenience, make this error out in the same way
-        #  as it would if the arguments didn't match the __init__
-        #  method and __init__was called directly, and verify the
-        #  event's __init__ is valid when initialising the class,
-        #  just like we do for event-sourced aggregates.
-
-        # assert issubclass(cls, EnduringObject)
-
         return cls._create(*args, **kwargs)  # type: ignore[attr-defined]
 
 
-class CallTriggersEvent[TDecision](
+class CallTriggersDecision[TDecision](
     SupportsEventDecorator[TDecision],
-    metaclass=MetaCallTriggersEvent,
+    metaclass=MetaCallTriggersDecision,
 ):
+    """
+    Base class for objects whose instantiation triggers a domain event.
+
+    Subclasses must decorate `__init__` with `@event` (unless intended to be
+    abstract) and implement `_create()` to trigger the event and construct an
+    instance from it.
+    """
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -181,6 +193,10 @@ class CallTriggersEvent[TDecision](
 
     @classmethod
     def _create(cls, *args: Any, **kwargs: Any) -> Self:
+        """
+        Subclasses should be implement this method to trigger an
+        event and return an instance constructed using that event.
+        """
         raise NotImplementedError
 
 
@@ -190,17 +206,16 @@ _abstract_enduring_object_classes = set[type[Any]]()
 class Perspective[
     TDecision,
 ](
-    # PerspectiveProtocol[TaggedEventProtocol[TDecision], TDecision],
     WorksWithDecisions[TDecision],
     ABC,
 ):
     last_known_position: int | None
-    new_decisions: list[TaggedEventProtocol[TDecision]]
+    new_envelopes: list[TaggedProtocol[TDecision]]
 
     def __new__(cls, *_: Any, **__: Any) -> Self:
         self = super().__new__(cls)
         self.last_known_position = None
-        self.new_decisions = []
+        self.new_envelopes = []
         return self
 
     @abstractmethod
@@ -209,7 +224,7 @@ class Perspective[
     ) -> SelectorProtocol[TDecision] | Sequence[SelectorProtocol[TDecision]]:
         raise NotImplementedError  # pragma: no cover
 
-    def trigger_event[**P](
+    def trigger_decision[**P](
         self,
         decision_cls: Callable[P, TDecision],
         tags: Sequence[str] = (),
@@ -221,22 +236,22 @@ class Perspective[
         Constructs new event and appends to list of uncommitted events.
         """
         self.check_decision_type(decision_cls)
-        envelope = TaggedEvent(
+        envelope = Tagged(
             tags=list(tags),
             decision=decision_cls(*args, **kwargs),
         )
         envelope.mutate(self)
-        self.new_decisions.append(envelope)
+        self.new_envelopes.append(envelope)
 
-    def collect_events(
+    def collect_new_envelopes(
         self,
-    ) -> Sequence[TaggedEventProtocol[TDecision]]:
+    ) -> Sequence[TaggedProtocol[TDecision]]:
         """
         Drains list of triggered events.
         """
-        collected, self.new_decisions = (
-            self.new_decisions,
-            list[TaggedEventProtocol[TDecision]](),
+        collected, self.new_envelopes = (
+            self.new_envelopes,
+            list[TaggedProtocol[TDecision]](),
         )
         return collected
 
@@ -245,7 +260,7 @@ class EnduringObject[
     TDecision,
 ](
     Perspective[TDecision],
-    CallTriggersEvent[TDecision],
+    CallTriggersDecision[TDecision],
 ):
     id: str
     continuity_id_name: ClassVar[str]
@@ -287,7 +302,7 @@ class EnduringObject[
         return Selector(tags=[self.id])
 
     @override
-    def trigger_event[**P](
+    def trigger_decision[**P](
         self,
         decision_cls: Callable[P, TDecision],
         tags: Sequence[str] = (),
@@ -297,7 +312,7 @@ class EnduringObject[
     ) -> None:
         if self.continuity_id_name not in kwargs:
             kwargs[self.continuity_id_name] = self.id
-        super().trigger_event(decision_cls, [self.id, *tags], *args, **kwargs)
+        super().trigger_decision(decision_cls, [self.id, *tags], *args, **kwargs)
 
 
 class Group[
@@ -360,7 +375,7 @@ class Group[
         return [o.consistency_boundary() for o in self._enduring_objects]
 
     @override
-    def trigger_event[**P](
+    def trigger_decision[**P](
         self,
         decision_cls: Callable[P, TDecision],
         tags: Sequence[str] = (),
@@ -370,13 +385,13 @@ class Group[
     ) -> None:
         objs = self._enduring_objects
         tags = [o.id for o in objs] + list(tags)
-        new_event = TaggedEvent(
+        new_event = Tagged(
             tags=tags,
             decision=decision_cls(*args, **kwargs),
         )
         for o in objs:
             new_event.mutate(o)
-        self.new_decisions.append(new_event)
+        self.new_envelopes.append(new_event)
 
 
 @dataclass
@@ -385,15 +400,11 @@ class Selector[TDecision](SelectorProtocol[TDecision]):
     tags: Sequence[str] = ()
 
 
-class BaseSlice[TDecision](
+class CommandSlice[TDecision](
     Perspective[TDecision],
     SupportsEventDecorator[TDecision],
     ABC,
 ):
-    pass
-
-
-class CommandSlice[TDecision](BaseSlice[TDecision], ABC):
     @abstractmethod
     def execute(self) -> None:
         """
@@ -401,37 +412,40 @@ class CommandSlice[TDecision](BaseSlice[TDecision], ABC):
         """
 
 
-class QuerySlice[TDecision](BaseSlice[TDecision]):
+class QuerySlice[TDecision](
+    Perspective[TDecision],
+    SupportsEventDecorator[TDecision],
+    ABC,
+):
     pass
 
 
 class Aggregate[
     TDecision,
 ](
-    # MutableAggregateProtocol[StreamEventProtocol[TDecision]],
-    CallTriggersEvent[TDecision],
+    CallTriggersDecision[TDecision],
 ):
     id: str
     version: int
     INITIAL_VERSION = 1
-    new_decisions: list[StreamEvent[TDecision]]
+    new_envelopes: list[Streamed[TDecision]]
 
     def __new__(cls, *_: Any, **__: Any) -> Self:
         self = super().__new__(cls)
-        self.new_decisions = []
+        self.new_envelopes = []
         self.id = NIL_UUID_STR
         self.version = cls.INITIAL_VERSION - 1
         return self
 
-    def collect_events(
+    def collect_new_envelopes(
         self,
-    ) -> Sequence[StreamEvent[TDecision]]:
+    ) -> Sequence[Streamed[TDecision]]:
         """
-        Drains list of triggered events.
+        Drains list of new envelopes.
         """
-        collected, self.new_decisions = (
-            self.new_decisions,
-            list[StreamEvent[TDecision]](),
+        collected, self.new_envelopes = (
+            self.new_envelopes,
+            list[Streamed[TDecision]](),
         )
         return collected
 
@@ -452,7 +466,7 @@ class Aggregate[
         return obj
 
     @override
-    def trigger_event[**P](
+    def trigger_decision[**P](
         self,
         decision_cls: Callable[P, TDecision],
         *args: P.args,
@@ -462,7 +476,7 @@ class Aggregate[
         Constructs new event and appends to list of uncommitted events.
         """
         self.check_decision_type(decision_cls)
-        envelope = StreamEvent(
+        envelope = Streamed(
             decision=decision_cls(*args, **kwargs),
             stream_id=self.id,
             stream_position=self.version + 1,
@@ -472,7 +486,7 @@ class Aggregate[
         #     "
         # )
         envelope.mutate(self)
-        self.new_decisions.append(envelope)
+        self.new_envelopes.append(envelope)
 
     def __eq__(self, other: object) -> bool:
         return type(self) is type(other) and self.__dict__ == other.__dict__
@@ -500,7 +514,7 @@ def evolve_aggregate[
     TState: MutableAggregateProtocol[Any],
 ](
     obj: TState | None,
-    envelope: StreamEvent[Any],
+    envelope: Streamed[Any],
 ) -> TState | None:
     return envelope.mutate(obj)
 
@@ -531,24 +545,24 @@ class EventSourcedLog[TDecision, SDecision]:
         self.stream_id = stream_id
         self.event_cls = event_cls
 
-    def trigger_event(
+    def trigger_decision(
         self,
         next_stream_position: int | None = None,
         **kwargs: Any,
-    ) -> StreamEvent[TDecision]:
+    ) -> Streamed[TDecision]:
         """Constructs and returns a new log event."""
-        return self._trigger_event(
+        return self._trigger_decision(
             logged_cls=self.event_cls,
             next_stream_position=next_stream_position,
             **kwargs,
         )
 
-    def _trigger_event(
+    def _trigger_decision(
         self,
         logged_cls: type[SDecision],
         next_stream_position: int | None = None,
         **kwargs: Any,
-    ) -> StreamEvent[TDecision]:
+    ) -> Streamed[TDecision]:
         """Constructs and returns a new log event."""
         if next_stream_position is None:
             last_logged = self.get_last()
@@ -557,20 +571,20 @@ class EventSourcedLog[TDecision, SDecision]:
             else:
                 next_stream_position = last_logged.stream_position + 1
 
-        return StreamEvent(
+        return Streamed(
             stream_id=self.stream_id,
             stream_position=next_stream_position,
             decision=cast(TDecision, logged_cls(**kwargs)),
         )
 
-    def get_first(self) -> StreamEventProtocol[SDecision] | None:
+    def get_first(self) -> StreamedProtocol[SDecision] | None:
         """Selects the first logged event."""
         try:
             return next(self.get(limit=1))
         except StopIteration:
             return None
 
-    def get_last(self) -> StreamEventProtocol[SDecision] | None:
+    def get_last(self) -> StreamedProtocol[SDecision] | None:
         """Selects the last logged event."""
         try:
             return next(self.get(desc=True, limit=1))
@@ -584,12 +598,12 @@ class EventSourcedLog[TDecision, SDecision]:
         lte: int | None = None,
         desc: bool = False,
         limit: int | None = None,
-    ) -> Iterator[StreamEventProtocol[SDecision]]:
+    ) -> Iterator[StreamedProtocol[SDecision]]:
         """Selects a range of logged events with limit,
         with ascending or descending order.
         """
         return cast(
-            Iterator[StreamEventProtocol[SDecision]],
+            Iterator[StreamedProtocol[SDecision]],
             self.events.get(
                 stream_id=self.stream_id,
                 gt=gt,

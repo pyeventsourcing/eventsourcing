@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from eventsourcing.domain import TaggedEvent
+from eventsourcing.domain import Tagged
 from eventsourcing.msgspec import Decision, Transcoder
 from eventsourcing.persistence.dcb import TaggedEventMapper
 
@@ -14,7 +14,7 @@ class TestTaggedEventMapper(TestCase):
     def test_mapper(self) -> None:
         mapper = TaggedEventMapper[Decision](Transcoder())
 
-        event = TaggedEvent[StudentRegistered](
+        event = Tagged[StudentRegistered](
             tags=["student-1"],
             decision=StudentRegistered(
                 name="Sara",
@@ -28,7 +28,7 @@ class TestTaggedEventMapper(TestCase):
         self.assertTrue(dcb_event.tags, dcb_event.type)
 
         copy = mapper.to_tagged_event(dcb_event)
-        assert isinstance(copy, TaggedEvent)  # for mypy
+        assert isinstance(copy, Tagged)  # for mypy
         assert isinstance(copy.decision, StudentRegistered)  # for mypy
 
         self.assertEqual(copy.tags, event.tags)

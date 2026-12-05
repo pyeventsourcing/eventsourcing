@@ -2,25 +2,29 @@
 
 Core abstractions for decisions, event envelopes, consistency boundaries, slices, enduring objects, and aggregates (`eventsourcing.domain`).
 
-## Type Aliases and Protocols
+## Types and Protocols
 
 ```{eval-rst}
 .. automodule:: eventsourcing.types
 ```
 
-## Decisions & Envelopes
+## Envelopes and Decisions
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.domain.Decision
 
-.. autoclass:: eventsourcing.domain.EventEnvelope
+.. autoclass:: eventsourcing.domain.Envelope
 
-.. autoclass:: eventsourcing.domain.TaggedEvent
+.. autoclass:: eventsourcing.domain.Tagged
 
-.. autoclass:: eventsourcing.domain.StreamEvent
+.. autoclass:: eventsourcing.domain.Streamed
 ```
 
-## Consistency Boundaries & Slices
+```{eval-rst}
+.. automodule:: eventsourcing.common
+```
+
+## Perspectives
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.domain.Selector
@@ -36,7 +40,7 @@ Core abstractions for decisions, event envelopes, consistency boundaries, slices
 .. autoclass:: eventsourcing.domain.Group
 ```
 
-## Classic Aggregates & Logs
+## Aggregates
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.domain.Aggregate
@@ -48,14 +52,12 @@ Core abstractions for decisions, event envelopes, consistency boundaries, slices
 .. autofunction:: eventsourcing.domain.evolve_aggregate
 ```
 
-## Decorators & Dispatch
+## Decorators
 
 ```{eval-rst}
 .. autofunction:: eventsourcing.decorator.event
 
 .. autoclass:: eventsourcing.decorator.SupportsEventDecorator
-
-.. autoclass:: eventsourcing.dispatch.singledispatchmethod
 ```
 
 ## Event Metadata Context

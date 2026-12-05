@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 import inspect
 import os
 import typing
@@ -54,7 +55,7 @@ def event[T: DecoratableType](
 
         class MyAggregate(Aggregate):
             def set_name(self, name: str):
-                self.trigger_event(self.NameChanged, name=name)
+                self.trigger_decision(self.NameChanged, name=name)
 
             class NameChanged(Aggregate.Event):
                 name: str
@@ -371,7 +372,7 @@ class BoundCommandMethodDecorator[TDecision]:
             )
             raise KeyError(msg) from e
         filtered_kwargs = filter_kwargs_for_method_params(coerced_kwargs, event_cls)
-        self.obj.trigger_event(event_cls, **filtered_kwargs)
+        self.obj.trigger_decision(event_cls, **filtered_kwargs)
 
 
 def _raise_type_error_if_func_has_variable_params(method: CallableType) -> None:
@@ -528,7 +529,7 @@ def _raise_missing_names_type_error(missing_names: list[str], msg: str) -> None:
     raise TypeError(msg)
 
 
-class SupportsEventDecorator[TDecision](WorksWithDecisions[TDecision]):
+class SupportsEventDecorator[TDecision](WorksWithDecisions[TDecision], ABC):
     projected_types: ClassVar[list[type[Any]]]
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -652,7 +653,8 @@ class SupportsEventDecorator[TDecision](WorksWithDecisions[TDecision]):
         _new_class = new_class(name, bases, exec_body=populate_namespace)
         return cast(type[StateMutatorProtocol], _new_class)
 
-    def trigger_event(
+    @abstractmethod
+    def trigger_decision(
         self,
         decision_cls: Any,
         tags: Sequence[str] = (),
@@ -660,7 +662,7 @@ class SupportsEventDecorator[TDecision](WorksWithDecisions[TDecision]):
         *args: Any,
         **kwargs: Any,
     ) -> None:
-        raise NotImplementedError
+        ...
 
 
 decorated_func_callers: dict[CommandMethodDecorator, type[Any]] = {}

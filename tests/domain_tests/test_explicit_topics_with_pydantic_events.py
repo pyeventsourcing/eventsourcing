@@ -230,7 +230,7 @@
 #
 #         # Trigger an Event class.
 #         with self.assertRaises(ProgrammingError) as cm:
-#             a.trigger_event(MyAggregate.Event)
+#             a.trigger_decision(MyAggregate.Event)
 #
 #         self.assertIn(
 #             "Triggering base 'Event' class is prohibited.",
@@ -253,7 +253,7 @@
 #             pass
 #
 #         with self.assertRaises(ProgrammingError) as cm:
-#             a.trigger_event(StreamEvent1)
+#             a.trigger_decision(StreamEvent1)
 #
 #         self.assertIn("not defined", str(cm.exception))
 #
@@ -262,7 +262,7 @@
 #             TOPIC: ClassVar[str] = "StreamEvent2"
 #
 #         with self.assertRaises(ProgrammingError) as cm:
-#             a.trigger_event(StreamEvent2)
+#             a.trigger_decision(StreamEvent2)
 #
 #         self.assertIn("not registered", str(cm.exception))
 #
@@ -273,7 +273,7 @@
 #         register_topic(StreamEvent3.TOPIC, Aggregate.Event)
 #
 #         with self.assertRaises(ProgrammingError) as cm:
-#             a.trigger_event(StreamEvent3)
+#             a.trigger_decision(StreamEvent3)
 #
 #         self.assertIn("already registered", str(cm.exception))
 #
@@ -284,7 +284,7 @@
 #         register_topic(StreamEvent4.TOPIC, StreamEvent4)
 #
 #         # This is okay.
-#         a.trigger_event(StreamEvent4)
+#         a.trigger_decision(StreamEvent4)
 #
 #     def test_raises_if_domain_event_is_triggered(self) -> None:
 #         # Define an aggregate.
@@ -299,7 +299,7 @@
 #
 #         # Trigger DomainEvent class.
 #         with self.assertRaises(ProgrammingError) as cm:
-#             a.trigger_event(DomainEvent)  # type: ignore[arg-type]
+#             a.trigger_decision(DomainEvent)  # type: ignore[arg-type]
 #
 #         self.assertIn("not defined", str(cm.exception))
 #
@@ -308,7 +308,7 @@
 #             pass
 #
 #         with self.assertRaises(ProgrammingError) as cm:
-#             a.trigger_event(DomainEvent1)  # type: ignore[arg-type]
+#             a.trigger_decision(DomainEvent1)  # type: ignore[arg-type]
 #
 #         self.assertIn("not defined", str(cm.exception))
 #
@@ -317,7 +317,7 @@
 #             TOPIC: ClassVar[str] = "DomaineEvent2"
 #
 #         with self.assertRaises(ProgrammingError) as cm:
-#             a.trigger_event(DomainEvent2)  # type: ignore[arg-type]
+#             a.trigger_decision(DomainEvent2)  # type: ignore[arg-type]
 #
 #         self.assertIn("not registered", str(cm.exception))
 #
@@ -328,7 +328,7 @@
 #         register_topic(DomainEvent3.TOPIC, DomainEvent)
 #
 #         with self.assertRaises(ProgrammingError) as cm:
-#             a.trigger_event(DomainEvent3)  # type: ignore[arg-type]
+#             a.trigger_decision(DomainEvent3)  # type: ignore[arg-type]
 #
 #         self.assertIn("already registered", str(cm.exception))
 #
@@ -340,4 +340,4 @@
 #         register_topic(DomainEvent4.TOPIC, DomainEvent4)
 #
 #         with self.assertRaises(AttributeError):
-#             a.trigger_event(DomainEvent4)  # type: ignore[arg-type]
+#             a.trigger_decision(DomainEvent4)  # type: ignore[arg-type]

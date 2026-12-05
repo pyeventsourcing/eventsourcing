@@ -3,7 +3,7 @@ from unittest import TestCase
 
 from eventsourcing.dataclasses import CommandSlice, Decision, QuerySlice, Selector
 from eventsourcing.decorator import triggers
-from eventsourcing.domain import TaggedEvent
+from eventsourcing.domain import Tagged
 from eventsourcing.gwt import given, when
 
 
@@ -23,12 +23,12 @@ class TestGivenWhenThen(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_event(MyDecision)
+                self.trigger_decision(MyDecision)
                 self.executed = True
 
         # 1. Given an event that matches the boundary
         obj_id = "123"
-        event = TaggedEvent(decision=MyDecision(), tags=[obj_id])
+        event = Tagged(decision=MyDecision(), tags=[obj_id])
 
         # 2. When we execute a slice
         slice_ = MySlice(obj_id=obj_id)
@@ -39,7 +39,7 @@ class TestGivenWhenThen(TestCase):
         self.assertTrue(slice_.executed)
 
         # Test .then() assertion with TaggedEvent
-        expected_event = TaggedEvent(decision=MyDecision(), tags=[])
+        expected_event = Tagged(decision=MyDecision(), tags=[])
         when.then(expected_event)
 
     def test_boundary_mismatch_raises_assertion_error(self) -> None:
@@ -56,7 +56,7 @@ class TestGivenWhenThen(TestCase):
                 pass
 
         # Event with different tag
-        event = TaggedEvent(decision=MyDecision(), tags=["456"])
+        event = Tagged(decision=MyDecision(), tags=["456"])
 
         slice_ = MySlice()
 
@@ -78,12 +78,12 @@ class TestGivenWhenThen(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_event(MyDecision)
+                self.trigger_decision(MyDecision)
 
-        when = given(TaggedEvent(decision=MyDecision(), tags=[])).when(MySlice())
+        when = given(Tagged(decision=MyDecision(), tags=[])).when(MySlice())
 
         with self.assertRaises(AssertionError):
-            when.then(TaggedEvent(decision=OtherDecision(), tags=[]))
+            when.then(Tagged(decision=OtherDecision(), tags=[]))
 
     def test_multiple_events(self) -> None:
         class MyDecision(Decision):
@@ -96,15 +96,15 @@ class TestGivenWhenThen(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_event(MyDecision)
-                self.trigger_event(MyDecision)
+                self.trigger_decision(MyDecision)
+                self.trigger_decision(MyDecision)
 
-        event = TaggedEvent(decision=MyDecision(), tags=[])
+        event = Tagged(decision=MyDecision(), tags=[])
         when = given(event).when(MySlice())
 
         when.then(
-            TaggedEvent(decision=MyDecision(), tags=[]),
-            TaggedEvent(decision=MyDecision(), tags=[]),
+            Tagged(decision=MyDecision(), tags=[]),
+            Tagged(decision=MyDecision(), tags=[]),
         )
 
     def test_multiple_selectors_in_boundary(self) -> None:
@@ -124,18 +124,18 @@ class TestGivenWhenThen(TestCase):
                 pass
 
         # Matches first selector
-        event1 = TaggedEvent(decision=Decision1(), tags=[])
+        event1 = Tagged(decision=Decision1(), tags=[])
         given(event1).when(MySlice()).then()
 
         # Matches second selector
-        event2 = TaggedEvent(decision=Decision2(), tags=[])
+        event2 = Tagged(decision=Decision2(), tags=[])
         given(event2).when(MySlice()).then()
 
         # Matches neither
         class Decision3(Decision):
             pass
 
-        event3 = TaggedEvent(decision=Decision3(), tags=[])
+        event3 = Tagged(decision=Decision3(), tags=[])
         with self.assertRaises(AssertionError):
             given(event3).when(MySlice())
 
@@ -153,7 +153,7 @@ class TestGivenWhenThen(TestCase):
             def execute(self) -> None:
                 pass
 
-        event = TaggedEvent(decision=MyDecision(), tags=["any"])
+        event = Tagged(decision=MyDecision(), tags=["any"])
         given(event).when(MySlice()).then()
 
     def test_slice_projection_command(self) -> None:
@@ -177,16 +177,16 @@ class TestGivenWhenThen(TestCase):
             @override
             def execute(self) -> None:
                 if self.total > 10:
-                    self.trigger_event(MyDecision, obj_id=self.obj_id, value=100)
+                    self.trigger_decision(MyDecision, obj_id=self.obj_id, value=100)
 
         obj_id = "123"
-        event1 = TaggedEvent(decision=MyDecision(obj_id=obj_id, value=5), tags=[obj_id])
-        event2 = TaggedEvent(decision=MyDecision(obj_id=obj_id, value=6), tags=[obj_id])
+        event1 = Tagged(decision=MyDecision(obj_id=obj_id, value=5), tags=[obj_id])
+        event2 = Tagged(decision=MyDecision(obj_id=obj_id, value=6), tags=[obj_id])
 
         # total = 5 + 6 = 11 > 10, so it should trigger another event
         when = given(event1, event2).when(MySlice(obj_id=obj_id))
 
-        when.then(TaggedEvent(decision=MyDecision(obj_id=obj_id, value=100), tags=[]))
+        when.then(Tagged(decision=MyDecision(obj_id=obj_id, value=100), tags=[]))
 
     def test_slice_projection_query(self) -> None:
         class MyDecision(Decision):
@@ -207,8 +207,8 @@ class TestGivenWhenThen(TestCase):
                 self.total += value
 
         obj_id = "123"
-        event1 = TaggedEvent(decision=MyDecision(obj_id=obj_id, value=5), tags=[obj_id])
-        event2 = TaggedEvent(decision=MyDecision(obj_id=obj_id, value=6), tags=[obj_id])
+        event1 = Tagged(decision=MyDecision(obj_id=obj_id, value=5), tags=[obj_id])
+        event2 = Tagged(decision=MyDecision(obj_id=obj_id, value=6), tags=[obj_id])
 
         # total = 5 + 6 = 11 > 10, so it should trigger another event
         my_slice = MySlice(obj_id=obj_id)
@@ -226,9 +226,9 @@ class TestGivenWhenThen(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_event(MyDecision, ["tag1"])
+                self.trigger_decision(MyDecision, ["tag1"])
 
-        when = given(TaggedEvent(decision=MyDecision(), tags=[])).when(MySlice())
+        when = given(Tagged(decision=MyDecision(), tags=[])).when(MySlice())
 
         # Length mismatch
         with self.assertRaises(AssertionError) as cm:
@@ -240,12 +240,12 @@ class TestGivenWhenThen(TestCase):
             pass
 
         with self.assertRaises(AssertionError) as cm:
-            when.then(TaggedEvent(decision=OtherDecision(), tags=["tag1"]))
+            when.then(Tagged(decision=OtherDecision(), tags=["tag1"]))
         self.assertIn("decision mismatch", str(cm.exception))
 
         # Tags mismatch
         with self.assertRaises(AssertionError) as cm:
-            when.then(TaggedEvent(decision=MyDecision(), tags=["tag2"]))
+            when.then(Tagged(decision=MyDecision(), tags=["tag2"]))
         self.assertIn("tags mismatch", str(cm.exception))
 
 
@@ -265,17 +265,17 @@ class TestWhenGivenThen(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_event(MyDecision)
+                self.trigger_decision(MyDecision)
                 self.executed = True
 
         obj_id = "123"
-        event = TaggedEvent(decision=MyDecision(), tags=[obj_id])
+        event = Tagged(decision=MyDecision(), tags=[obj_id])
 
         slice_ = MySlice(obj_id=obj_id)
         result = when(slice_).given(event)
 
         self.assertTrue(slice_.executed)
-        result.then(TaggedEvent(decision=MyDecision(), tags=[]))
+        result.then(Tagged(decision=MyDecision(), tags=[]))
 
     def test_when_given_no_events(self) -> None:
         class MyDecision(Decision):
@@ -306,7 +306,7 @@ class TestWhenGivenThen(TestCase):
             def execute(self) -> None:
                 pass
 
-        event = TaggedEvent(decision=MyDecision(), tags=["456"])
+        event = Tagged(decision=MyDecision(), tags=["456"])
 
         with self.assertRaises(AssertionError) as cm:
             when(MySlice()).given(event)
@@ -333,14 +333,14 @@ class TestWhenGivenThen(TestCase):
             @override
             def execute(self) -> None:
                 if self.total > 10:
-                    self.trigger_event(MyDecision, obj_id=self.obj_id, value=100)
+                    self.trigger_decision(MyDecision, obj_id=self.obj_id, value=100)
 
         obj_id = "123"
-        event1 = TaggedEvent(decision=MyDecision(obj_id=obj_id, value=5), tags=[obj_id])
-        event2 = TaggedEvent(decision=MyDecision(obj_id=obj_id, value=6), tags=[obj_id])
+        event1 = Tagged(decision=MyDecision(obj_id=obj_id, value=5), tags=[obj_id])
+        event2 = Tagged(decision=MyDecision(obj_id=obj_id, value=6), tags=[obj_id])
 
         result = when(MySlice(obj_id=obj_id)).given(event1, event2)
-        result.then(TaggedEvent(decision=MyDecision(obj_id=obj_id, value=100), tags=[]))
+        result.then(Tagged(decision=MyDecision(obj_id=obj_id, value=100), tags=[]))
 
     def test_when_given_then_assertion_failure(self) -> None:
         class MyDecision(Decision):
@@ -356,9 +356,9 @@ class TestWhenGivenThen(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_event(MyDecision)
+                self.trigger_decision(MyDecision)
 
-        result = when(MySlice()).given(TaggedEvent(decision=MyDecision(), tags=[]))
+        result = when(MySlice()).given(Tagged(decision=MyDecision(), tags=[]))
 
         with self.assertRaises(AssertionError):
-            result.then(TaggedEvent(decision=OtherDecision(), tags=[]))
+            result.then(Tagged(decision=OtherDecision(), tags=[]))

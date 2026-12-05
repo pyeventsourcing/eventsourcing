@@ -4,13 +4,13 @@ from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from eventsourcing.dataclasses import Decision, Immutable
-from eventsourcing.domain import StreamEvent
+from eventsourcing.domain import Streamed
 from eventsourcing.errors import ProgrammingError
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-    from eventsourcing.types import StreamEventProtocol
+    from eventsourcing.types import StreamedProtocol
 
 
 class Dog(Immutable):
@@ -25,18 +25,16 @@ class Dog(Immutable):
     class TrickAdded(Decision):
         trick: str
 
-    def trigger_event(
-        self, cls: type[Decision], **kwargs: Any
-    ) -> StreamEvent[Decision]:
-        return StreamEvent(
+    def trigger_decision(self, cls: type[Decision], **kwargs: Any) -> Streamed[Decision]:
+        return Streamed(
             decision=cls(**kwargs),
             stream_id=self.id,
             stream_position=self.version + 1,
         )
 
     @staticmethod
-    def register(name: str) -> tuple[Dog, StreamEvent[Decision]]:
-        event: StreamEvent[Decision] = StreamEvent(
+    def register(name: str) -> tuple[Dog, Streamed[Decision]]:
+        event: Streamed[Decision] = Streamed(
             decision=Dog.Registered(
                 name=name,
             ),
@@ -46,13 +44,13 @@ class Dog(Immutable):
         dog = Dog.mutate(event, None)
         return dog, event
 
-    def add_trick(self, trick: str) -> tuple[Dog, StreamEvent[Decision]]:
-        event = self.trigger_event(Dog.TrickAdded, trick=trick)
+    def add_trick(self, trick: str) -> tuple[Dog, Streamed[Decision]]:
+        event = self.trigger_decision(Dog.TrickAdded, trick=trick)
         dog = Dog.mutate(event, self)
         return dog, event
 
     @staticmethod
-    def mutate(event: StreamEventProtocol[Any], dog: Dog | None) -> Dog:
+    def mutate(event: StreamedProtocol[Any], dog: Dog | None) -> Dog:
         """Mutates aggregate with event."""
         match event.decision:
             case Dog.Registered(name=name):
@@ -78,7 +76,7 @@ class Dog(Immutable):
 
     @staticmethod
     def projector(
-        dog: Dog | None, events: Iterable[StreamEventProtocol[Decision]]
+        dog: Dog | None, events: Iterable[StreamedProtocol[Decision]]
     ) -> Dog | None:
         for event in events:
             dog = Dog.mutate(event, dog)

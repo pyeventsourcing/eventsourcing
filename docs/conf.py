@@ -143,6 +143,8 @@ autodoc_default_options = {
     "undoc-members": False,
 }
 
+autodoc_member_order = "bysource"
+
 autodoc_type_aliases = {
     "Projector": "eventsourcing.types.Projector",
     "Evolver": "eventsourcing.types.Evolver",

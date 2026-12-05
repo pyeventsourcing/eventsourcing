@@ -68,7 +68,7 @@ def test_trigger_aggregate_event(benchmark: BenchmarkFixture) -> None:
     a = A(a=1, b=2)
 
     def func() -> None:
-        a.trigger_event(A.Commanded, a=3, b=4)
+        a.trigger_decision(A.Commanded, a=3, b=4)
 
     benchmark(func)
 

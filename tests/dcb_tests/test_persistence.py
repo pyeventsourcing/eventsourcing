@@ -1,7 +1,7 @@
 from unittest import TestCase
 
 from eventsourcing.application import DcbRepository
-from eventsourcing.domain import EnduringObject, TaggedEvent
+from eventsourcing.domain import EnduringObject, Tagged
 from eventsourcing.msgspec.immutable import Decision
 from eventsourcing.msgspec.transcoder import Transcoder
 from eventsourcing.persistence.dcb import (
@@ -36,7 +36,7 @@ class TestEventStore(TestCase):
         class MyMsgspecDecision(Decision):
             a: int
 
-        event: TaggedEvent[Decision] = TaggedEvent(
+        event: Tagged[Decision] = Tagged(
             tags=["tag1", "tag2"],
             decision=MyMsgspecDecision(a=1),
         )
@@ -46,7 +46,7 @@ class TestEventStore(TestCase):
         self.assertEqual(len(copies), 1)
         copy = copies[0]
 
-        self.assertEqual(type(copy), TaggedEvent)
+        self.assertEqual(type(copy), Tagged)
         self.assertEqual(copy.tags, event.tags)
         self.assertEqual(copy.decision, event.decision)
         self.assertEqual(copy.event_id, event.event_id)

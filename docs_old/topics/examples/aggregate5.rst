@@ -23,7 +23,7 @@ return the events that they trigger.
 .. literalinclude:: ../../../examples/aggregate5/baseclasses.py
     :pyobject: Aggregate
 
-It defines a :func:`~examples.aggregate5.baseclasses.Aggregate.trigger_event` method, which can be called by
+It defines a :func:`~examples.aggregate5.baseclasses.Aggregate.trigger_decision` method, which can be called by
 aggregate command methods, and which does the common work of constructing an event object with an incremented
 version number and a new timestamp.
 

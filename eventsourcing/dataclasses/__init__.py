@@ -10,8 +10,8 @@ from eventsourcing.dataclasses.immutable import (
     Immutable,
     ImmutableAggregate,
     ImmutableAggregateSnapshot,
-    StreamEvent,
-    TaggedEvent,
+    Streamed,
+    Tagged,
 )
 from eventsourcing.dataclasses.mutable import (
     Aggregate,
@@ -46,7 +46,7 @@ __all__ = [
     "MutableAggregateSnapshot",
     "QuerySlice",
     "Selector",
-    "StreamEvent",
-    "TaggedEvent",
+    "Streamed",
+    "Tagged",
     "Transcoder",
 ]

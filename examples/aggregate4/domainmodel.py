@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, override
 from uuid import uuid4
 
-from eventsourcing.domain import StreamEvent
+from eventsourcing.domain import Streamed
 from examples.aggregate4.baseclasses import (
     Aggregate,
     TimestampedDecision,
@@ -27,7 +27,7 @@ class Dog(Aggregate):
 
     @classmethod
     def register(cls, name: str) -> Dog:
-        event = StreamEvent(
+        event = Streamed(
             decision=cls.Registered(
                 name=name,
             ),
@@ -40,10 +40,10 @@ class Dog(Aggregate):
         return dog
 
     def add_trick(self, trick: str) -> None:
-        self.trigger_event(self.TrickAdded, trick=trick)
+        self.trigger_decision(self.TrickAdded, trick=trick)
 
     @override
-    def apply_event(self, envelope: StreamEvent[Decision]) -> None:
+    def apply_event(self, envelope: Streamed[Decision]) -> None:
         match envelope.decision:
             case Dog.Registered(timestamp=timestamp, name=name):
                 self.id = envelope.stream_id

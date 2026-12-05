@@ -9,7 +9,7 @@ from eventsourcing.domain import (
 from eventsourcing.types import (
     SelectorProtocol,
     StateMutatorProtocol,
-    TaggedEventProtocol,
+    TaggedProtocol,
 )
 
 if TYPE_CHECKING:
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 def selector_matches[TDecision](
     selector: SelectorProtocol[TDecision],
-    event: TaggedEventProtocol[TDecision],
+    event: TaggedProtocol[TDecision],
 ) -> bool:
     """
     Implements DCB selection semantics for a single Selector.
@@ -36,7 +36,7 @@ def selector_matches[TDecision](
 
 def boundary_matches[TDecision](
     boundary: SelectorProtocol[TDecision] | Sequence[SelectorProtocol[TDecision]],
-    event: TaggedEventProtocol[TDecision],
+    event: TaggedProtocol[TDecision],
 ) -> bool:
     """
     Implements DCB selection semantics for a consistency boundary.
@@ -52,8 +52,8 @@ def boundary_matches[TDecision](
 class Then[TSlice: CommandSlice[Any] | QuerySlice[Any], TDecision]:
     def __init__(
         self,
-        expected: Sequence[TaggedEventProtocol[TDecision]],
-        collected: Sequence[TaggedEventProtocol[TDecision]],
+        expected: Sequence[TaggedProtocol[TDecision]],
+        collected: Sequence[TaggedProtocol[TDecision]],
         slice_: TSlice,
     ):
         self.expected = list(expected)
@@ -95,7 +95,7 @@ class When[TSlice: CommandSlice[Any] | QuerySlice[Any]]:
 
         if isinstance(self.slice, CommandSlice):
             self.slice.execute()
-        self.collected = list(self.slice.collect_events())
+        self.collected = list(self.slice.collect_new_envelopes())
 
     def then(
         self,

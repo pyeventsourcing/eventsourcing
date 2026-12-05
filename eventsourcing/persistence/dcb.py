@@ -6,7 +6,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Self, override
 
-from eventsourcing.domain import TaggedEvent
+from eventsourcing.domain import Tagged
 from eventsourcing.errors import ProgrammingError
 from eventsourcing.metadata import null_metadata_in_context
 from eventsourcing.persistence.common import (
@@ -15,7 +15,7 @@ from eventsourcing.persistence.common import (
     ShutDown,
     TrackingRecorder,
 )
-from eventsourcing.types import SelectorProtocol, TaggedEventProtocol
+from eventsourcing.types import SelectorProtocol, TaggedProtocol
 from eventsourcing.utils import Environment, get_topic, resolve_topic
 
 if TYPE_CHECKING:
@@ -216,7 +216,7 @@ class TaggedEventMapper[TDecision]:
         self.compressor = compressor
         self.cipher = cipher
 
-    def to_dcb_event(self, event: TaggedEventProtocol[TDecision]) -> DcbEvent:
+    def to_dcb_event(self, event: TaggedProtocol[TDecision]) -> DcbEvent:
         data = self.transcoder.encode(event.decision)
         if self.compressor:
             data = self.compressor.compress(data)
@@ -230,13 +230,13 @@ class TaggedEventMapper[TDecision]:
             metadata=event.metadata,
         )
 
-    def to_tagged_event(self, event: DcbEvent) -> TaggedEvent[TDecision]:
+    def to_tagged_event(self, event: DcbEvent) -> Tagged[TDecision]:
         data = event.data
         if self.cipher:
             data = self.cipher.decrypt(data)
         if self.compressor:
             data = self.compressor.decompress(data)
-        return TaggedEvent(
+        return Tagged(
             tags=event.tags,
             decision=self.transcoder.decode(data, resolve_topic(event.type)),
             event_id=event.event_id,
@@ -251,7 +251,7 @@ class DcbEventStore[TDecision]:
 
     def append(
         self,
-        events: Sequence[TaggedEventProtocol[TDecision]],
+        events: Sequence[TaggedProtocol[TDecision]],
         cb: (
             SelectorProtocol[TDecision] | Sequence[SelectorProtocol[TDecision]] | None
         ) = None,
@@ -307,7 +307,7 @@ class DcbEventStore[TDecision]:
         )
 
 
-class DcbEventStoreReadResponse[TDecision](Iterator[TaggedEventProtocol[TDecision]]):
+class DcbEventStoreReadResponse[TDecision](Iterator[TaggedProtocol[TDecision]]):
     def __init__(
         self,
         dcb_read_response: DcbReadResponse,
@@ -321,7 +321,7 @@ class DcbEventStoreReadResponse[TDecision](Iterator[TaggedEventProtocol[TDecisio
         return self._dcb_read_response.head
 
     @override
-    def __next__(self) -> TaggedEventProtocol[TDecision]:
+    def __next__(self) -> TaggedProtocol[TDecision]:
         dcb_sequenced_event = self._dcb_read_response.__next__()
         with null_metadata_in_context():
             return self._mapper.to_tagged_event(dcb_sequenced_event.event)

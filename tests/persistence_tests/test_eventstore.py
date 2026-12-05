@@ -1,7 +1,7 @@
 from decimal import Decimal
 from unittest.case import TestCase
 
-from eventsourcing.domain import StreamEvent
+from eventsourcing.domain import Streamed
 from eventsourcing.persistence.streams import EventStore, StreamEventMapper
 from eventsourcing.pydantic.immutable import Decision
 from eventsourcing.pydantic.transcoder import Transcoder
@@ -23,7 +23,7 @@ class TestEventStore(TestCase):
         account.append_transaction(Decimal("30.00"))
 
         # Collect pending events.
-        pending = account.collect_events()
+        pending = account.collect_new_envelopes()
 
         # Construct event store.
         recorder = SQLiteAggregateRecorder(SQLiteDatastore(":memory:"))
@@ -48,7 +48,7 @@ class TestEventStore(TestCase):
             BankAccountWithPydantic
         )
         for event in events:
-            assert isinstance(event, StreamEvent)
+            assert isinstance(event, Streamed)
             assert isinstance(event.decision, Decision)
             copy = event.mutate(copy)
 

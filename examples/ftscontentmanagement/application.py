@@ -7,25 +7,23 @@ from examples.contentmanagement.domainmodel import Page
 from examples.ftscontentmanagement.persistence import AbstractFtsRecorder, PageInfo
 
 if TYPE_CHECKING:
-    from eventsourcing.domain import StreamEvent
+    from eventsourcing.domain import Streamed
     from eventsourcing.pydantic import Decision
-    from eventsourcing.types import EventCollectorProtocol
+    from eventsourcing.types import CollectorProtocol
 
 
 class FtsContentManagement(ContentManagement):
     @override
     def save(
         self,
-        *objs: EventCollectorProtocol[StreamEvent[Decision]]
-        | StreamEvent[Decision]
-        | None,
+        *objs: CollectorProtocol[Streamed[Decision]] | Streamed[Decision] | None,
         **kwargs: Any,
     ) -> int | None:
         insert_pages: list[PageInfo] = []
         update_pages: list[PageInfo] = []
         for obj in objs:
             if isinstance(obj, Page):
-                if obj.version == len(obj.new_decisions):
+                if obj.version == len(obj.new_envelopes):
                     insert_pages.append(PageInfo(obj.id, obj.slug, obj.title, obj.body))
                 else:
                     update_pages.append(PageInfo(obj.id, obj.slug, obj.title, obj.body))

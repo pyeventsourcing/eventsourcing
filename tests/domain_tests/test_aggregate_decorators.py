@@ -1570,7 +1570,7 @@
 #         self.assertIsInstance(order.pickedup_at, datetime)
 #
 #         # Check the events determine the state correctly.
-#         pending_events = order.collect_events()
+#         pending_events = order.collect_new_envelopes()
 #         copy = Order.__new__(Order)
 #         for e in pending_events:
 #             copy = e.mutate(copy)

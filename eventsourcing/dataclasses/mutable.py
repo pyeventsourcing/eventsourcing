@@ -6,7 +6,7 @@ from eventsourcing import domain
 from eventsourcing.dataclasses.immutable import (
     Decision,
     Immutable,
-    StreamEvent,
+    Streamed,
 )
 
 
@@ -14,15 +14,15 @@ class MutableAggregateSnapshot(Decision):
     state: Any
 
     @classmethod
-    def take(cls, aggregate: Aggregate) -> StreamEvent:
+    def take(cls, aggregate: Aggregate) -> Streamed:
         type_of_snapshot_state = get_type_hints(cls)["state"]
         aggregate_state = dict(aggregate.__dict__)
-        aggregate_state.pop("new_decisions")
+        aggregate_state.pop("new_envelopes")
         aggregate_id = aggregate_state.pop("id")
         aggregate_version = aggregate_state.pop("version")
         snapshot_state = type_of_snapshot_state(**aggregate_state)
         decision = cls(state=snapshot_state)
-        return StreamEvent(
+        return Streamed(
             decision=decision,
             stream_id=aggregate_id,
             stream_position=aggregate_version,

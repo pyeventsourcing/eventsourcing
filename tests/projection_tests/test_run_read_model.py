@@ -80,7 +80,7 @@ class TestEventProcessor(TestCase):
                     timeout=0.1,
                 )
 
-            aggregate.trigger_event(SpannerThrown, student_id=aggregate.id)
+            aggregate.trigger_decision(SpannerThrown, student_id=aggregate.id)
             p.upstream.save(aggregate)
 
             with self.assertRaises(SpannerThrownError):
@@ -92,7 +92,7 @@ class TestEventProcessor(TestCase):
         ).process(AggregatesApplication(env=self.env))
 
         aggregate = StudentAggregate(student_id=str(uuid4()))
-        aggregate.trigger_event(SpannerThrown, student_id=aggregate.id)
+        aggregate.trigger_decision(SpannerThrown, student_id=aggregate.id)
         p.upstream.save(aggregate)
 
         with self.assertRaises(SpannerThrownError):

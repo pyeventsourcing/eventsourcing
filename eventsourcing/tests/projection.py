@@ -10,7 +10,7 @@ from eventsourcing.application import (
     ProcessingEvent,
 )
 from eventsourcing.decorator import triggers
-from eventsourcing.domain import EventEnvelope, Perspective
+from eventsourcing.domain import Envelope, Perspective
 from eventsourcing.errors import IntegrityError
 from eventsourcing.metadata import metadata, put_metadata_in_context
 from eventsourcing.msgspec import (
@@ -36,9 +36,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from eventsourcing.types import (
-        EventEnvelopeProtocol,
-        StreamEventProtocol,
-        TaggedEventProtocol,
+        EnvelopeProtocol,
+        StreamedProtocol,
+        TaggedProtocol,
     )
 
 
@@ -159,7 +159,7 @@ class StudentAggregate(Aggregate):
         pass
 
     @override
-    def trigger_event[**P](
+    def trigger_decision[**P](
         self,
         decision_cls: Callable[P, Decision],
         *args: P.args,
@@ -167,7 +167,7 @@ class StudentAggregate(Aggregate):
     ) -> None:
         if "student_id" not in kwargs:
             kwargs["student_id"] = self.id
-        super().trigger_event(decision_cls, *args, **kwargs)
+        super().trigger_decision(decision_cls, *args, **kwargs)
 
 
 # Define a perspective.
@@ -184,7 +184,7 @@ class StudentEntity(EnduringObject):
 
 
 class StudentAnalyticsReadModelPolicy(
-    TrackingReadModelPolicy[EventEnvelope[Decision], StudentAnalyticsReadModel]
+    TrackingReadModelPolicy[Envelope[Decision], StudentAnalyticsReadModel]
 ):
     read_model_name = "eventcounters"
     topics: ClassVar[Sequence[str]] = (
@@ -194,9 +194,7 @@ class StudentAnalyticsReadModelPolicy(
     )
 
     @override
-    def process_event(
-        self, envelope: EventEnvelope[Decision], tracking: Tracking
-    ) -> None:
+    def process_event(self, envelope: Envelope[Decision], tracking: Tracking) -> None:
         match envelope.decision:
             case StudentRegistered():
                 self.read_model.incr_student_registered_counter(tracking)
@@ -267,7 +265,7 @@ class AggregatesToReadModelTestCase[TReadModel: StudentAnalyticsReadModel](
         ):
             # Write some events.
             aggregate = StudentAggregate(student_id=str(uuid4()))
-            aggregate.trigger_event(SpannerThrown, student_id=aggregate.id)
+            aggregate.trigger_decision(SpannerThrown, student_id=aggregate.id)
             notification_id = p.upstream.save(aggregate)
 
             # Projection runner terminates with projection error.
@@ -307,7 +305,7 @@ class DcbToReadModelTestCase(TestCase, ABC):
             student = StudentEntity()
             student.change_name()
             student.change_name()
-            self.assertEqual(3, len(student.new_decisions))
+            self.assertEqual(3, len(student.new_envelopes))
             position = p.upstream.repository.save(student)
 
             # Wait for the events to be processed.
@@ -338,7 +336,7 @@ class DcbToReadModelTestCase(TestCase, ABC):
             # Write some events.
             student = StudentEntity()
             student.change_name()
-            student.trigger_event(SpannerThrown, student_id=student.id)
+            student.trigger_decision(SpannerThrown, student_id=student.id)
             position = p.upstream.repository.save(student)
 
             # Runner terminates with projection error.
@@ -381,7 +379,7 @@ class CounterAggregatesReadModel(AggregatesReadModelPolicy[Decision]):
     @override
     def policy(
         self,
-        envelope: EventEnvelopeProtocol[Any],
+        envelope: EnvelopeProtocol[Any],
         processing_event: ProcessingEvent[Decision],
     ) -> None:
         if isinstance(
@@ -396,7 +394,7 @@ class CounterAggregatesReadModel(AggregatesReadModelPolicy[Decision]):
             except AggregateNotFoundError:
                 counter = CounterAggregate(name=topic)
             counter.increment()
-            processing_event.collect_events(counter)
+            processing_event.collect_new_envelopes(counter)
 
     def get_count(self, domain_event_class: type[Any]) -> int:
         topic = get_topic(domain_event_class)
@@ -458,7 +456,7 @@ class AggregatesToAggregatesTestCase(TestCase):
             self.assertEqual(1, p.downstream.get_count(StudentNameChanged))
 
             # Check the correlation and causation IDs.
-            original_events: dict[str, StreamEventProtocol[Decision]] = {}
+            original_events: dict[str, StreamedProtocol[Decision]] = {}
             for notification in p.upstream.notification_log.select(
                 start=app_max_id,
                 limit=10,
@@ -510,9 +508,7 @@ class CounterEntity(EnduringObject, continuity_id_name="counter_id"):
 class EventCountingDcbReadModel(DcbReadModelPolicy):
     read_model_name: ClassVar[str] = "counters"
 
-    def policy(
-        self, envelope: EventEnvelopeProtocol[Any]
-    ) -> Perspective[Decision] | None:
+    def policy(self, envelope: EnvelopeProtocol[Any]) -> Perspective[Decision] | None:
         match decision := envelope.decision:
             case CounterEntity.Created() | CounterEntity.Incremented():
                 pass
@@ -601,7 +597,7 @@ class DcbToDcbReadModelTestCase(TestCase):
             self.assertEqual(1, downstream.get_count(StudentNameChanged))
 
             # Check the correlation and causation IDs.
-            original_events: dict[str, TaggedEventProtocol[Decision]] = {}
+            original_events: dict[str, TaggedProtocol[Decision]] = {}
             for tagged_event in upstream.events.read(
                 after=upstream_head,
                 limit=10,
@@ -684,7 +680,7 @@ class DcbToDcbReadModelTestCase(TestCase):
             self.assertEqual(1, policy.get_count(StudentNameChanged))
 
             # Check the correlation and causation IDs.
-            original_events: dict[str, TaggedEventProtocol[Decision]] = {}
+            original_events: dict[str, TaggedProtocol[Decision]] = {}
             for tagged_event in app.events.read(after=head):
                 if not isinstance(
                     tagged_event.decision,

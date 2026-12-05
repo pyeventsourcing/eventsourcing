@@ -7,7 +7,7 @@ from uuid import uuid4
 from pydantic import Field
 
 from eventsourcing.domain import (
-    StreamEvent,
+    Streamed,
     projector,
 )
 from eventsourcing.errors import ProgrammingError
@@ -19,7 +19,7 @@ from eventsourcing.pydantic import (
 from eventsourcing.timestamp import datetime_now_with_tzinfo
 
 if TYPE_CHECKING:
-    from eventsourcing.types import StreamEventProtocol
+    from eventsourcing.types import StreamedProtocol
 
 
 class Trick(Immutable):
@@ -48,8 +48,8 @@ class TrickAdded(TimestampedDecision):
     trick: Trick
 
 
-def register_dog(name: str) -> StreamEvent[Decision]:
-    return StreamEvent(
+def register_dog(name: str) -> Streamed[Decision]:
+    return Streamed(
         decision=DogRegistered(
             name=name,
         ),
@@ -58,8 +58,8 @@ def register_dog(name: str) -> StreamEvent[Decision]:
     )
 
 
-def add_trick(dog: Dog, trick: Trick) -> StreamEvent[Decision]:
-    return StreamEvent(
+def add_trick(dog: Dog, trick: Trick) -> Streamed[Decision]:
+    return Streamed(
         decision=TrickAdded(
             trick=trick,
         ),
@@ -69,7 +69,7 @@ def add_trick(dog: Dog, trick: Trick) -> StreamEvent[Decision]:
 
 
 @projector
-def evolve_dog(dog: Dog | None, envelope: StreamEventProtocol[Decision]) -> Dog | None:
+def evolve_dog(dog: Dog | None, envelope: StreamedProtocol[Decision]) -> Dog | None:
     """Mutates aggregate with event."""
     match envelope.decision:
         case DogRegistered(name=name, timestamp=timestamp):

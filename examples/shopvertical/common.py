@@ -8,10 +8,10 @@ from eventsourcing.pydantic import AggregatesApplication, Immutable
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from eventsourcing.domain import StreamEvent
+    from eventsourcing.domain import Streamed
     from eventsourcing.pydantic import Decision
 
-    type Events = Sequence[StreamEvent[Decision]]
+    type Events = Sequence[Streamed[Decision]]
 
 
 class Command(Immutable, ABC):

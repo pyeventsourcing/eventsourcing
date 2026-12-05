@@ -202,7 +202,7 @@ class RegisterDog(CommandSlice):
     # 4. Decider implemented with command-pattern execute() method.
     def execute(self) -> None:
         assert not self.was_registered
-        self.trigger_event(
+        self.trigger_decision(
             DogRegistered,
             [self.dog_id],
             dog_id=self.dog_id,
@@ -230,7 +230,7 @@ class AddTrick(CommandSlice):
     # 4. Decider implemented with command-pattern execute() method.
     def execute(self) -> None:
         assert self.was_registered
-        self.trigger_event(
+        self.trigger_decision(
             TrickAdded,
             [self.dog_id],
             dog_id=self.dog_id,

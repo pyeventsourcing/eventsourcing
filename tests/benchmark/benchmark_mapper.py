@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 
 from eventsourcing import dataclasses, msgspec, pydantic
-from eventsourcing.domain import StreamEvent
+from eventsourcing.domain import Streamed
 from eventsourcing.persistence.streams import StreamEventMapper
 
 if TYPE_CHECKING:
@@ -22,7 +22,7 @@ def test_encode_with_dataclasstranscoder(benchmark: BenchmarkFixture) -> None:
         c: float
         d: Decimal
 
-    obj = StreamEvent(
+    obj = Streamed(
         stream_id=str(uuid4()),
         stream_position=1,
         decision=MyObj(
@@ -50,7 +50,7 @@ def test_decode_with_jsontranscoder(benchmark: BenchmarkFixture) -> None:
         c: float
         d: Decimal
 
-    obj = StreamEvent(
+    obj = Streamed(
         stream_id=str(uuid4()),
         stream_position=1,
         decision=MyObj(
@@ -80,7 +80,7 @@ def test_encode_with_pydantic(benchmark: BenchmarkFixture) -> None:
         c: float
         d: Decimal
 
-    obj = StreamEvent(
+    obj = Streamed(
         stream_id=str(uuid4()),
         stream_position=1,
         decision=MyObj(
@@ -107,7 +107,7 @@ def test_decode_with_pydantic(benchmark: BenchmarkFixture) -> None:
         c: float
         d: Decimal
 
-    obj = StreamEvent(
+    obj = Streamed(
         stream_id=str(uuid4()),
         stream_position=1,
         decision=MyObj(
@@ -136,7 +136,7 @@ def test_encode_with_msgspec(benchmark: BenchmarkFixture) -> None:
         c: float
         d: Decimal
 
-    obj = StreamEvent(
+    obj = Streamed(
         stream_id=str(uuid4()),
         stream_position=1,
         decision=MyObj(
@@ -163,7 +163,7 @@ def test_decode_with_msgspec(benchmark: BenchmarkFixture) -> None:
         c: float
         d: Decimal
 
-    obj = StreamEvent(
+    obj = Streamed(
         stream_id=str(uuid4()),
         stream_position=1,
         decision=MyObj(

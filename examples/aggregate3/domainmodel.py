@@ -24,11 +24,11 @@ class Dog(Aggregate):
     @classmethod
     def register(cls, name: str) -> Dog:
         dog = Dog._create()
-        dog.trigger_event(cls.Registered, name=name)
+        dog.trigger_decision(cls.Registered, name=name)
         return dog
 
     def add_trick(self, trick: str) -> None:
-        self.trigger_event(self.TrickAdded, trick=trick)
+        self.trigger_decision(self.TrickAdded, trick=trick)
 
     def apply(self, decision: Event) -> None:
         """Applies event to aggregate."""

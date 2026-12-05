@@ -10,11 +10,11 @@ from eventsourcing.pydantic import Aggregate, Decision
 from eventsourcing.tests.bank_account_with_pydantic import BankAccountWithPydantic
 
 if TYPE_CHECKING:
-    from eventsourcing.types import StreamEventProtocol
+    from eventsourcing.types import StreamedProtocol
 
 
 def policy(
-    envelope: StreamEventProtocol[Decision],
+    envelope: StreamedProtocol[Decision],
     processing_event: ProcessingEvent[Decision],
 ) -> None:
     match envelope.decision:
@@ -26,7 +26,7 @@ def policy(
                 subject="Your New Account",
                 message=f"Dear {full_name}",
             )
-            processing_event.collect_events(notification)
+            processing_event.collect_new_envelopes(notification)
 
 
 class TestProcessingPolicy(TestCase):
@@ -36,7 +36,7 @@ class TestProcessingPolicy(TestCase):
             full_name="Alice",
             email_address="alice@example.com",
         )
-        events = account.collect_events()
+        events = account.collect_new_envelopes()
         created_event = events[0]
 
         processing_event = ProcessingEvent[Decision](

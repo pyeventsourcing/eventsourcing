@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import cast
 from unittest import TestCase
 
-from eventsourcing.domain import Selector, TaggedEvent
+from eventsourcing.domain import Selector, Tagged
 from examples.dcb_enrolment_with_enduring_objects.application import (
     Course,
     CourseRegistered,
@@ -27,11 +27,11 @@ class TestEnduringObjects(TestCase):
         self.assertEqual(3, student.max_courses)
 
         # Collect events.
-        new_events = student.collect_events()
+        new_events = student.collect_new_envelopes()
         self.assertEqual(len(new_events), 1)
 
         # Check the event type and attributes.
-        new_event1 = cast(TaggedEvent[StudentRegistered], new_events[0])
+        new_event1 = cast(Tagged[StudentRegistered], new_events[0])
         self.assertIsInstance(new_event1.decision, StudentRegistered)
         self.assertEqual(new_event1.decision.student_id, student.id)
 
@@ -55,11 +55,11 @@ class TestEnduringObjects(TestCase):
         self.assertEqual(student.name, "Maxine")
 
         # Collect events.
-        new_events = student.collect_events()
+        new_events = student.collect_new_envelopes()
         self.assertEqual(len(new_events), 1)
 
         # Check the event type and attributes.
-        new_event2 = cast(TaggedEvent[StudentNameUpdated], new_events[0])
+        new_event2 = cast(Tagged[StudentNameUpdated], new_events[0])
         self.assertIsInstance(new_event2.decision, StudentNameUpdated)
         self.assertEqual(new_event2.decision.name, "Maxine")
 
@@ -85,11 +85,11 @@ class TestEnduringObjects(TestCase):
         self.assertEqual(4, course.places)
 
         # Collect events.
-        new_events = course.collect_events()
+        new_events = course.collect_new_envelopes()
         self.assertEqual(len(new_events), 1)
 
         # Check the event type and attributes.
-        new_event = cast(TaggedEvent[CourseRegistered], new_events[0])
+        new_event = cast(Tagged[CourseRegistered], new_events[0])
         self.assertIsInstance(new_event.decision, CourseRegistered)
         self.assertEqual(new_event.decision.course_id, course.id)
 

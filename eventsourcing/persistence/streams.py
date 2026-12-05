@@ -7,7 +7,7 @@ from threading import Event, Thread
 from typing import TYPE_CHECKING, Any, Self, get_origin, override
 
 from eventsourcing.common import WorksWithDecisions
-from eventsourcing.domain import NIL_UUID, StreamEvent
+from eventsourcing.domain import NIL_UUID, Streamed
 from eventsourcing.errors import MapperDeserialisationError, ProgrammingError
 from eventsourcing.metadata import null_metadata_in_context
 from eventsourcing.persistence.common import (
@@ -20,7 +20,7 @@ from eventsourcing.persistence.common import (
     TrackingRecorder,
     Transcoder,
 )
-from eventsourcing.types import EventEnvelopeProtocol
+from eventsourcing.types import EnvelopeProtocol
 from eventsourcing.utils import Environment, get_topic, resolve_topic, strtobool
 
 if TYPE_CHECKING:
@@ -126,7 +126,7 @@ class ProcessRecorder(TrackingRecorder, ApplicationRecorder, ABC):
 
 
 @dataclass(frozen=True)
-class Recording[TEnvelope: EventEnvelopeProtocol[Any]]:
+class Recording[TEnvelope: EnvelopeProtocol[Any]]:
     """Represents the recording of a domain event."""
 
     domain_event: TEnvelope
@@ -138,7 +138,7 @@ class EventStore[TDecision]:
 
     def __init__(
         self,
-        mapper: Mapper[StreamEvent[TDecision], TDecision],
+        mapper: Mapper[Streamed[TDecision], TDecision],
         recorder: AggregateRecorder,
     ):
         self.mapper = mapper
@@ -146,7 +146,7 @@ class EventStore[TDecision]:
 
     def put(
         self,
-        domain_events: Sequence[StreamEvent[TDecision]],
+        domain_events: Sequence[Streamed[TDecision]],
         **kwargs: Any,
     ) -> int | None:
         """Stores domain events in aggregate sequence."""
@@ -161,7 +161,7 @@ class EventStore[TDecision]:
         lte: int | None = None,
         desc: bool = False,
         limit: int | None = None,
-    ) -> Iterator[StreamEvent[TDecision]]:
+    ) -> Iterator[Streamed[TDecision]]:
         """Retrieves domain events from aggregate sequence."""
         with null_metadata_in_context():
             return map(
@@ -223,7 +223,7 @@ class InfrastructureFactory[TTrackingRecorder: TrackingRecorder](
 
     def event_store[TDecision](
         self,
-        mapper: Mapper[StreamEvent[TDecision], TDecision] | None = None,
+        mapper: Mapper[Streamed[TDecision], TDecision] | None = None,
         recorder: AggregateRecorder | None = None,
     ) -> EventStore[TDecision]:
         """Constructs an event store."""
@@ -404,7 +404,7 @@ class ListenNotifyApplicationRecorderSubscription[
                 break
 
 
-class Mapper[TEnvelope: EventEnvelopeProtocol[Any], TDecision](
+class Mapper[TEnvelope: EnvelopeProtocol[Any], TDecision](
     WorksWithDecisions[TDecision], ABC
 ):
     """
@@ -431,9 +431,9 @@ class Mapper[TEnvelope: EventEnvelopeProtocol[Any], TDecision](
         """Converts the given :class:`StoredEvent` to a domain event object."""
 
 
-class StreamEventMapper[TDecision](Mapper[StreamEvent[TDecision], TDecision]):
+class StreamEventMapper[TDecision](Mapper[Streamed[TDecision], TDecision]):
     @override
-    def to_stored_event(self, domain_event: StreamEvent[TDecision]) -> StoredEvent:
+    def to_stored_event(self, domain_event: Streamed[TDecision]) -> StoredEvent:
         topic = get_topic(type(domain_event.decision))
         stored_state = self.transcoder.encode(domain_event.decision)
         if self.compressor:
@@ -450,7 +450,7 @@ class StreamEventMapper[TDecision](Mapper[StreamEvent[TDecision], TDecision]):
         )
 
     @override
-    def to_domain_event(self, stored_event: StoredEvent) -> StreamEvent[TDecision]:
+    def to_domain_event(self, stored_event: StoredEvent) -> Streamed[TDecision]:
         stored_state = stored_event.state
         try:
             if self.cipher:
@@ -468,7 +468,7 @@ class StreamEventMapper[TDecision](Mapper[StreamEvent[TDecision], TDecision]):
             )
             raise MapperDeserialisationError(msg) from e
         else:
-            return StreamEvent(
+            return Streamed(
                 decision=decision,
                 event_id=stored_event.event_id,
                 metadata=stored_event.metadata,

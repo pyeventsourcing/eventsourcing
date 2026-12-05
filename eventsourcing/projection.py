@@ -21,7 +21,7 @@ from eventsourcing.errors import WaitInterruptedError
 from eventsourcing.metadata import put_metadata_in_context
 from eventsourcing.persistence.common import ClosingContextManager
 from eventsourcing.persistence.streams import InfrastructureFactory
-from eventsourcing.types import EventEnvelopeProtocol
+from eventsourcing.types import EnvelopeProtocol
 from eventsourcing.utils import Environment, EnvType
 
 if TYPE_CHECKING:
@@ -34,7 +34,7 @@ if TYPE_CHECKING:
     )
 
 
-class EventProcessingPolicy[TUpstreamEnvelope: EventEnvelopeProtocol[Any]](
+class EventProcessingPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
     ClosingContextManager, ABC
 ):
     topics: ClassVar[Sequence[str]] = ()
@@ -70,7 +70,7 @@ class EventProcessingPolicy[TUpstreamEnvelope: EventEnvelopeProtocol[Any]](
         return metadata
 
 
-class ReadModelPolicy[TEvent: EventEnvelopeProtocol[Any], TReadModel](
+class ReadModelPolicy[TEvent: EnvelopeProtocol[Any], TReadModel](
     EventProcessingPolicy[TEvent], ABC
 ):
     read_model_name: ClassVar[str] = ""
@@ -103,9 +103,9 @@ class ReadModelPolicy[TEvent: EventEnvelopeProtocol[Any], TReadModel](
         return self._read_model
 
 
-class TrackingReadModelPolicy[
-    TEvent: EventEnvelopeProtocol[Any], TReadModel: TrackingRecorder
-](ReadModelPolicy[TEvent, TReadModel], ABC):
+class TrackingReadModelPolicy[TEvent: EnvelopeProtocol[Any], TReadModel: TrackingRecorder](
+    ReadModelPolicy[TEvent, TReadModel], ABC
+):
     @classmethod
     def construct(
         cls,
@@ -160,7 +160,7 @@ class TrackingReadModelPolicy[
 
 
 class DcbReadModelPolicy[TDecision, TApplication: DcbApplication[Any]](
-    ReadModelPolicy[EventEnvelopeProtocol[Any], TApplication]
+    ReadModelPolicy[EnvelopeProtocol[Any], TApplication]
 ):
     application_class: type[TApplication] | None = None
 
@@ -210,9 +210,7 @@ class DcbReadModelPolicy[TDecision, TApplication: DcbApplication[Any]](
         return self.process(upstream=self.app)
 
     @final
-    def process_event(
-        self, envelope: EventEnvelopeProtocol[Any], tracking: Tracking
-    ) -> None:
+    def process_event(self, envelope: EnvelopeProtocol[Any], tracking: Tracking) -> None:
         """
         Calls :func:`~eventsourcing.projection.DcbReadModelPolicy.policy`
         method with the given domain event, and saves the returned
@@ -226,7 +224,7 @@ class DcbReadModelPolicy[TDecision, TApplication: DcbApplication[Any]](
     @abstractmethod
     def policy(
         self,
-        envelope: EventEnvelopeProtocol[Any],
+        envelope: EnvelopeProtocol[Any],
     ) -> Perspective[TDecision] | None:
         """Abstract domain event processing policy method.
 
@@ -237,7 +235,7 @@ class DcbReadModelPolicy[TDecision, TApplication: DcbApplication[Any]](
 
 class AggregatesReadModelPolicy[
     TDecision, TApplication: AggregatesApplication[Any, Any]
-](ReadModelPolicy[EventEnvelopeProtocol[Any], TApplication]):
+](ReadModelPolicy[EnvelopeProtocol[Any], TApplication]):
     application_class: type[TApplication] | None = None
 
     @property
@@ -286,9 +284,7 @@ class AggregatesReadModelPolicy[
         return self.process(upstream=self.app)
 
     @override
-    def process_event(
-        self, envelope: EventEnvelopeProtocol[Any], tracking: Tracking
-    ) -> None:
+    def process_event(self, envelope: EnvelopeProtocol[Any], tracking: Tracking) -> None:
         """
         Calls :func:`~eventsourcing.projection.AggregatesReadModelPolicy.policy`
         method with the given event envelope and a new
@@ -310,13 +306,13 @@ class AggregatesReadModelPolicy[
     @abstractmethod
     def policy(
         self,
-        envelope: EventEnvelopeProtocol[Any],
+        envelope: EnvelopeProtocol[Any],
         processing_event: ProcessingEvent[TDecision],
     ) -> None:
         """Abstract domain event processing policy method. Must be
         implemented by event processing applications. When
         processing the given domain event, event processing
-        applications must use the :func:`~ProcessingEvent.collect_events`
+        applications must use the :func:`~ProcessingEvent.collect_new_envelopes`
         method of the given :py:class:`~ProcessingEvent` object (not
         the application's :func:`~eventsourcing.application.AggregatesApplication.save`
         method) so that the new domain events will be recorded atomically
@@ -413,7 +409,7 @@ class EventProcessor[
 
     @staticmethod
     def _event_processing_loop(
-        subscription: AbstractApplicationSubscription[EventEnvelopeProtocol[Any]],
+        subscription: AbstractApplicationSubscription[EnvelopeProtocol[Any]],
         policy: EventProcessingPolicy[Any],
         is_stopping: threading.Event,
         event_processor: weakref.ReferenceType[Any],

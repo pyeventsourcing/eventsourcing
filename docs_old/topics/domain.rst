@@ -696,7 +696,7 @@ can be used by subclasses:
 * the "private" class method :func:`~eventsourcing.domain.BaseAggregate._create`
   will create new event-sourced aggregate objects by triggering a "created" event;
 
-* the object method :func:`~eventsourcing.domain.BaseAggregate.trigger_event`
+* the object method :func:`~eventsourcing.domain.BaseAggregate.trigger_decision`
   can be used to trigger subsequent events; and
 
 * the object method :func:`~eventsourcing.domain.BaseAggregate.collect_events`
@@ -848,12 +848,12 @@ Triggering subsequent events
 ----------------------------
 
 An :class:`~eventsourcing.domain.Aggregate` has a method
-:func:`~eventsourcing.domain.Aggregate.trigger_event` which can be called
+:func:`~eventsourcing.domain.Aggregate.trigger_decision` which can be called
 to create a subsequent aggregate event object.
 
 .. code-block:: python
 
-    aggregate.trigger_event(Aggregate.Event)
+    aggregate.trigger_decision(Aggregate.Event)
 
 
 This method can be called by the command methods of an aggregate to
@@ -872,7 +872,7 @@ the state of the aggregate, since the state of the aggregate is a function of th
 events, and the function is another fact that also contributes to determining the
 state of the aggregate.
 
-The :func:`~eventsourcing.domain.Aggregate.trigger_event` method has a required
+The :func:`~eventsourcing.domain.Aggregate.trigger_decision` method has a required
 positional argument ``event_class``. The value of this argument determines the type
 of event object that will be "triggered". The event class should derive from the
 :class:`~eventsourcing.domain.StreamEvent` discussed :ref:`above <Aggregate events>`,
@@ -885,25 +885,25 @@ The class name describes what was decided by the command method, such as "Done",
 "Closed", names that are meaningful in your domain, expressing and helping to constitute
 your project's ubiquitous language.
 
-The :func:`~eventsourcing.domain.Aggregate.trigger_event` method also accepts variable
+The :func:`~eventsourcing.domain.Aggregate.trigger_decision` method also accepts variable
 keyword-only arguments ``**kwargs`` which will also be used to construct the aggregate event
 object. As with the :func:`~eventsourcing.domain.Aggregate._create` method described above, the
 event object will be constructed with these arguments, and so any extra arguments must
 be matched by the attributes of the event class. For example, in the
 :ref:`example <Aggregate simple example>` below, the ``add_trick()`` command
-calls :func:`~eventsourcing.domain.Aggregate.trigger_event` with a ``trick`` keyword
+calls :func:`~eventsourcing.domain.Aggregate.trigger_decision` with a ``trick`` keyword
 that matches the ``trick`` attribute on the ``TrickAdded`` event class.
 
 As discussed :ref:`above <Domain events>`, the arguments needed when constructing any
 domain event are :py:attr:`~eventsourcing.domain.DomainEvent.stream_id`,
 :py:attr:`~eventsourcing.domain.DomainEvent.stream_position`, and
 :py:attr:`~eventsourcing.domain.DomainEvent.event_id`.
-The :func:`~eventsourcing.domain.Aggregate.trigger_event` method uses the :py:attr:`~eventsourcing.domain.Aggregate.id` attribute
+The :func:`~eventsourcing.domain.Aggregate.trigger_decision` method uses the :py:attr:`~eventsourcing.domain.Aggregate.id` attribute
 of the aggregate as the :py:attr:`~eventsourcing.domain.DomainEvent.stream_id` of the new
 aggregate event. The :py:attr:`~eventsourcing.domain.DomainEvent.stream_position` of the
 new aggregate event is calculated by adding ``1`` to the current aggregate :py:attr:`~eventsourcing.domain.Aggregate.version`.
 
-After creating the aggregate event object, the :func:`~eventsourcing.domain.Aggregate.trigger_event` method
+After creating the aggregate event object, the :func:`~eventsourcing.domain.Aggregate.trigger_decision` method
 will "mutate" the aggregate with the event. That is to say, the state of the aggregate will
 be changed according to the state of the event. It calls the event object's
 :func:`~eventsourcing.domain.CanMutateAggregate.mutate` method, which calls
@@ -913,10 +913,10 @@ attributes. Please note, it's possible to code "immutable" aggregates, but thing
 need to be arranged slightly differently (see the :ref:`example aggregates <Example aggregates>`
 for some suggestions).
 
-Finally, :func:`~eventsourcing.domain.Aggregate.trigger_event` method will append the
+Finally, :func:`~eventsourcing.domain.Aggregate.trigger_decision` method will append the
 new aggregate event to the aggregate object's list of pending events.
 
-Hence, after calling :func:`~eventsourcing.domain.Aggregate.trigger_event`, the aggregate's
+Hence, after calling :func:`~eventsourcing.domain.Aggregate.trigger_decision`, the aggregate's
 :py:obj:`~eventsourcing.domain.Aggregate.version` will have been incremented by ``1``, and the
 :py:attr:`~eventsourcing.domain.Aggregate.modified_on` time should be greater than the :py:attr:`~eventsourcing.domain.Aggregate.created_on` time.
 
@@ -994,7 +994,7 @@ In the example below, the ``Dog`` aggregate is defined as a subclass of the :cla
             pass
 
         def add_trick(self, trick: str) -> None:
-            self.trigger_event(self.TrickAdded, trick=trick)
+            self.trigger_decision(self.TrickAdded, trick=trick)
 
         class TrickAdded(Aggregate.Event):
             trick: str
@@ -1017,7 +1017,7 @@ section below for a discussion about using version-5 UUIDs.
 
 The ``add_trick()`` method is a command method that triggers
 a ``Dog.TrickAdded`` domain event. It calls the inherited
-:func:`~eventsourcing.domain.Aggregate.trigger_event` method.
+:func:`~eventsourcing.domain.Aggregate.trigger_decision` method.
 The event is triggered with the method argument ``trick``.
 
 The nested ``TrickAdded`` class is a frozen data class that extends the
@@ -1196,7 +1196,7 @@ how this can work.
             body: str
 
         def update_name(self, name: str) -> None:
-            self.trigger_event(self.NameUpdated, name=name)
+            self.trigger_decision(self.NameUpdated, name=name)
 
         class NameUpdated(Aggregate.Event):
             name: str
@@ -1228,7 +1228,7 @@ how this can work.
             ref: UUID
 
         def update_ref(self, ref: UUID) -> None:
-            self.trigger_event(self.RefUpdated, ref=ref)
+            self.trigger_decision(self.RefUpdated, ref=ref)
 
         class RefUpdated(Aggregate.Event):
             ref: Optional[UUID]
@@ -1361,7 +1361,7 @@ particular type of event to the aggregate in a particular way.
             trick: str
 
         def add_trick(self, trick: str) -> None:
-            self.trigger_event(self.TrickAdded, trick=trick)
+            self.trigger_decision(self.TrickAdded, trick=trick)
 
         @singledispatchmethod
         def apply(self, event: Any) -> None:
@@ -2871,7 +2871,7 @@ You can avoid having superfluous "created" event classes by inheriting from :cla
 and defining only the ones that are actually needed in your model.
 
 If an aggregate class has an explicit topic, then any event class that you might pass to its
-:func:`~eventsourcing.BaseAggregate._create` and :func:`~eventsourcing.BaseAggregate.trigger_event` methods
+:func:`~eventsourcing.BaseAggregate._create` and :func:`~eventsourcing.BaseAggregate.trigger_decision` methods
 must have an explicit topic that is already registered to that event class.
 
 .. _Versioning:
@@ -3052,7 +3052,7 @@ version ``3``.
                 state["c"] = 0.0
 
         def set_d(self, d: bool):
-            self.trigger_event(self.DUpdated, d=d)
+            self.trigger_decision(self.DUpdated, d=d)
 
         class DUpdated(Aggregate.Event):
             d: bool

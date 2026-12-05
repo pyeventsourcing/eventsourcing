@@ -1,7 +1,7 @@
 from decimal import Decimal
 from unittest import TestCase
 
-from eventsourcing.domain import StreamEvent
+from eventsourcing.domain import Streamed
 from eventsourcing.persistence.streams import EventStore, StreamEventMapper
 from eventsourcing.pydantic import Decision, Transcoder
 from eventsourcing.sqlite import SQLiteAggregateRecorder, SQLiteDatastore
@@ -34,7 +34,7 @@ class TestSnapshotting(TestCase):
         recorder.create_table()
 
         # Clear pending events.
-        account.collect_events()
+        account.collect_new_envelopes()
 
         # Take and store snapshot.
         snapshot_store.put([BankAccountWithPydantic.Snapshot.take(account)])
@@ -42,7 +42,7 @@ class TestSnapshotting(TestCase):
         # Get snapshot.
         snapshots = snapshot_store.get(account.id, desc=True, limit=1)
         snapshot = next(snapshots)
-        assert isinstance(snapshot, StreamEvent)
+        assert isinstance(snapshot, Streamed)
         assert isinstance(snapshot.decision, BankAccountWithPydantic.Snapshot)
 
         # Reconstruct the bank account.

@@ -20,8 +20,8 @@ from eventsourcing.cipher import AESCipher
 from eventsourcing.compressor import ZlibCompressor
 from eventsourcing.dataclasses.legacy import Transcoding
 from eventsourcing.domain import (
-    StreamEvent,
-    TaggedEvent,
+    Streamed,
+    Tagged,
 )
 from eventsourcing.errors import IntegrityError, WaitInterruptedError
 from eventsourcing.persistence.common import (
@@ -1301,7 +1301,7 @@ class InfrastructureFactoryTestCase[TFactory: InfrastructureFactory[Any]](
             transcoder=self.transcoder,
         )
 
-        domain_event = StreamEvent(
+        domain_event = Streamed(
             stream_id=str(uuid4()),
             stream_position=1,
             decision=dataclasses.Decision(),
@@ -1769,7 +1769,7 @@ class TaggedEventMapperTestCase[TDecision](TestCase, ABC):
     transcoder_class: ClassVar[type[Transcoder[Any]]]
 
     def _test_tagged_event_mapper(self) -> None:
-        event = TaggedEvent(
+        event = Tagged(
             tags=["tag1", "tag2"],
             decision=self.construct_decision(),
         )
@@ -1781,7 +1781,7 @@ class TaggedEventMapperTestCase[TDecision](TestCase, ABC):
         self.assertEqual(dcb_event.metadata, event.metadata)
 
         copy = mapper.to_tagged_event(dcb_event)
-        self.assertEqual(type(copy), TaggedEvent)
+        self.assertEqual(type(copy), Tagged)
         self.assertEqual(copy.tags, event.tags)
         self.assertEqual(copy.decision, event.decision)
         self.assertEqual(copy.event_id, event.event_id)
@@ -1796,7 +1796,7 @@ class TaggedEventMapperTestCase[TDecision](TestCase, ABC):
         self.assertEqual(dcb_event.metadata, event.metadata)
 
         copy = mapper.to_tagged_event(dcb_event)
-        self.assertEqual(type(copy), TaggedEvent)
+        self.assertEqual(type(copy), Tagged)
         self.assertEqual(copy.tags, event.tags)
         self.assertEqual(copy.decision, event.decision)
         self.assertEqual(copy.event_id, event.event_id)
@@ -1813,7 +1813,7 @@ class TaggedEventMapperTestCase[TDecision](TestCase, ABC):
         self.assertEqual(dcb_event.metadata, event.metadata)
 
         copy = mapper.to_tagged_event(dcb_event)
-        self.assertEqual(type(copy), TaggedEvent)
+        self.assertEqual(type(copy), Tagged)
         self.assertEqual(copy.tags, event.tags)
         self.assertEqual(copy.decision, event.decision)
         self.assertEqual(copy.event_id, event.event_id)
@@ -1827,7 +1827,7 @@ class TaggedEventMapperTestCase[TDecision](TestCase, ABC):
         self.assertEqual(dcb_event.metadata, event.metadata)
 
         copy = mapper.to_tagged_event(dcb_event)
-        self.assertEqual(type(copy), TaggedEvent)
+        self.assertEqual(type(copy), Tagged)
         self.assertEqual(copy.tags, event.tags)
         self.assertEqual(copy.decision, event.decision)
         self.assertEqual(copy.event_id, event.event_id)
@@ -1853,7 +1853,7 @@ class StreamEventMapperTestCase[TDecision](TestCase, ABC):
     transcoder_class: ClassVar[type[Transcoder[Any]]]
 
     def _test_aggregate_event_mapper(self) -> None:
-        event = StreamEvent(
+        event = Streamed(
             stream_id=str(uuid4()),
             stream_position=10,
             decision=self.construct_decision(),
@@ -1867,7 +1867,7 @@ class StreamEventMapperTestCase[TDecision](TestCase, ABC):
         self.assertEqual(stored_event.metadata, event.metadata)
 
         copy = mapper.to_domain_event(stored_event)
-        self.assertEqual(type(copy), StreamEvent)
+        self.assertEqual(type(copy), Streamed)
         self.assertEqual(copy.stream_id, event.stream_id)
         self.assertEqual(copy.stream_position, event.stream_position)
         self.assertEqual(copy.decision, event.decision)
@@ -1884,7 +1884,7 @@ class StreamEventMapperTestCase[TDecision](TestCase, ABC):
         self.assertEqual(stored_event.metadata, event.metadata)
 
         copy = mapper.to_domain_event(stored_event)
-        self.assertEqual(type(copy), StreamEvent)
+        self.assertEqual(type(copy), Streamed)
         self.assertEqual(copy.stream_id, event.stream_id)
         self.assertEqual(copy.stream_position, event.stream_position)
         self.assertEqual(copy.decision, event.decision)
@@ -1903,7 +1903,7 @@ class StreamEventMapperTestCase[TDecision](TestCase, ABC):
         self.assertEqual(stored_event.metadata, event.metadata)
 
         copy = mapper.to_domain_event(stored_event)
-        self.assertEqual(type(copy), StreamEvent)
+        self.assertEqual(type(copy), Streamed)
         self.assertEqual(copy.stream_id, event.stream_id)
         self.assertEqual(copy.stream_position, event.stream_position)
         self.assertEqual(copy.decision, event.decision)
@@ -1919,7 +1919,7 @@ class StreamEventMapperTestCase[TDecision](TestCase, ABC):
         self.assertEqual(stored_event.metadata, event.metadata)
 
         copy = mapper.to_domain_event(stored_event)
-        self.assertEqual(type(copy), StreamEvent)
+        self.assertEqual(type(copy), Streamed)
         self.assertEqual(copy.stream_id, event.stream_id)
         self.assertEqual(copy.stream_position, event.stream_position)
         self.assertEqual(copy.decision, event.decision)

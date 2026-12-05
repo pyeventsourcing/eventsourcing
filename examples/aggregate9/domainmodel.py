@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
-from eventsourcing.domain import StreamEvent, projector
+from eventsourcing.domain import Streamed, projector
 from eventsourcing.errors import ProgrammingError
 from eventsourcing.msgspec import (
     Decision,
@@ -12,7 +12,7 @@ from eventsourcing.msgspec import (
 )
 
 if TYPE_CHECKING:
-    from eventsourcing.types import StreamEventProtocol
+    from eventsourcing.types import StreamedProtocol
 
 
 class Trick(Immutable):
@@ -32,16 +32,16 @@ class TrickAdded(Decision):
     trick: Trick
 
 
-def register_dog(name: str) -> StreamEvent[Decision]:
-    return StreamEvent(
+def register_dog(name: str) -> Streamed[Decision]:
+    return Streamed(
         decision=DogRegistered(name=name),
         stream_id=str(uuid4()),
         stream_position=1,
     )
 
 
-def add_trick(dog: Dog, trick: Trick) -> StreamEvent[Decision]:
-    return StreamEvent(
+def add_trick(dog: Dog, trick: Trick) -> Streamed[Decision]:
+    return Streamed(
         decision=TrickAdded(trick=trick),
         stream_id=dog.id,
         stream_position=dog.version + 1,
@@ -49,9 +49,9 @@ def add_trick(dog: Dog, trick: Trick) -> StreamEvent[Decision]:
 
 
 @projector
-def evolve_dog(dog: Dog | None, envelope: StreamEventProtocol[Decision]) -> Dog | None:
+def evolve_dog(dog: Dog | None, envelope: StreamedProtocol[Decision]) -> Dog | None:
     """Mutates aggregate with event."""
-    assert isinstance(envelope, StreamEvent)
+    assert isinstance(envelope, Streamed)
     match envelope.decision:
         case DogRegistered(name=name):
             return Dog(

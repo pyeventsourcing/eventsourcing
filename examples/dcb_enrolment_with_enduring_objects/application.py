@@ -136,7 +136,7 @@ class StudentAndCourse(Group):
 
     def student_joins_course(self) -> None:
         # The DCB magic: one event for "one fact".
-        self.trigger_event(
+        self.trigger_decision(
             StudentJoinedCourse,
             student_id=self.student.id,
             course_id=self.course.id,
@@ -144,7 +144,7 @@ class StudentAndCourse(Group):
 
     def student_leaves_course(self) -> None:
         # The DCB magic: one event for "one fact".
-        self.trigger_event(
+        self.trigger_decision(
             StudentLeftCourse,
             student_id=self.student.id,
             course_id=self.course.id,

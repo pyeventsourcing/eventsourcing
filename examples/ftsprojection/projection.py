@@ -3,7 +3,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, override
 
-from eventsourcing.domain import StreamEvent
+from eventsourcing.domain import Streamed
 from eventsourcing.persistence.common import TrackingRecorder
 from eventsourcing.postgres import PostgresTrackingRecorder
 from eventsourcing.projection import TrackingReadModelPolicy
@@ -36,14 +36,12 @@ class AbstractFtsTrackingRecorder(AbstractFtsRecorder, TrackingRecorder, ABC):
 
 
 class FtsPolicy(
-    TrackingReadModelPolicy[StreamEvent[Decision], AbstractFtsTrackingRecorder]
+    TrackingReadModelPolicy[Streamed[Decision], AbstractFtsTrackingRecorder]
 ):
     read_model_name = "FtsProjection"
 
     @override
-    def process_event(
-        self, envelope: StreamEvent[Decision], tracking: Tracking
-    ) -> None:
+    def process_event(self, envelope: Streamed[Decision], tracking: Tracking) -> None:
         match envelope.decision:
             case Page.Created(title=title, slug=slug, body=body):
                 new_page = PageInfo(

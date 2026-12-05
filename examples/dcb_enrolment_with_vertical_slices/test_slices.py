@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from unittest import TestCase
 
-from eventsourcing.domain import TaggedEvent
+from eventsourcing.domain import Tagged
 from eventsourcing.gwt import given, when
 from examples.dcb_enrolment.interface import (
     AlreadyJoinedError,
@@ -46,7 +46,7 @@ class TestEnrolmentSlices(TestCase):
         student_id = s.student_id
 
         given().when(s).then(
-            TaggedEvent(
+            Tagged(
                 decision=StudentRegistered(
                     student_id=student_id, name="Alice", max_courses=3
                 ),
@@ -60,7 +60,7 @@ class TestEnrolmentSlices(TestCase):
         student_id = "student-1"
 
         given(
-            TaggedEvent(
+            Tagged(
                 decision=StudentRegistered(
                     student_id=student_id, name="Alice", max_courses=3
                 ),
@@ -69,7 +69,7 @@ class TestEnrolmentSlices(TestCase):
         ).when(
             UpdateStudentName(student_id, "Bob"),
         ).then(
-            TaggedEvent(
+            Tagged(
                 decision=StudentNameUpdated(student_id=student_id, name="Bob"),
                 tags=[student_id],
             )
@@ -79,20 +79,20 @@ class TestEnrolmentSlices(TestCase):
         student_id = "student-1"
 
         given(
-            TaggedEvent(
+            Tagged(
                 decision=StudentRegistered(
                     student_id=student_id, name="Alice", max_courses=3
                 ),
                 tags=[student_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentNameUpdated(student_id=student_id, name="Bob"),
                 tags=[student_id],
             ),
         ).when(
             UpdateStudentName(student_id, "Charlie"),
         ).then(
-            TaggedEvent(
+            Tagged(
                 decision=StudentNameUpdated(student_id=student_id, name="Charlie"),
                 tags=[student_id],
             )
@@ -104,7 +104,7 @@ class TestEnrolmentSlices(TestCase):
         student_id = "student-1"
 
         given(
-            TaggedEvent(
+            Tagged(
                 decision=StudentRegistered(
                     student_id=student_id, name="Alice", max_courses=3
                 ),
@@ -113,7 +113,7 @@ class TestEnrolmentSlices(TestCase):
         ).when(
             UpdateMaxCourses(student_id, 5),
         ).then(
-            TaggedEvent(
+            Tagged(
                 decision=StudentMaxCoursesUpdated(student_id=student_id, max_courses=5),
                 tags=[student_id],
             )
@@ -126,7 +126,7 @@ class TestEnrolmentSlices(TestCase):
         course_id = s.course_id
 
         given().when(s).then(
-            TaggedEvent(
+            Tagged(
                 decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
                 tags=[course_id],
             )
@@ -138,14 +138,14 @@ class TestEnrolmentSlices(TestCase):
         course_id = "course-1"
 
         given(
-            TaggedEvent(
+            Tagged(
                 decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
                 tags=[course_id],
             ),
         ).when(
             UpdateCourseName(course_id, "Mathematics"),
         ).then(
-            TaggedEvent(
+            Tagged(
                 decision=CourseNameUpdated(course_id=course_id, name="Mathematics"),
                 tags=[course_id],
             )
@@ -157,14 +157,14 @@ class TestEnrolmentSlices(TestCase):
         course_id = "course-1"
 
         given(
-            TaggedEvent(
+            Tagged(
                 decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
                 tags=[course_id],
             ),
         ).when(
             UpdatePlaces(course_id, 20),
         ).then(
-            TaggedEvent(
+            Tagged(
                 decision=CoursePlacesUpdated(course_id=course_id, places=20),
                 tags=[course_id],
             )
@@ -177,20 +177,20 @@ class TestEnrolmentSlices(TestCase):
         course_id = "course-1"
 
         given(
-            TaggedEvent(
+            Tagged(
                 decision=StudentRegistered(
                     student_id=student_id, name="Alice", max_courses=3
                 ),
                 tags=[student_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
                 tags=[course_id],
             ),
         ).when(
             StudentJoinsCourse(student_id, course_id),
         ).then(
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id=student_id, course_id=course_id
                 ),
@@ -205,19 +205,19 @@ class TestEnrolmentSlices(TestCase):
 
         with self.assertRaises(FullyBookedError):
             given(
-                TaggedEvent(
+                Tagged(
                     decision=StudentRegistered(
                         student_id=student_id, name="Alice", max_courses=3
                     ),
                     tags=[student_id],
                 ),
-                TaggedEvent(
+                Tagged(
                     decision=CourseRegistered(
                         course_id=course_id, name="Maths", places=1
                     ),
                     tags=[course_id],
                 ),
-                TaggedEvent(
+                Tagged(
                     decision=StudentJoinedCourse(
                         student_id=other_student_id, course_id=course_id
                     ),
@@ -234,19 +234,19 @@ class TestEnrolmentSlices(TestCase):
 
         with self.assertRaises(TooManyCoursesError):
             given(
-                TaggedEvent(
+                Tagged(
                     decision=StudentRegistered(
                         student_id=student_id, name="Alice", max_courses=1
                     ),
                     tags=[student_id],
                 ),
-                TaggedEvent(
+                Tagged(
                     decision=CourseRegistered(
                         course_id=course_id, name="Maths", places=10
                     ),
                     tags=[course_id],
                 ),
-                TaggedEvent(
+                Tagged(
                     decision=StudentJoinedCourse(
                         student_id=student_id, course_id=other_course_id
                     ),
@@ -262,19 +262,19 @@ class TestEnrolmentSlices(TestCase):
 
         with self.assertRaises(AlreadyJoinedError):
             given(
-                TaggedEvent(
+                Tagged(
                     decision=StudentRegistered(
                         student_id=student_id, name="Alice", max_courses=3
                     ),
                     tags=[student_id],
                 ),
-                TaggedEvent(
+                Tagged(
                     decision=CourseRegistered(
                         course_id=course_id, name="Maths", places=10
                     ),
                     tags=[course_id],
                 ),
-                TaggedEvent(
+                Tagged(
                     decision=StudentJoinedCourse(
                         student_id=student_id, course_id=course_id
                     ),
@@ -290,7 +290,7 @@ class TestEnrolmentSlices(TestCase):
 
         with self.assertRaises(StudentNotFoundError):
             given(
-                TaggedEvent(
+                Tagged(
                     decision=CourseRegistered(
                         course_id=course_id, name="Maths", places=10
                     ),
@@ -306,7 +306,7 @@ class TestEnrolmentSlices(TestCase):
 
         with self.assertRaises(CourseNotFoundError):
             given(
-                TaggedEvent(
+                Tagged(
                     decision=StudentRegistered(
                         student_id=student_id, name="Alice", max_courses=3
                     ),
@@ -323,17 +323,17 @@ class TestEnrolmentSlices(TestCase):
         course_id = "course-1"
 
         given(
-            TaggedEvent(
+            Tagged(
                 decision=StudentRegistered(
                     student_id=student_id, name="Alice", max_courses=3
                 ),
                 tags=[student_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
                 tags=[course_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id=student_id, course_id=course_id
                 ),
@@ -342,7 +342,7 @@ class TestEnrolmentSlices(TestCase):
         ).when(
             StudentLeavesCourse(student_id, course_id),
         ).then(
-            TaggedEvent(
+            Tagged(
                 decision=StudentLeftCourse(student_id=student_id, course_id=course_id),
                 tags=[student_id, course_id],
             )
@@ -354,13 +354,13 @@ class TestEnrolmentSlices(TestCase):
 
         with self.assertRaises(NotAlreadyJoinedError):
             given(
-                TaggedEvent(
+                Tagged(
                     decision=StudentRegistered(
                         student_id=student_id, name="Alice", max_courses=3
                     ),
                     tags=[student_id],
                 ),
-                TaggedEvent(
+                Tagged(
                     decision=CourseRegistered(
                         course_id=course_id, name="Maths", places=10
                     ),
@@ -378,21 +378,21 @@ class TestEnrolmentSlices(TestCase):
         other_course_id = "course-2"
 
         given(
-            TaggedEvent(
+            Tagged(
                 decision=StudentRegistered(
                     student_id=student_id, name="Alice", max_courses=1
                 ),
                 tags=[student_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentMaxCoursesUpdated(student_id=student_id, max_courses=2),
                 tags=[student_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
                 tags=[course_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id=student_id, course_id=other_course_id
                 ),
@@ -401,7 +401,7 @@ class TestEnrolmentSlices(TestCase):
         ).when(
             StudentJoinsCourse(student_id, course_id),
         ).then(
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id=student_id, course_id=course_id
                 ),
@@ -415,21 +415,21 @@ class TestEnrolmentSlices(TestCase):
         course_id = "course-1"
 
         given(
-            TaggedEvent(
+            Tagged(
                 decision=StudentRegistered(
                     student_id=student_id, name="Alice", max_courses=3
                 ),
                 tags=[student_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=CourseRegistered(course_id=course_id, name="Maths", places=1),
                 tags=[course_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=CoursePlacesUpdated(course_id=course_id, places=2),
                 tags=[course_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id=other_student_id, course_id=course_id
                 ),
@@ -438,7 +438,7 @@ class TestEnrolmentSlices(TestCase):
         ).when(
             StudentJoinsCourse(student_id, course_id),
         ).then(
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id=student_id, course_id=course_id
                 ),
@@ -453,30 +453,30 @@ class TestEnrolmentSlices(TestCase):
         course_id = "course-1"
 
         given(
-            TaggedEvent(
+            Tagged(
                 decision=StudentRegistered(
                     student_id=student_id, name="Alice", max_courses=3
                 ),
                 tags=[student_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
                 tags=[course_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id=student_id, course_id=course_id
                 ),
                 tags=[student_id, course_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentLeftCourse(student_id=student_id, course_id=course_id),
                 tags=[student_id, course_id],
             ),
         ).when(
             StudentJoinsCourse(student_id, course_id),
         ).then(
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id=student_id, course_id=course_id
                 ),
@@ -499,13 +499,13 @@ class TestEnrolmentSlices(TestCase):
         s = StudentsIDs(course_id)
 
         when = given(
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id="student-1", course_id=course_id
                 ),
                 tags=["student-1", course_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id="student-2", course_id=course_id
                 ),
@@ -520,13 +520,13 @@ class TestEnrolmentSlices(TestCase):
         s = StudentsIDs(course_id)
 
         when = given(
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id="student-1", course_id=course_id
                 ),
                 tags=["student-1", course_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentLeftCourse(student_id="student-1", course_id=course_id),
                 tags=["student-1", course_id],
             ),
@@ -547,13 +547,13 @@ class TestEnrolmentSlices(TestCase):
         s = StudentNames(["student-1", "student-2"])
 
         when = given(
-            TaggedEvent(
+            Tagged(
                 decision=StudentRegistered(
                     student_id="student-1", name="Alice", max_courses=3
                 ),
                 tags=["student-1"],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentRegistered(
                     student_id="student-2", name="Bob", max_courses=3
                 ),
@@ -567,13 +567,13 @@ class TestEnrolmentSlices(TestCase):
         s = StudentNames(["student-1"])
 
         when = given(
-            TaggedEvent(
+            Tagged(
                 decision=StudentRegistered(
                     student_id="student-1", name="Alice", max_courses=3
                 ),
                 tags=["student-1"],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentNameUpdated(student_id="student-1", name="Alicia"),
                 tags=["student-1"],
             ),
@@ -596,13 +596,13 @@ class TestEnrolmentSlices(TestCase):
         s = CourseIDs(student_id)
 
         given(
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id=student_id, course_id="course-1"
                 ),
                 tags=[student_id, "course-1"],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id=student_id, course_id="course-2"
                 ),
@@ -616,13 +616,13 @@ class TestEnrolmentSlices(TestCase):
         s = CourseIDs(student_id)
 
         when = given(
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id=student_id, course_id="course-1"
                 ),
                 tags=[student_id, "course-1"],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentLeftCourse(student_id=student_id, course_id="course-1"),
                 tags=[student_id, "course-1"],
             ),
@@ -644,13 +644,13 @@ class TestEnrolmentSlices(TestCase):
             ["Maths", "Physics"],
             when(CourseNames(["course-1", "course-2"]))
             .given(
-                TaggedEvent(
+                Tagged(
                     decision=CourseRegistered(
                         course_id="course-1", name="Maths", places=10
                     ),
                     tags=["course-1"],
                 ),
-                TaggedEvent(
+                Tagged(
                     decision=CourseRegistered(
                         course_id="course-2", name="Physics", places=20
                     ),
@@ -665,13 +665,13 @@ class TestEnrolmentSlices(TestCase):
         self.assertEqual(
             when(CourseNames(["course-1"]))
             .given(
-                TaggedEvent(
+                Tagged(
                     decision=CourseRegistered(
                         course_id="course-1", name="Maths", places=10
                     ),
                     tags=["course-1"],
                 ),
-                TaggedEvent(
+                Tagged(
                     decision=CourseNameUpdated(
                         course_id="course-1", name="Mathematics"
                     ),
@@ -690,7 +690,7 @@ class TestEnrolmentSlices(TestCase):
         student = Student(student_id)
 
         when(student).given(
-            TaggedEvent(
+            Tagged(
                 decision=StudentRegistered(
                     student_id=student_id, name="Alice", max_courses=3
                 ),
@@ -707,33 +707,33 @@ class TestEnrolmentSlices(TestCase):
         student = Student(student_id)
 
         when = given(
-            TaggedEvent(
+            Tagged(
                 decision=StudentRegistered(
                     student_id=student_id, name="Alice", max_courses=3
                 ),
                 tags=[student_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentNameUpdated(student_id=student_id, name="Alicia"),
                 tags=[student_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentMaxCoursesUpdated(student_id=student_id, max_courses=5),
                 tags=[student_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id=student_id, course_id="course-1"
                 ),
                 tags=[student_id, "course-1"],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id=student_id, course_id="course-2"
                 ),
                 tags=[student_id, "course-2"],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentLeftCourse(student_id=student_id, course_id="course-1"),
                 tags=[student_id, "course-1"],
             ),
@@ -750,7 +750,7 @@ class TestEnrolmentSlices(TestCase):
         course = Course(course_id)
 
         when = given(
-            TaggedEvent(
+            Tagged(
                 decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
                 tags=[course_id],
             ),
@@ -766,31 +766,31 @@ class TestEnrolmentSlices(TestCase):
         course = Course(course_id)
 
         when(course).given(
-            TaggedEvent(
+            Tagged(
                 decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
                 tags=[course_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=CourseNameUpdated(course_id=course_id, name="Mathematics"),
                 tags=[course_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=CoursePlacesUpdated(course_id=course_id, places=20),
                 tags=[course_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id="student-1", course_id=course_id
                 ),
                 tags=["student-1", course_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id="student-2", course_id=course_id
                 ),
                 tags=["student-2", course_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentLeftCourse(student_id="student-1", course_id=course_id),
                 tags=["student-1", course_id],
             ),
@@ -807,29 +807,29 @@ class TestEnrolmentSlices(TestCase):
 
         course = Course(course_id)
         when(course).given(
-            TaggedEvent(
+            Tagged(
                 decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
                 tags=[course_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=CourseNameUpdated(course_id=course_id, name=mathematics),
                 tags=[course_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=CoursePlacesUpdated(course_id=course_id, places=places),
                 tags=[course_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(
                     student_id="student-1", course_id=course_id
                 ),
                 tags=["student-1", course_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentJoinedCourse(student_id=student2, course_id=course_id),
                 tags=[student2, course_id],
             ),
-            TaggedEvent(
+            Tagged(
                 decision=StudentLeftCourse(student_id="student-1", course_id=course_id),
                 tags=["student-1", course_id],
             ),

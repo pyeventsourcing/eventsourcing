@@ -5,7 +5,7 @@ from typing import Any, get_type_hints, override
 from pydantic import ConfigDict
 
 import eventsourcing.domain
-from eventsourcing.pydantic import StreamEvent
+from eventsourcing.pydantic import Streamed
 from eventsourcing.pydantic.immutable import (
     Decision,
     Immutable,
@@ -36,15 +36,15 @@ class MutableAggregateSnapshot(Decision):
     state: Any
 
     @classmethod
-    def take(cls, aggregate: Aggregate) -> StreamEvent:
+    def take(cls, aggregate: Aggregate) -> Streamed:
         type_of_snapshot_state = get_type_hints(cls)["state"]
         aggregate_state = dict(aggregate.__dict__)
-        aggregate_state.pop("new_decisions")
+        aggregate_state.pop("new_envelopes")
         aggregate_id = aggregate_state.pop("id")
         aggregate_version = aggregate_state.pop("version")
         snapshot_state = type_of_snapshot_state(**aggregate_state)
         decision = cls(state=snapshot_state)
-        return StreamEvent(
+        return Streamed(
             decision=decision,
             stream_id=aggregate_id,
             stream_position=aggregate_version,

@@ -65,11 +65,11 @@ class Decision(Immutable, eventsourcing.domain.Decision):
         return self.__dict__.copy()
 
 
-class TaggedEvent(eventsourcing.domain.TaggedEvent[Decision]):
+class Tagged(eventsourcing.domain.Tagged[Decision]):
     pass
 
 
-class StreamEvent(eventsourcing.domain.StreamEvent[Decision]):
+class Streamed(eventsourcing.domain.Streamed[Decision]):
     pass
 
 
@@ -82,11 +82,11 @@ class ImmutableAggregateSnapshot(Decision):
     state: dict[str, Any]
 
     @classmethod
-    def take(cls, aggregate: ImmutableAggregate) -> StreamEvent:
+    def take(cls, aggregate: ImmutableAggregate) -> Streamed:
         decision = cls(
             state=aggregate.__dict__.copy(),
         )
-        return StreamEvent(
+        return Streamed(
             decision=decision,
             stream_id=aggregate.id,
             stream_position=aggregate.version,

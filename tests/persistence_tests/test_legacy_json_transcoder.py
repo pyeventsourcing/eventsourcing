@@ -11,7 +11,7 @@ from eventsourcing.dataclasses.legacy import (
     LegacyJSONTranscoder,
     UUIDAsHex,
 )
-from eventsourcing.domain import StreamEvent
+from eventsourcing.domain import Streamed
 from eventsourcing.errors import (
     MapperDeserialisationError,
     TranscodingNotRegisteredError,
@@ -38,7 +38,7 @@ class TestDataclassMapper(TestCase):
         compressor = ZlibCompressor()
 
         # Create a domain event.
-        domain_event = StreamEvent[Decision](
+        domain_event = Streamed[Decision](
             decision=BankAccountWithDataclasses.TransactionAppended(
                 amount=Decimal("10.00"),
             ),

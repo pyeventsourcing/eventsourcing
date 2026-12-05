@@ -26,8 +26,8 @@ from eventsourcing.domain import (
     Perspective,
     QuerySlice,
     Selector,
-    StreamEvent,
-    TaggedEvent,
+    Streamed,
+    Tagged,
     evolve_aggregate,
 )
 from eventsourcing.errors import EventSourcingError, ProgrammingError
@@ -59,13 +59,13 @@ from eventsourcing.persistence.streams import (
     StreamEventMapper,
 )
 from eventsourcing.types import (
-    EventCollectorProtocol,
-    EventEnvelopeProtocol,
+    CollectorProtocol,
+    EnvelopeProtocol,
     MutableAggregateProtocol,
     Projector,
     SnapshotProtocol,
     StateMutatorProtocol,
-    StreamEventProtocol,
+    StreamedProtocol,
 )
 from eventsourcing.utils import (
     Environment,
@@ -214,7 +214,7 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
     ):
         """Initialises repository with given event store (an
         :class:`~eventsourcing.persistence.EventStore` for aggregate
-        :class:`~eventsourcing.domain.StreamEvent` objects)
+        :class:`~eventsourcing.domain.Streamed` objects)
         and optionally a snapshot store (an
         :class:`~eventsourcing.persistence.EventStore` for aggregate
         :class:`~eventsourcing.domain.Snapshot` objects).
@@ -260,7 +260,7 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
         aggregate_id: str,
         *,
         version: int | None = None,
-        projector: Projector[TState, StreamEvent[TDecision]],
+        projector: Projector[TState, Streamed[TDecision]],
         fastforward_skipping: bool = False,
         deepcopy_from_cache: bool = True,
     ) -> TState:
@@ -276,7 +276,7 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
         aggregate_cls: type[TState] | None,
         *,
         version: int | None = None,
-        projector: Projector[TState, StreamEvent[TDecision]],
+        projector: Projector[TState, Streamed[TDecision]],
         fastforward_skipping: bool = False,
         deepcopy_from_cache: bool = True,
     ) -> TState:
@@ -291,7 +291,7 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
         aggregate_cls: type[TState] | None = None,
         *,
         version: int | None = None,
-        projector: Projector[TState, StreamEvent[TDecision]] | None = None,
+        projector: Projector[TState, Streamed[TDecision]] | None = None,
         fastforward_skipping: bool = False,
         deepcopy_from_cache: bool = True,
     ) -> TState:
@@ -312,9 +312,7 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
             # Safely cast evolve_aggregate to match the unbounded TState signature.
             # This is perfectly safe at runtime because Overload 1 guarantees that
             # if we get to this block, TState IS actually a MutableAggregateProtocol.
-            projector = cast(
-                Projector[TState, StreamEvent[TDecision]], evolve_aggregate
-            )
+            projector = cast(Projector[TState, Streamed[TDecision]], evolve_aggregate)
 
         if self.cache and version is None:
             try:
@@ -366,7 +364,7 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
         aggregate_id: str,
         aggregate_cls: type[TState] | None,
         version: int | None,
-        projector: Projector[TState, StreamEvent[TDecision]],
+        projector: Projector[TState, Streamed[TDecision]],
     ) -> TState:
         gt: int | None = None
 
@@ -383,7 +381,7 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
             if snapshots:
                 gt = snapshots[0].stream_position
         else:
-            snapshots = list[StreamEvent[TDecision]]()
+            snapshots = list[Streamed[TDecision]]()
 
         # Get aggregate events.
         aggregate_events = self.event_store.get(
@@ -613,28 +611,26 @@ class ProcessingEvent[TDecision]:
     def __init__(self, tracking: Tracking | None = None):
         """Initialises the process event with the given tracking object."""
         self.tracking = tracking
-        self.events = list[StreamEvent[TDecision]]()
+        self.events = list[Streamed[TDecision]]()
         self.aggregates = dict[
-            str, MutableAggregateProtocol[StreamEventProtocol[Any]]
+            str, MutableAggregateProtocol[StreamedProtocol[Any]]
         ]()
         self.saved_kwargs: dict[Any, Any] = {}
 
-    def collect_events(
+    def collect_new_envelopes(
         self,
-        *objs: EventCollectorProtocol[StreamEvent[TDecision]]
-        | StreamEvent[TDecision]
-        | None,
+        *objs: CollectorProtocol[Streamed[TDecision]] | Streamed[TDecision] | None,
         **kwargs: Any,
     ) -> None:
         """Collects pending domain events from the given aggregate."""
         for obj in objs:
             if obj is None:
                 continue
-            if isinstance(obj, EventEnvelopeProtocol):
+            if isinstance(obj, EnvelopeProtocol):
                 self.events.append(obj)
             else:
-                if isinstance(obj, EventCollectorProtocol):
-                    for event in obj.collect_events():
+                if isinstance(obj, CollectorProtocol):
+                    for event in obj.collect_new_envelopes():
                         self.events.append(event)
                 if isinstance(obj, MutableAggregateProtocol):
                     self.aggregates[obj.id] = obj
@@ -642,7 +638,7 @@ class ProcessingEvent[TDecision]:
         self.saved_kwargs.update(kwargs)
 
 
-class AbstractApplicationSubscription[TEnvelope: EventEnvelopeProtocol[Any]](
+class AbstractApplicationSubscription[TEnvelope: EnvelopeProtocol[Any]](
     Iterator[tuple[TEnvelope, Tracking]],
     ABC,
 ):
@@ -721,7 +717,7 @@ class SupportsApplicationSubscriptions[
 
 
 class AggregatesApplicationSubscription[TDecision](
-    AbstractApplicationSubscription[StreamEvent[TDecision]],
+    AbstractApplicationSubscription[Streamed[TDecision]],
 ):
     """An iterator that yields all domain events recorded in an application
     sequence that have notification IDs greater than a given value. The iterator
@@ -733,7 +729,7 @@ class AggregatesApplicationSubscription[TDecision](
     def __init__(
         self,
         subscription: ApplicationRecorderSubscription[ApplicationRecorder],
-        mapper: Mapper[StreamEvent[TDecision], TDecision],
+        mapper: Mapper[Streamed[TDecision], TDecision],
         context_name: str,
     ):
         """
@@ -746,7 +742,7 @@ class AggregatesApplicationSubscription[TDecision](
     @override
     def __next__(
         self,
-    ) -> tuple[StreamEvent[TDecision], Tracking]:
+    ) -> tuple[Streamed[TDecision], Tracking]:
         """Returns the next stored event from subscription to the application's
         recorder. Constructs a tracking object that identifies the position of
         the event in the application sequence. Constructs a domain event object
@@ -868,7 +864,7 @@ class AggregatesApplication[
     def construct_event_store(self) -> EventStore[TDecision]:
         """Constructs an :class:`~eventsourcing.persistence.EventStore`
         for use by the application to store and retrieve aggregate
-        :class:`~eventsourcing.domain.StreamEvent` objects.
+        :class:`~eventsourcing.domain.Streamed` objects.
         """
         return self.factory.event_store(
             mapper=self.mapper,
@@ -913,9 +909,7 @@ class AggregatesApplication[
 
     def save(
         self,
-        *objs: EventCollectorProtocol[StreamEvent[TDecision]]
-        | StreamEvent[TDecision]
-        | None,
+        *objs: CollectorProtocol[Streamed[TDecision]] | Streamed[TDecision] | None,
         processing_event: ProcessingEvent[TDecision] | None = None,
         **kwargs: Any,
     ) -> int | None:
@@ -926,12 +920,12 @@ class AggregatesApplication[
             match obj:
                 case None:
                     continue
-                case StreamEvent(decision=decision):
+                case Streamed(decision=decision):
                     self.check_decision_type(type(decision))
                 case _:
                     self.check_decision_type(type(obj))
         processing_event = processing_event or ProcessingEvent[TDecision]()
-        processing_event.collect_events(*objs, **kwargs)
+        processing_event.collect_new_envelopes(*objs, **kwargs)
         notification_id = self._record(processing_event)
         self._take_snapshots(processing_event)
         self._notify(notification_id)
@@ -953,7 +947,7 @@ class AggregatesApplication[
         # Take snapshots using IDs and types.
         if self.snapshots and self.snapshotting_intervals:
             for event in processing_event.events:
-                if isinstance(event, StreamEventProtocol):
+                if isinstance(event, StreamedProtocol):
                     try:
                         aggregate = processing_event.aggregates[event.stream_id]
                     except KeyError:
@@ -963,7 +957,7 @@ class AggregatesApplication[
                         try:
                             projector = self.snapshotting_projectors[type(aggregate)]
                         except KeyError:
-                            if not isinstance(event, StreamEventProtocol):
+                            if not isinstance(event, StreamedProtocol):
                                 msg = (
                                     f"Cannot take snapshot for {type(aggregate)} with "
                                     "default project_aggregate() function, because its "
@@ -1061,7 +1055,7 @@ class AggregateNotFoundError(EventSourcingError):
 class DcbApplicationSubscription[
     TRecorder: DcbRecorder,
     TDecision,
-](AbstractApplicationSubscription[TaggedEvent[TDecision]]):
+](AbstractApplicationSubscription[Tagged[TDecision]]):
     """An iterator that yields all events recorded in an application
     sequence that have sequence numbers greater than a given value. The iterator
     will block when all events have been yielded, and then
@@ -1085,7 +1079,7 @@ class DcbApplicationSubscription[
     @override
     def __next__(
         self,
-    ) -> tuple[TaggedEvent[TDecision], Tracking]:
+    ) -> tuple[Tagged[TDecision], Tracking]:
         """Returns the next stored event from subscription to the application's
         recorder. Constructs a tracking object that identifies the position of
         the event in the application sequence. Constructs a domain event object
@@ -1188,7 +1182,7 @@ class DcbRepository[TDecision]:
         self, p: Perspective[TDecision] | None, tracking: Tracking | None = None
     ) -> int:
         return self.eventstore.append(
-            events=() if p is None else p.collect_events(),
+            events=() if p is None else p.collect_new_envelopes(),
             cb=None if p is None else p.consistency_boundary(),
             after=None if p is None else p.last_known_position,
             tracking=tracking,

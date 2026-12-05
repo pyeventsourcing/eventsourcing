@@ -14,7 +14,7 @@ The :class:`~examples.aggregate3.domainmodel.Dog` class in this example uses the
 :ref:`aggregate base class <Aggregate base class>`. However, this example does not use the event decorator
 that was used in :doc:`example 1  </topics/examples/aggregate1>` and :doc:`example 2  </topics/examples/aggregate2>`,
 but instead explicitly triggers aggregate events from within command method bodies, by calling
-:class:`~eventsourcing.domain.Aggregate.trigger_event`.
+:class:`~eventsourcing.domain.Aggregate.trigger_decision`.
 
 It also defines a separate aggregate projector
 function, :func:`~examples.aggregate3.domainmodel.Dog.apply` which is decorated with

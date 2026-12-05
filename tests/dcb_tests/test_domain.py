@@ -8,7 +8,7 @@ from eventsourcing.domain import (
     CommandSlice,
     Group,
     Selector,
-    TaggedEvent,
+    Tagged,
 )
 from eventsourcing.errors import ProgrammingError
 
@@ -45,11 +45,11 @@ class TestEnduringObject(TestCase):
         my_obj = Obj(obj_id="blah")
         self.assertEqual(my_obj.id, "blah")
 
-        pending = my_obj.collect_events()
+        pending = my_obj.collect_new_envelopes()
         self.assertEqual(len(pending), 1)
         event = pending[0]
-        self.assertIsInstance(event, TaggedEvent)
-        assert isinstance(event, TaggedEvent)  # for mypy
+        self.assertIsInstance(event, Tagged)
+        assert isinstance(event, Tagged)  # for mypy
         self.assertIsInstance(event.decision, ObjCreated)
         assert isinstance(event.decision, ObjCreated)  # for mypy
         self.assertEqual(event.decision.obj_id, "blah")
@@ -83,17 +83,17 @@ class TestEnduringObject(TestCase):
         my_obj.set_a(a="a")
         self.assertEqual(my_obj.a, "a")
 
-        pending = my_obj.collect_events()
+        pending = my_obj.collect_new_envelopes()
         self.assertEqual(len(pending), 2)
         event = pending[1]
-        self.assertIsInstance(event, TaggedEvent)
+        self.assertIsInstance(event, Tagged)
         self.assertIsInstance(event.decision, ObjUpdated)
         assert isinstance(event.decision, ObjUpdated)  # for mypy
         self.assertEqual(event.decision.a, "a")
 
         copy: Obj | None = Obj.__new__(Obj)
-        copy = cast(TaggedEvent[Decision], pending[0]).mutate(copy)
-        copy = cast(TaggedEvent[Decision], pending[1]).mutate(copy)
+        copy = cast(Tagged[Decision], pending[0]).mutate(copy)
+        copy = cast(Tagged[Decision], pending[1]).mutate(copy)
         assert copy is not None
         self.assertEqual(copy.id, "blah")
         self.assertEqual(my_obj.a, "a")
@@ -152,7 +152,7 @@ class TestGroup(TestCase):
                 self.obj2 = obj2
 
             def update_both(self, a: str) -> None:
-                self.trigger_event(BothUpdated, a=a)
+                self.trigger_decision(BothUpdated, a=a)
 
         obj1 = Obj1(obj1_id="obj1", a="1")
         obj2 = Obj2(obj2_id="obj1", a="2")
@@ -161,13 +161,13 @@ class TestGroup(TestCase):
         self.assertEqual("3", group.obj1.a)
         self.assertEqual("3", group.obj2.a)
 
-        new1 = obj1.collect_events()
-        new2 = obj2.collect_events()
-        new_both = group.collect_events()
+        new1 = obj1.collect_new_envelopes()
+        new2 = obj2.collect_new_envelopes()
+        new_both = group.collect_new_envelopes()
 
         copy1: Obj1 | None = Obj1.__new__(Obj1)
         for event in list(new1) + list(new_both):
-            copy1 = cast(TaggedEvent[Decision], event).mutate(copy1)
+            copy1 = cast(Tagged[Decision], event).mutate(copy1)
 
         self.assertIsInstance(copy1, Obj1)
         assert isinstance(copy1, Obj1)  # for mypy
@@ -175,7 +175,7 @@ class TestGroup(TestCase):
 
         copy2: Obj2 | None = Obj2.__new__(Obj2)
         for event in list(new2) + list(new_both):
-            copy2 = cast(TaggedEvent[Decision], event).mutate(copy2)
+            copy2 = cast(Tagged[Decision], event).mutate(copy2)
 
         self.assertIsInstance(copy2, Obj2)
         assert isinstance(copy2, Obj2)  # for mypy
@@ -203,7 +203,7 @@ class TestSlice(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_event(
+                self.trigger_decision(
                     Created,
                     [self.obj_id],
                     a=self.a,
@@ -231,7 +231,7 @@ class TestSlice(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_event(
+                self.trigger_decision(
                     Updated,
                     [self.obj_id],
                     a=self.new_a,
@@ -240,11 +240,11 @@ class TestSlice(TestCase):
         obj_id = "obj1"
         create = Create(obj_id=obj_id, a="1")
         create.execute()
-        new = create.collect_events()
+        new = create.collect_new_envelopes()
 
         update = Update(obj_id=obj_id, a="2")
         for event in new:
-            cast(TaggedEvent[Decision], event).mutate(update)
+            cast(Tagged[Decision], event).mutate(update)
 
         self.assertEqual("1", update.a)
         self.assertEqual("2", update.new_a)
@@ -253,10 +253,10 @@ class TestSlice(TestCase):
         self.assertEqual("2", update.a)
         self.assertEqual("2", update.new_a)
 
-        new = update.collect_events()
+        new = update.collect_new_envelopes()
 
         for event in new:
-            cast(TaggedEvent[Decision], event).mutate(update)
+            cast(Tagged[Decision], event).mutate(update)
 
         self.assertEqual("2", update.a)
         self.assertEqual("2", update.new_a)
@@ -308,7 +308,7 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_event(
+                self.trigger_decision(
                     MyObject.Updated,
                     [self.my_object_id],
                     my_object_id=self.my_object_id,
@@ -321,20 +321,20 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
         self.assertEqual(obj.a, "1")
         obj.set_a(a="2")
         self.assertEqual(obj.a, "2")
-        new = list(obj.collect_events())
+        new = list(obj.collect_new_envelopes())
 
         # Construct a slice and update "a".
         update = Update(obj.id, a="3")
         for event in new:
-            cast(TaggedEvent[Decision], event).mutate(update)
+            cast(Tagged[Decision], event).mutate(update)
         update.execute()
         self.assertEqual("3", update.a)
-        new.extend(update.collect_events())
+        new.extend(update.collect_new_envelopes())
 
         # Reconstruct enduring object from all new events.
         copy1: MyObject | None = MyObject.__new__(MyObject)
         for event in new:
-            copy1 = cast(TaggedEvent[Decision], event).mutate(copy1)
+            copy1 = cast(Tagged[Decision], event).mutate(copy1)
 
         self.assertIsInstance(copy1, MyObject)
         assert isinstance(copy1, MyObject)  # for mypy
@@ -354,7 +354,7 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_event(
+                self.trigger_decision(
                     MyObject.Created,
                     [self.obj_id],
                     my_object_id=self.obj_id,
@@ -363,11 +363,11 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
 
         create = Create(obj_id="obj:123", a="1")
         create.execute()
-        new = list(create.collect_events())
+        new = list(create.collect_new_envelopes())
 
         copy2: MyObject | None = MyObject.__new__(MyObject)
         for event in new:
-            copy2 = cast(TaggedEvent[Decision], event).mutate(copy2)
+            copy2 = cast(Tagged[Decision], event).mutate(copy2)
 
         self.assertIsInstance(copy2, MyObject)
         assert isinstance(copy2, MyObject)  # for mypy

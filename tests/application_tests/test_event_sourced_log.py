@@ -17,7 +17,7 @@ from eventsourcing.persistence.streams import EventStore, StreamEventMapper
 from eventsourcing.popo import POPOAggregateRecorder
 
 if TYPE_CHECKING:
-    from eventsourcing.types import StreamEventProtocol
+    from eventsourcing.types import StreamedProtocol
     from eventsourcing.utils import EnvType
 
 
@@ -48,7 +48,7 @@ class TestEventSourcedLog(TestCase):
 
         self.assertEqual(log.get_first(), None)
         self.assertEqual(log.get_last(), None)
-        logged = log.trigger_event(aggregate_id=id1)
+        logged = log.trigger_decision(aggregate_id=id1)
         event_store.put([logged])
         first = log.get_first()
         assert first
@@ -56,12 +56,12 @@ class TestEventSourcedLog(TestCase):
         last = log.get_last()
         assert last
         self.assertEqual(last.decision.aggregate_id, id1)
-        logged = log.trigger_event(aggregate_id=id2)
+        logged = log.trigger_decision(aggregate_id=id2)
         event_store.put([logged])
         last = log.get_last()
         assert last
         self.assertEqual(last.decision.aggregate_id, id2)
-        logged = log.trigger_event(aggregate_id=id3, next_stream_position=3)
+        logged = log.trigger_decision(aggregate_id=id3, next_stream_position=3)
         event_store.put([logged])
         last = log.get_last()
         assert last
@@ -110,7 +110,7 @@ class TestEventSourcedLog(TestCase):
 
             def create_aggregate(self) -> str:
                 aggregate = MyAggregate()
-                logged_id = self.aggregate_log.trigger_event(aggregate_id=aggregate.id)
+                logged_id = self.aggregate_log.trigger_decision(aggregate_id=aggregate.id)
                 self.save(aggregate, logged_id)
                 return aggregate.id
 
@@ -164,11 +164,11 @@ class TestEventSourcedLog(TestCase):
 
         # Subclass EventSourcedLog.
         class TransactionLog(EventSourcedLog[Decision, TransactionLogEvent]):
-            def account_credited(self) -> StreamEventProtocol[Decision]:
-                return self._trigger_event(logged_cls=AccountCredited)
+            def account_credited(self) -> StreamedProtocol[Decision]:
+                return self._trigger_decision(logged_cls=AccountCredited)
 
-            def account_debited(self) -> StreamEventProtocol[Decision]:
-                return self._trigger_event(logged_cls=AccountDebited)
+            def account_debited(self) -> StreamedProtocol[Decision]:
+                return self._trigger_decision(logged_cls=AccountDebited)
 
         transaction_log = TransactionLog(
             events=event_store,

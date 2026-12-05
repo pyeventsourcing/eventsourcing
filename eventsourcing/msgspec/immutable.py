@@ -34,11 +34,11 @@ class Decision(Immutable, eventsourcing.domain.Decision):
         return {key: getattr(self, key) for key in self.__struct_fields__}
 
 
-class TaggedEvent(eventsourcing.domain.TaggedEvent[Decision]):
+class Tagged(eventsourcing.domain.Tagged[Decision]):
     pass
 
 
-class StreamEvent(eventsourcing.domain.StreamEvent[Decision]):
+class Streamed(eventsourcing.domain.Streamed[Decision]):
     pass
 
 
@@ -52,12 +52,12 @@ class ImmutableAggregateSnapshot(Decision):
     state: bytes
 
     @classmethod
-    def take(cls, aggregate: ImmutableAggregate) -> StreamEvent:
+    def take(cls, aggregate: ImmutableAggregate) -> Streamed:
         decision = cls(
             topic=get_topic(type(aggregate)),
             state=msgspec.json.encode(aggregate),
         )
-        return StreamEvent(
+        return Streamed(
             decision=decision,
             stream_id=aggregate.id,
             stream_position=aggregate.version,
