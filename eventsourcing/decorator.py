@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 import inspect
 import os
 import typing
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Sequence
 from functools import cache
 from types import FunctionType, WrapperDescriptorType, new_class
@@ -661,8 +661,7 @@ class SupportsEventDecorator[TDecision](WorksWithDecisions[TDecision], ABC):
         /,
         *args: Any,
         **kwargs: Any,
-    ) -> None:
-        ...
+    ) -> None: ...
 
 
 decorated_func_callers: dict[CommandMethodDecorator, type[Any]] = {}

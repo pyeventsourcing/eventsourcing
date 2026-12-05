@@ -2,10 +2,8 @@ from __future__ import annotations
 
 import contextlib
 import threading
-import typing
 import weakref
 from abc import ABC, abstractmethod
-from contextlib import contextmanager
 from traceback import format_exc
 from typing import TYPE_CHECKING, Any, ClassVar, Self, final, override
 from warnings import warn
@@ -44,14 +42,9 @@ class EventProcessingPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
 
     @abstractmethod
     def process_event(self, envelope: TUpstreamEnvelope, tracking: Tracking) -> None:
-        """Process a domain event and track it."""
-
-    @contextmanager
-    def metadata(
-        self, envelope: TUpstreamEnvelope, tracking: Tracking
-    ) -> typing.Generator[None]:
-        with put_metadata_in_context(self.metadata_policy({}, envelope, tracking)):
-            yield
+        """
+        Process an upstream enveloped decision with tracking information.
+        """
 
     def metadata_policy(
         self,
@@ -70,8 +63,8 @@ class EventProcessingPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
         return metadata
 
 
-class ReadModelPolicy[TEvent: EnvelopeProtocol[Any], TReadModel](
-    EventProcessingPolicy[TEvent], ABC
+class ReadModelPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any], TReadModel](
+    EventProcessingPolicy[TUpstreamEnvelope], ABC
 ):
     read_model_name: ClassVar[str] = ""
     """
@@ -103,9 +96,9 @@ class ReadModelPolicy[TEvent: EnvelopeProtocol[Any], TReadModel](
         return self._read_model
 
 
-class TrackingReadModelPolicy[TEvent: EnvelopeProtocol[Any], TReadModel: TrackingRecorder](
-    ReadModelPolicy[TEvent, TReadModel], ABC
-):
+class TrackingReadModelPolicy[
+    TUpstreamPolicy: EnvelopeProtocol[Any], TReadModel: TrackingRecorder
+](ReadModelPolicy[TUpstreamPolicy, TReadModel], ABC):
     @classmethod
     def construct(
         cls,
@@ -159,9 +152,11 @@ class TrackingReadModelPolicy[TEvent: EnvelopeProtocol[Any], TReadModel: Trackin
         )
 
 
-class DcbReadModelPolicy[TDecision, TApplication: DcbApplication[Any]](
-    ReadModelPolicy[EnvelopeProtocol[Any], TApplication]
-):
+class DcbReadModelPolicy[
+    TUpstreamEnvelope: EnvelopeProtocol[Any],
+    TDecision,
+    TApplication: DcbApplication[Any],
+](ReadModelPolicy[TUpstreamEnvelope, TApplication]):
     application_class: type[TApplication] | None = None
 
     @property
@@ -210,7 +205,7 @@ class DcbReadModelPolicy[TDecision, TApplication: DcbApplication[Any]](
         return self.process(upstream=self.app)
 
     @final
-    def process_event(self, envelope: EnvelopeProtocol[Any], tracking: Tracking) -> None:
+    def process_event(self, envelope: TUpstreamEnvelope, tracking: Tracking) -> None:
         """
         Calls :func:`~eventsourcing.projection.DcbReadModelPolicy.policy`
         method with the given domain event, and saves the returned
@@ -224,7 +219,7 @@ class DcbReadModelPolicy[TDecision, TApplication: DcbApplication[Any]](
     @abstractmethod
     def policy(
         self,
-        envelope: EnvelopeProtocol[Any],
+        envelope: TUpstreamEnvelope,
     ) -> Perspective[TDecision] | None:
         """Abstract domain event processing policy method.
 
@@ -234,8 +229,10 @@ class DcbReadModelPolicy[TDecision, TApplication: DcbApplication[Any]](
 
 
 class AggregatesReadModelPolicy[
-    TDecision, TApplication: AggregatesApplication[Any, Any]
-](ReadModelPolicy[EnvelopeProtocol[Any], TApplication]):
+    TUpstreamEnvelope: EnvelopeProtocol[Any],
+    TDownstreamDecision,
+    TApplication: AggregatesApplication[Any, Any],
+](ReadModelPolicy[TUpstreamEnvelope, TApplication]):
     application_class: type[TApplication] | None = None
 
     @property
@@ -283,8 +280,8 @@ class AggregatesReadModelPolicy[
     def process_self(self) -> EventProcessor[TApplication, Self]:
         return self.process(upstream=self.app)
 
-    @override
-    def process_event(self, envelope: EnvelopeProtocol[Any], tracking: Tracking) -> None:
+    @final
+    def process_event(self, envelope: TUpstreamEnvelope, tracking: Tracking) -> None:
         """
         Calls :func:`~eventsourcing.projection.AggregatesReadModelPolicy.policy`
         method with the given event envelope and a new
@@ -298,7 +295,7 @@ class AggregatesReadModelPolicy[
         will be recorded by calling
         :py:func:`~eventsourcing.application.AggregatesApplication.save`.
         """
-        processing_event = ProcessingEvent[TDecision](tracking=tracking)
+        processing_event = ProcessingEvent[TDownstreamDecision](tracking=tracking)
         self.policy(envelope, processing_event)
         # TODO: Performance: checkpoint only at intervals when perspective is None.
         self.app.save(processing_event=processing_event)
@@ -306,8 +303,8 @@ class AggregatesReadModelPolicy[
     @abstractmethod
     def policy(
         self,
-        envelope: EnvelopeProtocol[Any],
-        processing_event: ProcessingEvent[TDecision],
+        envelope: TUpstreamEnvelope,
+        processing_event: ProcessingEvent[TDownstreamDecision],
     ) -> None:
         """Abstract domain event processing policy method. Must be
         implemented by event processing applications. When
@@ -417,7 +414,13 @@ class EventProcessor[
         """Iterates over the subscription and calls process_event()."""
         try:
             for envelope, tracking in subscription:
-                with policy.metadata(envelope=envelope, tracking=tracking):
+                with put_metadata_in_context(
+                    policy.metadata_policy(
+                        metadata={},
+                        envelope=envelope,
+                        tracking=tracking,
+                    )
+                ):
                     policy.process_event(envelope, tracking)
         except BaseException as e:
             p = event_processor()  # get reference from weakref

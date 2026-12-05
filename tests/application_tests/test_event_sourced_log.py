@@ -110,7 +110,9 @@ class TestEventSourcedLog(TestCase):
 
             def create_aggregate(self) -> str:
                 aggregate = MyAggregate()
-                logged_id = self.aggregate_log.trigger_decision(aggregate_id=aggregate.id)
+                logged_id = self.aggregate_log.trigger_decision(
+                    aggregate_id=aggregate.id
+                )
                 self.save(aggregate, logged_id)
                 return aggregate.id
 

@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from typing import cast, override
+from typing import override
 from unittest import TestCase
 
 from eventsourcing.dataclasses import Decision, EnduringObject
@@ -92,8 +92,8 @@ class TestEnduringObject(TestCase):
         self.assertEqual(event.decision.a, "a")
 
         copy: Obj | None = Obj.__new__(Obj)
-        copy = cast(Tagged[Decision], pending[0]).mutate(copy)
-        copy = cast(Tagged[Decision], pending[1]).mutate(copy)
+        copy = pending[0].mutate(copy)
+        copy = pending[1].mutate(copy)
         assert copy is not None
         self.assertEqual(copy.id, "blah")
         self.assertEqual(my_obj.a, "a")
@@ -167,7 +167,7 @@ class TestGroup(TestCase):
 
         copy1: Obj1 | None = Obj1.__new__(Obj1)
         for event in list(new1) + list(new_both):
-            copy1 = cast(Tagged[Decision], event).mutate(copy1)
+            copy1 = event.mutate(copy1)
 
         self.assertIsInstance(copy1, Obj1)
         assert isinstance(copy1, Obj1)  # for mypy
@@ -175,7 +175,7 @@ class TestGroup(TestCase):
 
         copy2: Obj2 | None = Obj2.__new__(Obj2)
         for event in list(new2) + list(new_both):
-            copy2 = cast(Tagged[Decision], event).mutate(copy2)
+            copy2 = event.mutate(copy2)
 
         self.assertIsInstance(copy2, Obj2)
         assert isinstance(copy2, Obj2)  # for mypy
@@ -244,7 +244,7 @@ class TestSlice(TestCase):
 
         update = Update(obj_id=obj_id, a="2")
         for event in new:
-            cast(Tagged[Decision], event).mutate(update)
+            event.mutate(update)
 
         self.assertEqual("1", update.a)
         self.assertEqual("2", update.new_a)
@@ -256,7 +256,7 @@ class TestSlice(TestCase):
         new = update.collect_new_envelopes()
 
         for event in new:
-            cast(Tagged[Decision], event).mutate(update)
+            event.mutate(update)
 
         self.assertEqual("2", update.a)
         self.assertEqual("2", update.new_a)
@@ -326,7 +326,7 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
         # Construct a slice and update "a".
         update = Update(obj.id, a="3")
         for event in new:
-            cast(Tagged[Decision], event).mutate(update)
+            event.mutate(update)
         update.execute()
         self.assertEqual("3", update.a)
         new.extend(update.collect_new_envelopes())
@@ -334,7 +334,7 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
         # Reconstruct enduring object from all new events.
         copy1: MyObject | None = MyObject.__new__(MyObject)
         for event in new:
-            copy1 = cast(Tagged[Decision], event).mutate(copy1)
+            copy1 = event.mutate(copy1)
 
         self.assertIsInstance(copy1, MyObject)
         assert isinstance(copy1, MyObject)  # for mypy
@@ -367,7 +367,7 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
 
         copy2: MyObject | None = MyObject.__new__(MyObject)
         for event in new:
-            copy2 = cast(Tagged[Decision], event).mutate(copy2)
+            copy2 = event.mutate(copy2)
 
         self.assertIsInstance(copy2, MyObject)
         assert isinstance(copy2, MyObject)  # for mypy

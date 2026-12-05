@@ -612,9 +612,7 @@ class ProcessingEvent[TDecision]:
         """Initialises the process event with the given tracking object."""
         self.tracking = tracking
         self.events = list[Streamed[TDecision]]()
-        self.aggregates = dict[
-            str, MutableAggregateProtocol[StreamedProtocol[Any]]
-        ]()
+        self.aggregates = dict[str, MutableAggregateProtocol[StreamedProtocol[Any]]]()
         self.saved_kwargs: dict[Any, Any] = {}
 
     def collect_new_envelopes(

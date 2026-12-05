@@ -97,7 +97,6 @@ class StateMutatorProtocol(Protocol):
     def mutate[TState](self, obj: TState | None) -> TState | None: ...
 
 
-
 @runtime_checkable
 class SnapshotProtocol[TDecision](Protocol):
     def take(

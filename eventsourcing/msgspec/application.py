@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from typing import override
+from typing import Any, override
 
 import eventsourcing.application
 import eventsourcing.projection
 from eventsourcing.msgspec.immutable import Decision
 from eventsourcing.msgspec.transcoder import Transcoder
 from eventsourcing.persistence.streams import ProcessRecorder
+from eventsourcing.types import EnvelopeProtocol
 
 
 class WithTranscoder(eventsourcing.application.SupportsTranscoding[Decision]):
@@ -22,10 +23,10 @@ class AggregatesApplication(
     pass
 
 
-class AggregatesReadModelPolicy[TUpstreamDecision](
+class AggregatesReadModelPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
     WithTranscoder,
     eventsourcing.projection.AggregatesReadModelPolicy[
-        TUpstreamDecision, AggregatesApplication
+        TUpstreamEnvelope, Decision, AggregatesApplication
     ],
 ):
     application_class = AggregatesApplication
@@ -37,7 +38,9 @@ class DcbApplication(
     pass
 
 
-class DcbReadModelPolicy(
-    eventsourcing.projection.DcbReadModelPolicy[Decision, DcbApplication]
+class DcbReadModelPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
+    eventsourcing.projection.DcbReadModelPolicy[
+        TUpstreamEnvelope, Decision, DcbApplication
+    ]
 ):
     application_class = DcbApplication

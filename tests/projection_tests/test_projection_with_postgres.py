@@ -21,9 +21,9 @@ from eventsourcing.tests.postgres_utils import drop_tables, pg_close_all_connect
 from eventsourcing.tests.projection import (
     AggregatesToAggregatesTestCase,
     AggregatesToReadModelTestCase,
-    CounterAggregatesReadModel,
     DcbToDcbReadModelTestCase,
     DcbToReadModelTestCase,
+    EventCountingAggregatesReadModel,
     SpannerThrownError,
     StudentAggregate,
     StudentAnalyticsReadModel,
@@ -317,7 +317,7 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
         super().test_event_sourced_projection()
 
     def test_server_closes_connections_before_run_forever(self) -> None:
-        with CounterAggregatesReadModel.construct(env=self.env).process(
+        with EventCountingAggregatesReadModel.construct(env=self.env).process(
             AggregatesApplication(env=self.env)
         ) as p:
             notification_id = p.upstream.save(StudentAggregate(student_id=str(uuid4())))
@@ -333,7 +333,7 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
             self.assertIn("server closed the connection", str(cm.exception))
 
     def test_server_closes_connections_with_run_forever_in_thread(self) -> None:
-        with CounterAggregatesReadModel.construct(env=self.env).process(
+        with EventCountingAggregatesReadModel.construct(env=self.env).process(
             AggregatesApplication(env=self.env)
         ) as p:
             notification_id = p.upstream.save(StudentAggregate(student_id=str(uuid4())))
@@ -362,12 +362,12 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
 
     def test_server_closes_connections_with_projection_in_thread(self) -> None:
         app = AggregatesApplication(env=self.env)
-        policy = CounterAggregatesReadModel.construct(env=self.env)
+        policy = EventCountingAggregatesReadModel.construct(env=self.env)
 
         errors = []
 
         def thread_target() -> None:
-            with CounterAggregatesReadModel.construct(env=self.env).process(
+            with EventCountingAggregatesReadModel.construct(env=self.env).process(
                 AggregatesApplication(env=self.env)
             ) as p:
                 try:
@@ -398,7 +398,7 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
         projection_stopped: multiprocessing.synchronize.Event,
     ) -> None:
         try:
-            with CounterAggregatesReadModel.construct(
+            with EventCountingAggregatesReadModel.construct(
                 env=TestAggregatesToAggregatesWithPostgres.env
             ).process(
                 AggregatesApplication(env=TestAggregatesToAggregatesWithPostgres.env)
@@ -448,7 +448,7 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
 
         with (
             AggregatesApplication(env=self.env) as app,
-            CounterAggregatesReadModel.construct(env=self.env) as policy,
+            EventCountingAggregatesReadModel.construct(env=self.env) as policy,
         ):
 
             projection_process = self.MonitoredProcess(

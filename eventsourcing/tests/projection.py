@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, ClassVar, override
+from typing import TYPE_CHECKING, Any, ClassVar, assert_never, override
 from unittest import TestCase
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
@@ -30,13 +30,13 @@ from eventsourcing.persistence.dcb import NotFoundError
 from eventsourcing.projection import (
     TrackingReadModelPolicy,
 )
+from eventsourcing.types import EnvelopeProtocol
 from eventsourcing.utils import get_topic
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from eventsourcing.types import (
-        EnvelopeProtocol,
         StreamedProtocol,
         TaggedProtocol,
     )
@@ -375,7 +375,9 @@ class CounterAggregate(Aggregate):
         self.count += 1
 
 
-class CounterAggregatesReadModel(AggregatesReadModelPolicy[Decision]):
+class EventCountingAggregatesReadModel(
+    AggregatesReadModelPolicy[EnvelopeProtocol[Any]]
+):
     @override
     def policy(
         self,
@@ -410,7 +412,7 @@ class AggregatesToAggregatesTestCase(TestCase):
     env: ClassVar[dict[str, str]] = {}
 
     def test_event_sourced_projection(self) -> None:
-        with CounterAggregatesReadModel.construct(env=self.env).process(
+        with EventCountingAggregatesReadModel.construct(env=self.env).process(
             AggregatesApplication(env=self.env)
         ) as p:
             app_max_id = p.upstream.recorder.max_notification_id()
@@ -505,17 +507,29 @@ class CounterEntity(EnduringObject, continuity_id_name="counter_id"):
         self.count += 1
 
 
-class EventCountingDcbReadModel(DcbReadModelPolicy):
+type UpstreamTypes = (
+    StudentRegistered
+    | StudentNameChanged
+    | CounterEntity.Created
+    | CounterEntity.Incremented
+)
+
+
+class EventCountingDcbReadModel(DcbReadModelPolicy[EnvelopeProtocol[UpstreamTypes]]):
     read_model_name: ClassVar[str] = "counters"
 
-    def policy(self, envelope: EnvelopeProtocol[Any]) -> Perspective[Decision] | None:
+    def policy(
+        self, envelope: EnvelopeProtocol[UpstreamTypes]
+    ) -> Perspective[Decision] | None:
         match decision := envelope.decision:
-            case CounterEntity.Created() | CounterEntity.Incremented():
-                pass
-            case _:
+            case StudentRegistered() | StudentNameChanged():
                 counter = self._get_counter(type(decision))
                 counter.increment()
                 return counter
+            case CounterEntity.Created() | CounterEntity.Incremented():
+                pass
+            case _ as unreachable:
+                assert_never(unreachable)
         return None
 
     def get_count(self, event_type: type[Any]) -> int:

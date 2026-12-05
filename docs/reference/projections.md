@@ -13,5 +13,7 @@ Event-processing policies, read models and event processors (`eventsourcing.proj
 
 .. autoclass:: eventsourcing.projection.DcbReadModelPolicy
 
+.. autoclass:: eventsourcing.projection.AggregatesReadModelPolicy
+
 .. autoclass:: eventsourcing.projection.EventProcessor
 ```

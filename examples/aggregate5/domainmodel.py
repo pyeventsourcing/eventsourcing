@@ -25,7 +25,9 @@ class Dog(Immutable):
     class TrickAdded(Decision):
         trick: str
 
-    def trigger_decision(self, cls: type[Decision], **kwargs: Any) -> Streamed[Decision]:
+    def trigger_decision(
+        self, cls: type[Decision], **kwargs: Any
+    ) -> Streamed[Decision]:
         return Streamed(
             decision=cls(**kwargs),
             stream_id=self.id,

@@ -35,7 +35,6 @@ from eventsourcing.types import (
     SelectorProtocol,
     StateMutatorProtocol,
     StreamedProtocol,
-    TaggedProtocol,
 )
 from eventsourcing.utils import (
     to_snake_case,
@@ -210,7 +209,7 @@ class Perspective[
     ABC,
 ):
     last_known_position: int | None
-    new_envelopes: list[TaggedProtocol[TDecision]]
+    new_envelopes: list[Tagged[TDecision]]
 
     def __new__(cls, *_: Any, **__: Any) -> Self:
         self = super().__new__(cls)
@@ -221,7 +220,7 @@ class Perspective[
     @abstractmethod
     def consistency_boundary(
         self,
-    ) -> SelectorProtocol[TDecision] | Sequence[SelectorProtocol[TDecision]]:
+    ) -> Sequence[Selector[TDecision]] | Selector[TDecision]:
         raise NotImplementedError  # pragma: no cover
 
     def trigger_decision[**P](
@@ -245,14 +244,11 @@ class Perspective[
 
     def collect_new_envelopes(
         self,
-    ) -> Sequence[TaggedProtocol[TDecision]]:
+    ) -> Sequence[Tagged[TDecision]]:
         """
         Drains list of triggered events.
         """
-        collected, self.new_envelopes = (
-            self.new_envelopes,
-            list[TaggedProtocol[TDecision]](),
-        )
+        collected, self.new_envelopes = self.new_envelopes, list[Tagged[TDecision]]()
         return collected
 
 
@@ -296,9 +292,7 @@ class EnduringObject[
         return obj
 
     @override
-    def consistency_boundary(
-        self,
-    ) -> SelectorProtocol[TDecision]:
+    def consistency_boundary(self) -> Selector[TDecision]:
         return Selector(tags=[self.id])
 
     @override
@@ -369,9 +363,7 @@ class Group[
         return self
 
     @override
-    def consistency_boundary(
-        self,
-    ) -> SelectorProtocol[TDecision] | Sequence[SelectorProtocol[TDecision]]:
+    def consistency_boundary(self) -> Sequence[Selector[TDecision]]:
         return [o.consistency_boundary() for o in self._enduring_objects]
 
     @override
