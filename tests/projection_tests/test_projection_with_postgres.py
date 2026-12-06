@@ -13,7 +13,7 @@ from sphinx import TYPE_CHECKING
 from eventsourcing.common import Environment
 from eventsourcing.errors import OperationalError
 from eventsourcing.msgspec import AggregatesApplication
-from eventsourcing.persistence.streams import InfrastructureFactory
+from eventsourcing.persistence.streams import StreamsInfrastructureFactory
 from eventsourcing.postgres import (
     PostgresDatastore,
     PostgresTrackingRecorder,
@@ -128,7 +128,7 @@ class TestStudentAnalyticsReadModelWithPostgres(StudentAnalyticsReadModelTestCas
     @override
     def setUp(self) -> None:
         self.factory = self.enterContext(
-            InfrastructureFactory[StudentAnalyticsReadModel].construct(
+            StreamsInfrastructureFactory[StudentAnalyticsReadModel].construct(
                 Environment(
                     env={
                         "PERSISTENCE_MODULE": "eventsourcing.postgres",
@@ -187,7 +187,7 @@ class TestAggregatesToReadModelWithPostgres(
                 env=self.env,
             ).process(AggregatesApplication(env=self.env)),
             AggregatesApplication(env=self.env) as write_model,
-            InfrastructureFactory[StudentAnalyticsReadModel].construct(
+            StreamsInfrastructureFactory[StudentAnalyticsReadModel].construct(
                 environment=Environment(
                     name=StudentAnalyticsReadModelPolicy.default_context_name,
                     env=self.env,
@@ -244,8 +244,8 @@ class TestAggregatesToReadModelWithPostgres(
             write_model = AggregatesApplication(env=self.env)
 
             # Construct separate instance of "read model".
-            factory: InfrastructureFactory[PostgresTrackingRecorder] = (
-                InfrastructureFactory.construct(
+            factory: StreamsInfrastructureFactory[PostgresTrackingRecorder] = (
+                StreamsInfrastructureFactory.construct(
                     environment=Environment(
                         name=StudentAnalyticsReadModelPolicy.default_context_name,
                         env=self.env,

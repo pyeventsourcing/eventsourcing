@@ -15,10 +15,10 @@ from eventsourcing.persistence.streams import (
     AbstractAggregateRecorder,
     AbstractApplicationRecorder,
     AbstractProcessRecorder,
-    InfrastructureFactory,
     ListenNotifyApplicationRecorderSubscription,
     Notification,
     StoredEvent,
+    StreamsInfrastructureFactory,
 )
 from eventsourcing.postgres.common import (
     BasePostgresFactory,
@@ -652,8 +652,8 @@ class PostgresProcessRecorder(
         super()._insert_events(curs, stored_events, **kwargs)
 
 
-class PostgresFactory(
-    BasePostgresFactory, InfrastructureFactory[PostgresTrackingRecorder]
+class PostgresFactoryStreams(
+    BasePostgresFactory, StreamsInfrastructureFactory[PostgresTrackingRecorder]
 ):
     aggregate_recorder_class = PostgresAggregateRecorder
     application_recorder_class = PostgresApplicationRecorder
@@ -740,4 +740,4 @@ class PostgresFactory(
         return recorder
 
 
-Factory = PostgresFactory
+Factory = PostgresFactoryStreams

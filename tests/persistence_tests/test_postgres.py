@@ -46,7 +46,7 @@ from eventsourcing.postgres.streams import (
     PostgresAggregateRecorder,
     PostgresApplicationRecorder,
     PostgresApplicationSubscription,
-    PostgresFactory,
+    PostgresFactoryStreams,
     PostgresProcessRecorder,
 )
 from eventsourcing.tests.persistence import (
@@ -1317,14 +1317,14 @@ class TestPostgresProcessRecorderErrors(SetupPostgresDatastore, TestCase):
             recorder.max_tracking_id("upstream")
 
 
-class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
+class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactoryStreams]):
     @override
     def test_create_application_recorder(self) -> None:
         super().test_create_application_recorder()
 
     @override
-    def expected_factory_class(self) -> type[PostgresFactory]:
-        return PostgresFactory
+    def expected_factory_class(self) -> type[PostgresFactoryStreams]:
+        return PostgresFactoryStreams
 
     @override
     def expected_aggregate_recorder_class(self) -> type[AbstractAggregateRecorder]:
@@ -1374,14 +1374,18 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
     def setUp(self) -> None:
         drop_tables()
         self.env = Environment("TestCase")
-        self.env[PostgresFactory.PERSISTENCE_MODULE] = PostgresFactory.__module__
-        self.env[PostgresFactory.POSTGRES_DBNAME] = "eventsourcing"
-        self.env[PostgresFactory.POSTGRES_HOST] = "127.0.0.1"
-        self.env[PostgresFactory.POSTGRES_PORT] = "5432"
-        self.env[PostgresFactory.POSTGRES_USER] = "eventsourcing"
-        self.env[PostgresFactory.POSTGRES_PASSWORD] = "eventsourcing"
-        self.env[PostgresFactory.MAPPER_TOPIC] = get_topic(StreamedDecisionMapper)
-        self.env[PostgresFactory.TRANSCODER_TOPIC] = get_topic(Transcoder)
+        self.env[PostgresFactoryStreams.PERSISTENCE_MODULE] = (
+            PostgresFactoryStreams.__module__
+        )
+        self.env[PostgresFactoryStreams.POSTGRES_DBNAME] = "eventsourcing"
+        self.env[PostgresFactoryStreams.POSTGRES_HOST] = "127.0.0.1"
+        self.env[PostgresFactoryStreams.POSTGRES_PORT] = "5432"
+        self.env[PostgresFactoryStreams.POSTGRES_USER] = "eventsourcing"
+        self.env[PostgresFactoryStreams.POSTGRES_PASSWORD] = "eventsourcing"
+        self.env[PostgresFactoryStreams.MAPPER_TOPIC] = get_topic(
+            StreamedDecisionMapper
+        )
+        self.env[PostgresFactoryStreams.TRANSCODER_TOPIC] = get_topic(Transcoder)
         super().setUp()
 
     @override
@@ -1390,7 +1394,7 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
         drop_tables()
 
     def test_close(self) -> None:
-        factory = PostgresFactory(self.env)
+        factory = PostgresFactoryStreams(self.env)
         with factory.datastore.get_connection() as conn:
             conn.execute("SELECT 1")
         self.assertFalse(factory.datastore.pool.closed)
@@ -1398,134 +1402,139 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
         self.assertTrue(factory.datastore.pool.closed)
 
     def test_conn_max_age_is_set_to_float(self) -> None:
-        self.env[PostgresFactory.POSTGRES_CONN_MAX_AGE] = ""
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_CONN_MAX_AGE] = ""
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.pool.max_lifetime, 60 * 60.0)
 
     def test_conn_max_age_is_set_to_number(self) -> None:
-        self.env[PostgresFactory.POSTGRES_CONN_MAX_AGE] = "0"
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_CONN_MAX_AGE] = "0"
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.pool.max_lifetime, 0)
 
     def test_pool_size_is_five_by_default(self) -> None:
-        self.assertTrue(PostgresFactory.POSTGRES_POOL_SIZE not in self.env)
-        factory = PostgresFactory(self.env)
+        self.assertTrue(PostgresFactoryStreams.POSTGRES_POOL_SIZE not in self.env)
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.pool.min_size, 5)
 
-        self.env[PostgresFactory.POSTGRES_POOL_SIZE] = ""
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_POOL_SIZE] = ""
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.pool.min_size, 5)
 
     def test_max_overflow_is_ten_by_default(self) -> None:
-        self.assertTrue(PostgresFactory.POSTGRES_MAX_OVERFLOW not in self.env)
-        factory = PostgresFactory(self.env)
+        self.assertTrue(PostgresFactoryStreams.POSTGRES_MAX_OVERFLOW not in self.env)
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.pool.max_size, 15)
 
-        self.env[PostgresFactory.POSTGRES_MAX_OVERFLOW] = ""
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_MAX_OVERFLOW] = ""
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.pool.max_size, 15)
 
     def test_max_overflow_is_set(self) -> None:
-        self.env[PostgresFactory.POSTGRES_MAX_OVERFLOW] = "7"
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_MAX_OVERFLOW] = "7"
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.pool.max_size, 12)
 
     def test_pool_size_is_set(self) -> None:
-        self.env[PostgresFactory.POSTGRES_POOL_SIZE] = "6"
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_POOL_SIZE] = "6"
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.pool.min_size, 6)
 
     def test_connect_timeout_is_thirty_by_default(self) -> None:
-        self.assertTrue(PostgresFactory.POSTGRES_CONNECT_TIMEOUT not in self.env)
-        factory = PostgresFactory(self.env)
+        self.assertTrue(PostgresFactoryStreams.POSTGRES_CONNECT_TIMEOUT not in self.env)
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.pool.timeout, 30)
 
-        self.env[PostgresFactory.POSTGRES_CONNECT_TIMEOUT] = ""
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_CONNECT_TIMEOUT] = ""
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.pool.timeout, 30)
 
     def test_connect_timeout_is_set(self) -> None:
-        self.env[PostgresFactory.POSTGRES_CONNECT_TIMEOUT] = "8"
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_CONNECT_TIMEOUT] = "8"
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.pool.timeout, 8)
 
     def test_max_waiting_is_0_by_default(self) -> None:
-        self.assertTrue(PostgresFactory.POSTGRES_MAX_WAITING not in self.env)
-        factory = PostgresFactory(self.env)
+        self.assertTrue(PostgresFactoryStreams.POSTGRES_MAX_WAITING not in self.env)
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.pool.max_waiting, 0)
 
-        self.env[PostgresFactory.POSTGRES_MAX_WAITING] = ""
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_MAX_WAITING] = ""
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.pool.max_waiting, 0)
 
     def test_max_waiting_is_set(self) -> None:
-        self.env[PostgresFactory.POSTGRES_MAX_WAITING] = "8"
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_MAX_WAITING] = "8"
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.pool.max_waiting, 8)
 
     def test_lock_timeout_is_zero_by_default(self) -> None:
-        self.assertTrue(PostgresFactory.POSTGRES_LOCK_TIMEOUT not in self.env)
-        factory = PostgresFactory(self.env)
+        self.assertTrue(PostgresFactoryStreams.POSTGRES_LOCK_TIMEOUT not in self.env)
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.lock_timeout, 0)
 
-        self.env[PostgresFactory.POSTGRES_LOCK_TIMEOUT] = ""
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_LOCK_TIMEOUT] = ""
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.lock_timeout, 0)
 
     def test_lock_timeout_is_set(self) -> None:
-        self.env[PostgresFactory.POSTGRES_LOCK_TIMEOUT] = "1"
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_LOCK_TIMEOUT] = "1"
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.lock_timeout, 1)
 
     def test_idle_in_transaction_session_timeout_is_5_by_default(self) -> None:
         self.assertTrue(
-            PostgresFactory.POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT not in self.env
+            PostgresFactoryStreams.POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT
+            not in self.env
         )
-        factory = PostgresFactory(self.env)
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.idle_in_transaction_session_timeout, 5)
         factory.close()
 
-        self.env[PostgresFactory.POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT] = ""
-        factory = PostgresFactory(self.env)
+        self.env[
+            PostgresFactoryStreams.POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT
+        ] = ""
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.idle_in_transaction_session_timeout, 5)
 
     def test_idle_in_transaction_session_timeout_is_set(self) -> None:
-        self.env[PostgresFactory.POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT] = "10"
-        factory = PostgresFactory(self.env)
+        self.env[
+            PostgresFactoryStreams.POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT
+        ] = "10"
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.idle_in_transaction_session_timeout, 10)
 
     def test_pre_ping_off_by_default(self) -> None:
-        factory = PostgresFactory(self.env)
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.pre_ping, False)
 
     def test_pre_ping_off(self) -> None:
-        self.env[PostgresFactory.POSTGRES_PRE_PING] = "off"
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_PRE_PING] = "off"
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.pre_ping, False)
 
     def test_pre_ping_on(self) -> None:
-        self.env[PostgresFactory.POSTGRES_PRE_PING] = "on"
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_PRE_PING] = "on"
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.pre_ping, True)
 
     def test_get_password_topic_not_set(self) -> None:
-        factory = PostgresFactory(self.env)
+        factory = PostgresFactoryStreams(self.env)
         self.assertIsNone(factory.datastore.pool.get_password_func, None)
 
     def test_get_password_topic_set(self) -> None:
         def get_password_func() -> str:
             return "eventsourcing"
 
-        self.env[PostgresFactory.POSTGRES_GET_PASSWORD_TOPIC] = get_topic(
+        self.env[PostgresFactoryStreams.POSTGRES_GET_PASSWORD_TOPIC] = get_topic(
             get_password_func
         )
-        factory = PostgresFactory(self.env)
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.pool.get_password_func, get_password_func)
 
     def test_environment_error_raised_when_conn_max_age_not_a_float(self) -> None:
-        self.env[PostgresFactory.POSTGRES_CONN_MAX_AGE] = "abc"
+        self.env[PostgresFactoryStreams.POSTGRES_CONN_MAX_AGE] = "abc"
         with self.assertRaises(EnvironmentError) as cm:
-            PostgresFactory(self.env)
+            PostgresFactoryStreams(self.env)
         self.assertEqual(
             cm.exception.args[0],
             "Postgres environment value for key 'POSTGRES_CONN_MAX_AGE' "
@@ -1533,9 +1542,9 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
         )
 
     def test_environment_error_raised_when_connect_timeout_not_an_integer(self) -> None:
-        self.env[PostgresFactory.POSTGRES_CONNECT_TIMEOUT] = "abc"
+        self.env[PostgresFactoryStreams.POSTGRES_CONNECT_TIMEOUT] = "abc"
         with self.assertRaises(EnvironmentError) as cm:
-            PostgresFactory(self.env)
+            PostgresFactoryStreams(self.env)
         self.assertEqual(
             cm.exception.args[0],
             "Postgres environment value for key 'POSTGRES_CONNECT_TIMEOUT' "
@@ -1543,9 +1552,9 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
         )
 
     def test_environment_error_raised_when_max_waiting_not_an_integer(self) -> None:
-        self.env[PostgresFactory.POSTGRES_MAX_WAITING] = "abc"
+        self.env[PostgresFactoryStreams.POSTGRES_MAX_WAITING] = "abc"
         with self.assertRaises(EnvironmentError) as cm:
-            PostgresFactory(self.env)
+            PostgresFactoryStreams(self.env)
         self.assertEqual(
             cm.exception.args[0],
             "Postgres environment value for key 'POSTGRES_MAX_WAITING' "
@@ -1553,9 +1562,9 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
         )
 
     def test_environment_error_raised_when_lock_timeout_not_an_integer(self) -> None:
-        self.env[PostgresFactory.POSTGRES_LOCK_TIMEOUT] = "abc"
+        self.env[PostgresFactoryStreams.POSTGRES_LOCK_TIMEOUT] = "abc"
         with self.assertRaises(EnvironmentError) as cm:
-            PostgresFactory(self.env)
+            PostgresFactoryStreams(self.env)
         self.assertEqual(
             cm.exception.args[0],
             "Postgres environment value for key 'POSTGRES_LOCK_TIMEOUT' "
@@ -1563,9 +1572,9 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
         )
 
     def test_environment_error_raised_when_min_conn_not_an_integer(self) -> None:
-        self.env[PostgresFactory.POSTGRES_POOL_SIZE] = "abc"
+        self.env[PostgresFactoryStreams.POSTGRES_POOL_SIZE] = "abc"
         with self.assertRaises(EnvironmentError) as cm:
-            PostgresFactory(self.env)
+            PostgresFactoryStreams(self.env)
         self.assertEqual(
             cm.exception.args[0],
             "Postgres environment value for key 'POSTGRES_POOL_SIZE' "
@@ -1573,9 +1582,9 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
         )
 
     def test_environment_error_raised_when_max_conn_not_an_integer(self) -> None:
-        self.env[PostgresFactory.POSTGRES_MAX_OVERFLOW] = "abc"
+        self.env[PostgresFactoryStreams.POSTGRES_MAX_OVERFLOW] = "abc"
         with self.assertRaises(EnvironmentError) as cm:
-            PostgresFactory(self.env)
+            PostgresFactoryStreams(self.env)
         self.assertEqual(
             cm.exception.args[0],
             "Postgres environment value for key 'POSTGRES_MAX_OVERFLOW' "
@@ -1585,9 +1594,11 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
     def test_environment_error_raised_when_idle_in_transaction_session_timeout_not_int(
         self,
     ) -> None:
-        self.env[PostgresFactory.POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT] = "abc"
+        self.env[
+            PostgresFactoryStreams.POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT
+        ] = "abc"
         with self.assertRaises(EnvironmentError) as cm:
-            PostgresFactory(self.env)
+            PostgresFactoryStreams(self.env)
         self.assertEqual(
             cm.exception.args[0],
             "Postgres environment value for key "
@@ -1596,9 +1607,9 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
         )
 
     def test_environment_error_raised_when_dbname_missing(self) -> None:
-        del self.env[PostgresFactory.POSTGRES_DBNAME]
+        del self.env[PostgresFactoryStreams.POSTGRES_DBNAME]
         with self.assertRaises(EnvironmentError) as cm:
-            PostgresFactory.construct(self.env)
+            PostgresFactoryStreams.construct(self.env)
         self.assertEqual(
             cm.exception.args[0],
             "Postgres database name not found in environment "
@@ -1606,44 +1617,44 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
         )
 
     def test_environment_error_raised_when_dbhost_missing(self) -> None:
-        del self.env[PostgresFactory.POSTGRES_HOST]
+        del self.env[PostgresFactoryStreams.POSTGRES_HOST]
         with self.assertRaises(EnvironmentError) as cm:
-            PostgresFactory.construct(self.env)
+            PostgresFactoryStreams.construct(self.env)
         self.assertEqual(
             cm.exception.args[0],
             "Postgres host not found in environment with key 'POSTGRES_HOST'",
         )
 
     def test_environment_error_raised_when_user_missing(self) -> None:
-        del self.env[PostgresFactory.POSTGRES_USER]
+        del self.env[PostgresFactoryStreams.POSTGRES_USER]
         with self.assertRaises(EnvironmentError) as cm:
-            PostgresFactory.construct(self.env)
+            PostgresFactoryStreams.construct(self.env)
         self.assertEqual(
             cm.exception.args[0],
             "Postgres user not found in environment with key 'POSTGRES_USER'",
         )
 
     def test_environment_error_raised_when_password_missing(self) -> None:
-        del self.env[PostgresFactory.POSTGRES_PASSWORD]
+        del self.env[PostgresFactoryStreams.POSTGRES_PASSWORD]
         with self.assertRaises(EnvironmentError) as cm:
-            PostgresFactory.construct(self.env)
+            PostgresFactoryStreams.construct(self.env)
         self.assertEqual(
             cm.exception.args[0],
             "Postgres password not found in environment with key 'POSTGRES_PASSWORD'",
         )
 
     def test_schema_set_to_empty_string(self) -> None:
-        self.env[PostgresFactory.POSTGRES_SCHEMA] = ""
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_SCHEMA] = ""
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.schema, "public")
 
     def test_schema_set_to_whitespace(self) -> None:
-        self.env[PostgresFactory.POSTGRES_SCHEMA] = " "
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_SCHEMA] = " "
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.schema, "public")
 
     def test_scheme_adjusts_table_names_on_aggregate_recorder(self) -> None:
-        factory = PostgresFactory(self.env)
+        factory = PostgresFactoryStreams(self.env)
 
         # Check by default the table name is not qualified.
         recorder = factory.aggregate_recorder("events")
@@ -1664,8 +1675,8 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
         )
 
         # Set schema in environment.
-        self.env[PostgresFactory.POSTGRES_SCHEMA] = "myschema"
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_SCHEMA] = "myschema"
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.schema, "myschema")
 
         # Check by default the table name is qualified.
@@ -1687,7 +1698,7 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
         )
 
     def test_schema_in_sql_create_statements_for_application_recorder(self) -> None:
-        factory = PostgresFactory(self.env)
+        factory = PostgresFactoryStreams(self.env)
 
         # Check by default tables and indexes are created in "public" schema.
         recorder = factory.application_recorder()
@@ -1700,8 +1711,8 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
                 self.assertIn('"public".', sql_string)
 
         # Set schema in environment.
-        self.env[PostgresFactory.POSTGRES_SCHEMA] = "myschema"
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_SCHEMA] = "myschema"
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.schema, "myschema")
 
         # Check by default the table name is qualified.
@@ -1713,7 +1724,7 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
                 self.assertIn('"myschema".', sql_string)
 
     def test_schema_adjusts_table_names_on_process_recorder(self) -> None:
-        factory = PostgresFactory(self.env)
+        factory = PostgresFactoryStreams(self.env)
 
         # Check by default the table name is not qualified.
         recorder = factory.process_recorder()
@@ -1726,8 +1737,8 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
                 self.assertIn('"public".', sql_string)
 
         # Set schema in environment.
-        self.env[PostgresFactory.POSTGRES_SCHEMA] = "myschema"
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_SCHEMA] = "myschema"
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.schema, "myschema")
 
         # Check by default the table name is qualified.
@@ -1741,19 +1752,19 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
                 self.assertIn('"myschema".', sql_string)
 
     def test_single_row_tracking(self) -> None:
-        factory = PostgresFactory(self.env)
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.single_row_tracking, True)
 
-        self.env[PostgresFactory.POSTGRES_SINGLE_ROW_TRACKING] = "f"
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_SINGLE_ROW_TRACKING] = "f"
+        factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.single_row_tracking, False)
 
     def test_use_db_functions(self) -> None:
-        factory = PostgresFactory(self.env)
+        factory = PostgresFactoryStreams(self.env)
         self.assertFalse(factory.datastore.enable_db_functions)
 
-        self.env[PostgresFactory.POSTGRES_ENABLE_DB_FUNCTIONS] = "t"
-        factory = PostgresFactory(self.env)
+        self.env[PostgresFactoryStreams.POSTGRES_ENABLE_DB_FUNCTIONS] = "t"
+        factory = PostgresFactoryStreams(self.env)
         self.assertTrue(factory.datastore.enable_db_functions)
 
 

@@ -22,11 +22,11 @@ from eventsourcing.errors import (
     ConnectionUnavailableError,
     InfrastructureFactoryError,
     ProgrammingError,
+    TopicError,
     WaitInterruptedError,
 )
 from eventsourcing.types import EnvelopeProtocol
 from eventsourcing.utils import (
-    TopicError,
     resolve_topic,
 )
 

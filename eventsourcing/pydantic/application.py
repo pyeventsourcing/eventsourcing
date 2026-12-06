@@ -4,7 +4,6 @@ from typing import Any, override
 
 import eventsourcing.application
 import eventsourcing.projection
-from eventsourcing.persistence.streams import AbstractProcessRecorder
 from eventsourcing.pydantic.immutable import Decision
 from eventsourcing.pydantic.transcoder import Transcoder
 from eventsourcing.types import EnvelopeProtocol
@@ -18,9 +17,7 @@ class WithTranscoder(eventsourcing.application.SupportsTranscoding[Decision]):
 
 class AggregatesApplication(
     WithTranscoder,
-    eventsourcing.application.GenericAggregatesApplication[
-        AbstractProcessRecorder, Decision
-    ],
+    eventsourcing.application.GenericAggregatesApplication[Decision],
 ):
     pass
 

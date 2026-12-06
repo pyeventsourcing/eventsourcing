@@ -43,7 +43,7 @@ class NotificationLogInterface(ABC):
 
 
 class NotificationLogJSONService[
-    TAggregatesApplication: GenericAggregatesApplication[Any, Any]
+    TAggregatesApplication: GenericAggregatesApplication[Any]
 ](NotificationLogInterface):
     """Presents serialised sections of a notification log."""
 

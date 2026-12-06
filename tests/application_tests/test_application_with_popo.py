@@ -9,7 +9,7 @@ class TestApplicationWithPOPO(ApplicationTestCase):
 
 
 class TestExampleApplicationWithPOPO(ExampleApplicationTestCase):
-    expected_factory_topic = "eventsourcing.popo:POPOFactory"
+    expected_factory_topic = "eventsourcing.popo:POPOFactoryStreams"
 
 
 del ApplicationTestCase

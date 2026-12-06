@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, cast, override
 from eventsourcing.sqlite import (
     SQLiteCursor,
     SQLiteDatastore,
-    SQLiteFactory,
+    SQLiteFactoryStreams,
     SQLiteProcessRecorder,
 )
 from examples.searchabletimestamps.persistence import SearchableTimestampsRecorder
@@ -126,7 +126,7 @@ class SQLiteSearchableTimestampsRecorder(
             return None
 
 
-class SearchableTimestampsInfrastructureFactory(SQLiteFactory):
+class SearchableTimestampsInfrastructureFactory(SQLiteFactoryStreams):
     @override
     def process_recorder(self) -> SQLiteSearchableTimestampsRecorder:
         recorder = SQLiteSearchableTimestampsRecorder(datastore=self.datastore)
@@ -134,4 +134,4 @@ class SearchableTimestampsInfrastructureFactory(SQLiteFactory):
         return recorder
 
 
-del SQLiteFactory
+del SQLiteFactoryStreams

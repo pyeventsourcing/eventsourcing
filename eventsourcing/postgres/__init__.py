@@ -3,11 +3,11 @@ from eventsourcing.postgres.common import (
     PostgresRecorder,
     PostgresTrackingRecorder,
 )
-from eventsourcing.postgres.dcb import PostgresDcbFactory, PostgresDcbRecorder
+from eventsourcing.postgres.dcb import PostgresDcbRecorder, PostgresFactoryDcb
 from eventsourcing.postgres.streams import (
     PostgresAggregateRecorder,
     PostgresApplicationRecorder,
-    PostgresFactory,
+    PostgresFactoryStreams,
     PostgresProcessRecorder,
 )
 
@@ -15,9 +15,9 @@ __all__ = [
     "PostgresAggregateRecorder",
     "PostgresApplicationRecorder",
     "PostgresDatastore",
-    "PostgresDcbFactory",
     "PostgresDcbRecorder",
-    "PostgresFactory",
+    "PostgresFactoryDcb",
+    "PostgresFactoryStreams",
     "PostgresProcessRecorder",
     "PostgresRecorder",
     "PostgresTrackingRecorder",

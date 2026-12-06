@@ -7,7 +7,7 @@ import pytest
 
 from eventsourcing.common import Environment
 from eventsourcing.decorator import event, triggers
-from eventsourcing.persistence.streams import InfrastructureFactory, StoredEvent
+from eventsourcing.persistence.streams import StoredEvent, StreamsInfrastructureFactory
 from eventsourcing.postgres.streams import PostgresApplicationRecorder
 from eventsourcing.pydantic import Aggregate, AggregatesApplication
 from eventsourcing.tests.postgres_utils import drop_tables
@@ -94,7 +94,7 @@ def test_uuid4(num_events: int, benchmark: BenchmarkFixture) -> None:
 def test_recorder_insert_events_1(
     env: str, num_events: int, benchmark: BenchmarkFixture
 ) -> None:
-    factory = InfrastructureFactory[Any].construct(
+    factory = StreamsInfrastructureFactory[Any].construct(
         environment=Environment(name="benchmark", env=envs[env])
     )
     recorder = factory.application_recorder()
@@ -127,7 +127,7 @@ def test_recorder_insert_events_1(
 def test_recorder_insert_events_2(
     env: str, num_events: int, benchmark: BenchmarkFixture
 ) -> None:
-    factory = InfrastructureFactory[Any].construct(
+    factory = StreamsInfrastructureFactory[Any].construct(
         environment=Environment(name="benchmark", env=envs[env])
     )
     recorder = factory.application_recorder()
@@ -163,7 +163,7 @@ def test_recorder_insert_events_2(
 def test_recorder_insert_events_100(
     env: str, num_events: int, benchmark: BenchmarkFixture
 ) -> None:
-    factory = InfrastructureFactory[Any].construct(
+    factory = StreamsInfrastructureFactory[Any].construct(
         environment=Environment(name="benchmark", env=envs[env])
     )
     recorder = factory.application_recorder()
@@ -199,7 +199,7 @@ def test_recorder_insert_events_100(
 def test_recorder_select_events(
     env: str, num_events: int, benchmark: BenchmarkFixture
 ) -> None:
-    factory = InfrastructureFactory[Any].construct(
+    factory = StreamsInfrastructureFactory[Any].construct(
         environment=Environment(name="benchmark", env=envs[env])
     )
     recorder = factory.application_recorder()

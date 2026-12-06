@@ -8,8 +8,8 @@ from eventsourcing.errors import InfrastructureFactoryError, ProgrammingError
 from eventsourcing.persistence.streams import (
     AbstractApplicationRecorder,
     EventStore,
-    InfrastructureFactory,
     StreamedDecisionMapper,
+    StreamsInfrastructureFactory,
 )
 from eventsourcing.utils import get_topic
 
@@ -20,33 +20,39 @@ if TYPE_CHECKING:
 
 class TestInfrastructureFactory(TestCase):
     def test_constructs_popo_factory_by_default(self) -> None:
-        factory: InfrastructureFactory[AbstractTrackingRecorder] = (
-            InfrastructureFactory.construct(Environment())
+        factory: StreamsInfrastructureFactory[AbstractTrackingRecorder] = (
+            StreamsInfrastructureFactory.construct(Environment())
         )
-        self.assertIsInstance(factory, InfrastructureFactory)
-        self.assertIsInstance(factory, eventsourcing.popo.POPOFactory)
+        self.assertIsInstance(factory, StreamsInfrastructureFactory)
+        self.assertIsInstance(factory, eventsourcing.popo.POPOFactoryStreams)
 
     def test_construct_raises_exception_when_persistence_module_is_invalid(
         self,
     ) -> None:
         with self.assertRaises(InfrastructureFactoryError):
-            InfrastructureFactory.construct(
+            StreamsInfrastructureFactory.construct(
                 Environment(
-                    env={InfrastructureFactory.PERSISTENCE_MODULE: "invalid topic"}
+                    env={
+                        StreamsInfrastructureFactory.PERSISTENCE_MODULE: "invalid topic"
+                    }
                 )
             )
 
         with self.assertRaises(InfrastructureFactoryError):
-            InfrastructureFactory.construct(
+            StreamsInfrastructureFactory.construct(
                 Environment(
-                    env={InfrastructureFactory.PERSISTENCE_MODULE: get_topic(object)}
+                    env={
+                        StreamsInfrastructureFactory.PERSISTENCE_MODULE: get_topic(
+                            object
+                        )
+                    }
                 )
             )
 
     def test_construct_mapper(self) -> None:
         # No environment variables.
-        factory: InfrastructureFactory[AbstractTrackingRecorder] = (
-            InfrastructureFactory.construct(Environment())
+        factory: StreamsInfrastructureFactory[AbstractTrackingRecorder] = (
+            StreamsInfrastructureFactory.construct(Environment())
         )
         with self.assertRaises(ProgrammingError) as cm:
             factory.mapper()
@@ -54,11 +60,13 @@ class TestInfrastructureFactory(TestCase):
 
         env = Environment(
             env={
-                InfrastructureFactory.TRANSCODER_TOPIC: get_topic(LegacyJSONTranscoder),
+                StreamsInfrastructureFactory.TRANSCODER_TOPIC: get_topic(
+                    LegacyJSONTranscoder
+                ),
             }
         )
 
-        factory = InfrastructureFactory.construct(env)
+        factory = StreamsInfrastructureFactory.construct(env)
         mapper: StreamedDecisionMapper[Any] = factory.mapper()
 
         self.assertIsInstance(mapper, StreamedDecisionMapper)
@@ -67,22 +75,24 @@ class TestInfrastructureFactory(TestCase):
         # MYAPP_MAPPER_TOPIC set to MyMapper.
         env = Environment(
             env={
-                "MYAPP_" + InfrastructureFactory.MAPPER_TOPIC: get_topic(
+                "MYAPP_" + StreamsInfrastructureFactory.MAPPER_TOPIC: get_topic(
                     StreamedDecisionMapper
                 ),
-                "MYAPP_" + InfrastructureFactory.TRANSCODER_TOPIC: get_topic(
+                "MYAPP_" + StreamsInfrastructureFactory.TRANSCODER_TOPIC: get_topic(
                     LegacyJSONTranscoder
                 ),
             }
         )
-        factory = InfrastructureFactory.construct(environment=Environment("MyApp", env))
+        factory = StreamsInfrastructureFactory.construct(
+            environment=Environment("MyApp", env)
+        )
         mapper = factory.mapper()
         self.assertIsInstance(mapper, StreamedDecisionMapper)
         self.assertIsInstance(mapper.transcoder, LegacyJSONTranscoder)
 
     def test_construct_event_store(self) -> None:
-        factory: InfrastructureFactory[AbstractTrackingRecorder] = (
-            InfrastructureFactory.construct(
+        factory: StreamsInfrastructureFactory[AbstractTrackingRecorder] = (
+            StreamsInfrastructureFactory.construct(
                 Environment(
                     env={
                         "MAPPER_TOPIC": get_topic(StreamedDecisionMapper),

@@ -32,9 +32,9 @@ from eventsourcing.persistence.streams import (
     AbstractApplicationRecorder,
     AbstractApplicationRecorderSubscription,
     AbstractProcessRecorder,
-    InfrastructureFactory,
     Notification,
     StoredEvent,
+    StreamsInfrastructureFactory,
 )
 from eventsourcing.utils import resolve_topic, strtobool
 
@@ -707,7 +707,7 @@ class SQLiteProcessRecorder(
         return notification_id
 
 
-class SQLiteFactory(InfrastructureFactory[SQLiteTrackingRecorder]):
+class SQLiteFactoryStreams(StreamsInfrastructureFactory[SQLiteTrackingRecorder]):
     SQLITE_DBNAME = "SQLITE_DBNAME"
     SQLITE_LOCK_TIMEOUT = "SQLITE_LOCK_TIMEOUT"
     SQLITE_SINGLE_ROW_TRACKING = "SINGLE_ROW_TRACKING"
@@ -833,4 +833,4 @@ class SQLiteFactory(InfrastructureFactory[SQLiteTrackingRecorder]):
         self.datastore.close()
 
 
-Factory = SQLiteFactory
+Factory = SQLiteFactoryStreams

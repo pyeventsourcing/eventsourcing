@@ -917,7 +917,7 @@ class PostgresDcbSubscription(DcbListenNotifySubscription[PostgresDcbRecorder]):
             self.stop()
 
 
-class PostgresDcbFactory(
+class PostgresFactoryDcb(
     BasePostgresFactory,
     DcbInfrastructureFactory,
 ):

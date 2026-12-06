@@ -26,10 +26,10 @@ from eventsourcing.persistence.streams import (
     AbstractAggregateRecorder,
     AbstractApplicationRecorder,
     AbstractProcessRecorder,
-    InfrastructureFactory,
     ListenNotifyApplicationRecorderSubscription,
     Notification,
     StoredEvent,
+    StreamsInfrastructureFactory,
 )
 from eventsourcing.utils import resolve_topic, reversed_keys
 
@@ -273,7 +273,7 @@ class POPOProcessRecorder(
         return notification_ids
 
 
-class POPOFactory(InfrastructureFactory[POPOTrackingRecorder]):
+class POPOFactoryStreams(StreamsInfrastructureFactory[POPOTrackingRecorder]):
     @override
     def aggregate_recorder(self, purpose: str = "events") -> POPOAggregateRecorder:
         return POPOAggregateRecorder()
@@ -476,7 +476,7 @@ class POPODcbSubscription(DcbListenNotifySubscription[POPODcbRecorder]):
         self._recorder.unlisten(self._has_been_notified)
 
 
-class POPODcbFactory(DcbInfrastructureFactory):
+class POPOFactoryDcb(DcbInfrastructureFactory):
 
     @override
     def dcb_recorder(self) -> POPODcbRecorder:

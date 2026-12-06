@@ -21,13 +21,10 @@ from typing import (
 
 from typing_extensions import TypeVar
 
+from eventsourcing.errors import TopicError
+
 if TYPE_CHECKING:
     from types import FunctionType, WrapperDescriptorType
-
-
-class TopicError(Exception):
-    """Raised when topic doesn't resolve."""
-
 
 SupportsTopic = type | Callable[..., Any] | ModuleType
 

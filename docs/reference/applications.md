@@ -39,8 +39,6 @@
 
 .. autoclass:: eventsourcing.application.ProcessingEvent
 
-.. autoexception:: eventsourcing.application.AggregateNotFoundError
-
 .. autoclass:: eventsourcing.application.NotificationLog
 
 .. autoclass:: eventsourcing.application.LocalNotificationLog

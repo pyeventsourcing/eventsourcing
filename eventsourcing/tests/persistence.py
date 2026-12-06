@@ -15,7 +15,7 @@ from uuid import UUID, uuid4
 
 from typing_extensions import TypeVar
 
-from eventsourcing import dataclasses, msgspec
+from eventsourcing import dataclasses
 from eventsourcing.cipher import AESCipher
 from eventsourcing.common import Environment
 from eventsourcing.compressor import ZlibCompressor
@@ -38,10 +38,10 @@ from eventsourcing.persistence.streams import (
     AbstractAggregateRecorder,
     AbstractApplicationRecorder,
     AbstractProcessRecorder,
-    InfrastructureFactory,
     Notification,
     StoredEvent,
     StreamedDecisionMapper,
+    StreamsInfrastructureFactory,
 )
 from eventsourcing.timestamp import datetime_now_with_tzinfo
 from eventsourcing.utils import get_topic
@@ -1143,7 +1143,7 @@ class NonInterleavingNotificationIDsBaseCase(RecorderTestCase, ABC):
         pass
 
 
-class InfrastructureFactoryTestCase[TFactory: InfrastructureFactory[Any]](
+class InfrastructureFactoryTestCase[TFactory: StreamsInfrastructureFactory[Any]](
     ABC, TestCase
 ):
     env: Environment
@@ -1182,7 +1182,7 @@ class InfrastructureFactoryTestCase[TFactory: InfrastructureFactory[Any]](
 
     @override
     def setUp(self) -> None:
-        self.factory = cast(TFactory, InfrastructureFactory.construct(self.env))
+        self.factory = cast(TFactory, StreamsInfrastructureFactory.construct(self.env))
         self.assertIsInstance(self.factory, self.expected_factory_class())
         self.transcoder = dataclasses.Transcoder()
         # self.transcoder = LegacyJSONTranscoder()
@@ -1488,7 +1488,7 @@ class MyClass:
     pass
 
 
-class MyDataclassDecision(msgspec.Decision):
+class MyDataclassDecision(dataclasses.Decision):
     my_class: MyClass
 
 

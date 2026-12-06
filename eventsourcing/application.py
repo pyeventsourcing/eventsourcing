@@ -56,10 +56,10 @@ from eventsourcing.persistence.streams import (
     AbstractApplicationRecorderSubscription,
     AbstractProcessRecorder,
     EventStore,
-    InfrastructureFactory,
     Notification,
     StoredEvent,
     StreamedDecisionMapper,
+    StreamsInfrastructureFactory,
 )
 from eventsourcing.types import (
     CollectorProtocol,
@@ -762,10 +762,7 @@ class AggregatesApplicationSubscription[TDecision](
         self.subscription.stop()
 
 
-class GenericAggregatesApplication[
-    TRecorder: AbstractProcessRecorder,
-    TDecision,
-](
+class GenericAggregatesApplication[TDecision](
     SupportsTranscoding[TDecision],
     SupportsApplicationSubscriptions[
         TDecision,
@@ -834,11 +831,11 @@ class GenericAggregatesApplication[
 
     def construct_factory(
         self, environment: Environment
-    ) -> InfrastructureFactory[AbstractTrackingRecorder]:
+    ) -> StreamsInfrastructureFactory[AbstractTrackingRecorder]:
         """Constructs an :class:`~eventsourcing.persistence.InfrastructureFactory`
         for use by the application.
         """
-        return InfrastructureFactory.construct(environment)
+        return StreamsInfrastructureFactory.construct(environment)
 
     def construct_mapper(self) -> StreamedDecisionMapper[TDecision]:
         """Constructs a :class:`~eventsourcing.persistence.Mapper`
@@ -856,11 +853,11 @@ class GenericAggregatesApplication[
         """
         return self.factory.transcoder()
 
-    def construct_recorder(self) -> TRecorder:
+    def construct_recorder(self) -> AbstractProcessRecorder:
         """Constructs an :class:`~eventsourcing.persistence.ApplicationRecorder`
         for use by the application.
         """
-        return cast(TRecorder, self.factory.process_recorder())
+        return self.factory.process_recorder()
 
     def construct_event_store(self) -> EventStore[TDecision]:
         """Constructs an :class:`~eventsourcing.persistence.EventStore`

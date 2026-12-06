@@ -22,9 +22,8 @@ from eventsourcing.errors import (
     NotFoundError,
 )
 from eventsourcing.persistence.streams import (
-    AbstractProcessRecorder,
-    InfrastructureFactory,
     StreamedDecisionMapper,
+    StreamsInfrastructureFactory,
 )
 from eventsourcing.tests.bank_account_with_pydantic import (
     BankAccountWithPydantic,
@@ -211,7 +210,7 @@ class ApplicationTestCase(TestCase):
         my_context_name = "MyBoundedContext"
 
         class MyAggregatesApplication2(
-            GenericAggregatesApplication[AbstractProcessRecorder, dataclasses.Decision]
+            GenericAggregatesApplication[dataclasses.Decision]
         ):
             default_context_name = my_context_name
 
@@ -231,13 +230,13 @@ class ApplicationTestCase(TestCase):
     def test_resolve_persistence_topics(self) -> None:
         # None specified.
         app = pydantic.AggregatesApplication(env=self.env)
-        self.assertIsInstance(app.factory, InfrastructureFactory)
+        self.assertIsInstance(app.factory, StreamsInfrastructureFactory)
 
         # Check 'PERSISTENCE_MODULE' resolves to a class.
         env = {"PERSISTENCE_MODULE": "eventsourcing.popo"}
         env.update(self.env)
         app = pydantic.AggregatesApplication(env=env)
-        self.assertIsInstance(app.factory, InfrastructureFactory)
+        self.assertIsInstance(app.factory, StreamsInfrastructureFactory)
 
         # Check exceptions.
         with self.assertRaises(InfrastructureFactoryError) as cm:
@@ -245,7 +244,7 @@ class ApplicationTestCase(TestCase):
                 env={"PERSISTENCE_MODULE": "eventsourcing.application"}
             )
         self.assertIn(
-            "Found 0 InfrastructureFactory classes in "
+            "Found 0 StreamsInfrastructureFactory classes in "
             "'eventsourcing.application', expected 1:",
             cm.exception.args[0],
         )

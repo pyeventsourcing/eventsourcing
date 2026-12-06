@@ -18,7 +18,7 @@ from eventsourcing.application import (
 from eventsourcing.common import ClosingContextManager, Environment
 from eventsourcing.errors import EventProcessorStoppedError, WaitInterruptedError
 from eventsourcing.metadata import put_metadata_in_context
-from eventsourcing.persistence.streams import InfrastructureFactory
+from eventsourcing.persistence.streams import StreamsInfrastructureFactory
 from eventsourcing.types import EnvelopeProtocol
 
 if TYPE_CHECKING:
@@ -110,7 +110,7 @@ class TrackingReadModelPolicy[
         name: str = "",
     ) -> Self:
         # Construct an infrastructure factory for constructing the read model.
-        factory = InfrastructureFactory[TReadModel].construct(
+        factory = StreamsInfrastructureFactory[TReadModel].construct(
             environment=Environment.with_os_environ(
                 name=name or cls.default_context_name,
                 env=env,
@@ -236,7 +236,7 @@ class DcbReadModelPolicy[
 class AggregatesReadModelPolicy[
     TUpstreamEnvelope: EnvelopeProtocol[Any],
     TDownstreamDecision,
-    TApplication: GenericAggregatesApplication[Any, Any],
+    TApplication: GenericAggregatesApplication[Any],
 ](ReadModelPolicy[TUpstreamEnvelope, TApplication]):
     application_class: type[TApplication] | None = None
 

@@ -79,5 +79,5 @@
 
 .. autoclass:: eventsourcing.persistence.streams.StreamedDecisionMapper
 
-.. autoclass:: eventsourcing.persistence.streams.InfrastructureFactory
+.. autoclass:: eventsourcing.persistence.streams.StreamsInfrastructureFactory
 ```

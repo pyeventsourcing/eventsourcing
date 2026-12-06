@@ -11,6 +11,10 @@ class NotFoundError(EventSourcingError):
     """
 
 
+class TopicError(EventSourcingError):
+    """Raised when topic doesn't resolve."""
+
+
 class TranscodingNotRegisteredError(EventSourcingError, TypeError):
     """Raised when a transcoding isn't registered with LegacyJSONTranscoder."""
 

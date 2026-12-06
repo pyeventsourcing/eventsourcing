@@ -2,8 +2,8 @@ from typing import Generic, TypeVar, cast, override
 from unittest import TestCase
 
 import eventsourcing
+from eventsourcing.errors import TopicError
 from eventsourcing.utils import (
-    TopicError,
     clear_topic_cache,
     get_topic,
     register_topic,

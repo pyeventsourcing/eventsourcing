@@ -359,7 +359,7 @@ if __name__ == "__main__":
     # print()
 
     with cast(
-        type[GenericAggregatesApplication[Any, Any] | GenericDcbApplication[Any]], cls
+        type[GenericAggregatesApplication[Any] | GenericDcbApplication[Any]], cls
     )(env=env) as app_:
 
         app = cast(EnrolmentInterface, app_)

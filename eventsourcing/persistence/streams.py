@@ -169,7 +169,7 @@ class EventStore[TDecision]:
             )
 
 
-class InfrastructureFactory[TTrackingRecorder: AbstractTrackingRecorder](
+class StreamsInfrastructureFactory[TTrackingRecorder: AbstractTrackingRecorder](
     BaseInfrastructureFactory
 ):
     """Abstract base class for Application factories."""
