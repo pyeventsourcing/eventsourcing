@@ -1047,10 +1047,9 @@ class GenericAggregatesApplication[
             self.factory.close()
 
 
-class DcbApplicationSubscription[
-    TRecorder: AbstractDcbRecorder,
-    TDecision,
-](AbstractApplicationSubscription[Tagged[TDecision]]):
+class DcbApplicationSubscription[TDecision](
+    AbstractApplicationSubscription[Tagged[TDecision]]
+):
     """An iterator that yields all events recorded in an application
     sequence that have sequence numbers greater than a given value. The iterator
     will block when all events have been yielded, and then
@@ -1060,7 +1059,7 @@ class DcbApplicationSubscription[
 
     def __init__(
         self,
-        subscription: AbstractDcbSubscription[TRecorder],
+        subscription: AbstractDcbSubscription[AbstractDcbRecorder],
         mapper: TaggedDecisionMapper[TDecision],
         context_name: str,
     ):
@@ -1119,7 +1118,7 @@ class GenericDcbApplication[TDecision](
     SupportsTranscoding[TDecision],
     SupportsApplicationSubscriptions[
         TDecision,
-        DcbApplicationSubscription[AbstractDcbRecorder, TDecision],
+        DcbApplicationSubscription[TDecision],
     ],
 ):
     def __init__(self, *, env: EnvType | None = None, context_name: str | None = None):
@@ -1164,7 +1163,7 @@ class GenericDcbApplication[TDecision](
         self,
         gt: int | None = None,
         topics: Sequence[str] = (),
-    ) -> DcbApplicationSubscription[AbstractDcbRecorder, TDecision]:
+    ) -> DcbApplicationSubscription[TDecision]:
         return DcbApplicationSubscription(
             subscription=self.recorder.subscribe(
                 query=DcbQuery(items=[DcbQueryItem(types=list(topics))]),

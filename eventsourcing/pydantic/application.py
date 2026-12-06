@@ -26,7 +26,6 @@ class AggregatesApplication(
 
 
 class AggregatesReadModelPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
-    WithTranscoder,
     eventsourcing.projection.AggregatesReadModelPolicy[
         TUpstreamEnvelope,
         Decision,
