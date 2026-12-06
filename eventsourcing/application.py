@@ -668,7 +668,7 @@ class AbstractApplicationSubscription[TEnvelope: EnvelopeProtocol[Any]](
             self.stop()
 
 
-class BoundedContext:
+class BoundedContext(ClosingContextManager):
     default_context_name: ClassVar[str]
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -703,7 +703,6 @@ class SupportsApplicationSubscriptions[
     TDecision,
     TApplicationSubscription: AbstractApplicationSubscription[Any],
 ](
-    ClosingContextManager,
     BoundedContext,
     WorksWithDecisions[TDecision],
 ):
@@ -1108,10 +1107,7 @@ class DcbApplicationSubscription[
         self.subscription.stop()
 
 
-class BasicDcbApplication(
-    ClosingContextManager,
-    BoundedContext,
-):
+class BasicDcbApplication(BoundedContext):
     recorder: AbstractDcbRecorder
 
     def __init__(self, *, env: EnvType | None = None, context_name: str | None = None):

@@ -3,34 +3,35 @@
 The `eventsourcing.dataclasses` module implements modeling with the Python dataclasses.
 
 
-## Common
+## Events
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.dataclasses.Immutable
 .. autoclass:: eventsourcing.dataclasses.Decision
 .. autoclass:: eventsourcing.dataclasses.Transcoder
+.. autoclass:: eventsourcing.dataclasses.application.WithTranscoder
 ```
 
-## DCB
+## DCB Abstractions
 
 ```{eval-rst}
-.. autoclass:: eventsourcing.dataclasses.DcbApplication
 .. autoclass:: eventsourcing.dataclasses.CommandSlice
 .. autoclass:: eventsourcing.dataclasses.QuerySlice
 .. autoclass:: eventsourcing.dataclasses.EnduringObject
 .. autoclass:: eventsourcing.dataclasses.Group
+.. autoclass:: eventsourcing.dataclasses.DcbApplication
 .. autoclass:: eventsourcing.dataclasses.DcbReadModelPolicy
 ```
 
 ## Aggregates
 
 ```{eval-rst}
-.. autoclass:: eventsourcing.dataclasses.AggregatesApplication
 .. autoclass:: eventsourcing.dataclasses.ImmutableAggregate
 .. autoclass:: eventsourcing.dataclasses.ImmutableAggregateSnapshot
 .. autoclass:: eventsourcing.dataclasses.MutableAggregateSnapshot
 .. autoclass:: eventsourcing.dataclasses.Aggregate
 .. autoclass:: eventsourcing.dataclasses.AggregateState
+.. autoclass:: eventsourcing.dataclasses.AggregatesApplication
 .. autoclass:: eventsourcing.dataclasses.AggregatesReadModelPolicy
 ```
 
