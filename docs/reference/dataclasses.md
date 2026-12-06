@@ -1,5 +1,8 @@
 # Dataclasses
 
+The `eventsourcing.dataclasses` module implements decisions with the Python Standard Library.
+
+
 ## Common
 
 ```{eval-rst}
@@ -16,7 +19,6 @@
 .. autoclass:: eventsourcing.dataclasses.QuerySlice
 .. autoclass:: eventsourcing.dataclasses.EnduringObject
 .. autoclass:: eventsourcing.dataclasses.Group
-.. autoclass:: eventsourcing.dataclasses.Selector
 .. autoclass:: eventsourcing.dataclasses.DcbReadModelPolicy
 ```
 

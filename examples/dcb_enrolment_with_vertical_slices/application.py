@@ -4,12 +4,12 @@ from typing import override
 from uuid import uuid4
 
 from eventsourcing.decorator import event
+from eventsourcing.domain import Selector
 from eventsourcing.pydantic import (
     CommandSlice,
     DcbApplication,
     Decision,
     QuerySlice,
-    Selector,
 )
 from examples.dcb_enrolment.interface import (
     AlreadyJoinedError,

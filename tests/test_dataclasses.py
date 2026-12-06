@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 from eventsourcing.dataclasses import Decision, Transcoder
 from eventsourcing.tests.persistence import (
     StreamEventMapperTestCase,
-    TaggedEventMapperTestCase,
+    TaggedDecisionMapperTestCase,
 )
 from eventsourcing.timestamp import datetime_now_with_tzinfo
 
@@ -26,7 +26,9 @@ class MyDataclassDecision(Decision):
     x: CustomType
 
 
-class TestDataclassTranscoderWithTaggedEventMapper(TaggedEventMapperTestCase[Decision]):
+class TestDataclassTranscoderWithTaggedDecisionMapper(
+    TaggedDecisionMapperTestCase[Decision]
+):
     transcoder_class = Transcoder
 
     def test_tagged_event_mapper(self) -> None:

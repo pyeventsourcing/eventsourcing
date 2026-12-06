@@ -7,7 +7,7 @@ from eventsourcing.decorator import triggers
 from eventsourcing.domain import (
     GenericCommandSlice,
     GenericGroup,
-    GenericSelector,
+    Selector,
     Tagged,
 )
 from eventsourcing.errors import ProgrammingError
@@ -198,8 +198,8 @@ class TestSlice(TestCase):
             @override
             def consistency_boundary(
                 self,
-            ) -> GenericSelector[Decision] | Sequence[GenericSelector[Decision]]:
-                return GenericSelector(types=[Created], tags=[self.obj_id])
+            ) -> Selector | Sequence[Selector]:
+                return Selector(types=[Created], tags=[self.obj_id])
 
             @override
             def execute(self) -> None:
@@ -218,8 +218,8 @@ class TestSlice(TestCase):
             @override
             def consistency_boundary(
                 self,
-            ) -> GenericSelector[Decision] | Sequence[GenericSelector[Decision]]:
-                return GenericSelector(types=[Created, Updated], tags=[self.obj_id])
+            ) -> Selector | Sequence[Selector]:
+                return Selector(types=[Created, Updated], tags=[self.obj_id])
 
             @triggers(Created)
             def _(self, a: str) -> None:
@@ -293,8 +293,8 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
             @override
             def consistency_boundary(
                 self,
-            ) -> GenericSelector[Decision] | Sequence[GenericSelector[Decision]]:
-                return GenericSelector(
+            ) -> Selector | Sequence[Selector]:
+                return Selector(
                     types=[MyObject.Created, MyObject.Updated], tags=[self.my_object_id]
                 )
 
@@ -349,8 +349,8 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
             @override
             def consistency_boundary(
                 self,
-            ) -> GenericSelector[Decision] | Sequence[GenericSelector[Decision]]:
-                return GenericSelector(types=[MyObject.Created], tags=[self.obj_id])
+            ) -> Selector | Sequence[Selector]:
+                return Selector(types=[MyObject.Created], tags=[self.obj_id])
 
             @override
             def execute(self) -> None:

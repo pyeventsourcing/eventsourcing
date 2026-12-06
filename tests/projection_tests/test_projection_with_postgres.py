@@ -205,7 +205,7 @@ class TestAggregatesToReadModelWithPostgres(
 
             # Wait for events to be processed.
             read_model.wait(
-                context_name=write_model.context_name,
+                context_name=write_model.environment.name,
                 notification_id=notification_id,
             )
 
@@ -221,7 +221,7 @@ class TestAggregatesToReadModelWithPostgres(
 
             # Wait for events to be processed.
             read_model.wait(
-                context_name=write_model.context_name,
+                context_name=write_model.environment.name,
                 notification_id=notification_id,
             )
 
@@ -260,7 +260,7 @@ class TestAggregatesToReadModelWithPostgres(
             # Wait times out (event has not been processed).
             with self.assertRaises(TimeoutError):
                 read_model.wait(
-                    context_name=write_model.context_name,
+                    context_name=write_model.environment.name,
                     notification_id=write_model.recorder.max_notification_id(),
                 )
 

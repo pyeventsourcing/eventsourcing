@@ -1,4 +1,3 @@
-import eventsourcing.domain
 from eventsourcing.dataclasses.application import (
     AggregatesApplication,
     AggregatesReadModelPolicy,
@@ -22,11 +21,6 @@ from eventsourcing.dataclasses.mutable import (
 )
 from eventsourcing.dataclasses.transcoder import Transcoder
 
-
-class Selector(eventsourcing.domain.GenericSelector[Decision]):
-    pass
-
-
 __all__ = [
     "Aggregate",
     "AggregateState",
@@ -43,6 +37,5 @@ __all__ = [
     "ImmutableAggregateSnapshot",
     "MutableAggregateSnapshot",
     "QuerySlice",
-    "Selector",
     "Transcoder",
 ]

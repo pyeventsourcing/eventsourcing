@@ -6,7 +6,7 @@ from unittest import TestCase
 from eventsourcing.pydantic import Decision, Transcoder
 from eventsourcing.tests.persistence import (
     StreamEventMapperTestCase,
-    TaggedEventMapperTestCase,
+    TaggedDecisionMapperTestCase,
 )
 
 
@@ -31,7 +31,9 @@ class TestDecision(TestCase):
         t.join()
 
 
-class TestPydanticTranscoderWithTaggedEventMapper(TaggedEventMapperTestCase[Decision]):
+class TestPydanticTranscoderWithTaggedDecisionMapper(
+    TaggedDecisionMapperTestCase[Decision]
+):
     transcoder_class = Transcoder
 
     def test_tagged_event_mapper(self) -> None:

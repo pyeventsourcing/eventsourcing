@@ -15,7 +15,6 @@ from eventsourcing.persistence.streams import (
     AbstractAggregateRecorder,
     AbstractApplicationRecorder,
     AbstractProcessRecorder,
-    ApplicationRecorderSubscription,
     InfrastructureFactory,
     ListenNotifyApplicationRecorderSubscription,
     Notification,
@@ -558,13 +557,11 @@ class PostgresApplicationRecorder(
     @override
     def subscribe(
         self, gt: int | None = None, topics: Sequence[str] = ()
-    ) -> ApplicationRecorderSubscription[AbstractApplicationRecorder]:
-        return PostgresApplicationRecorderSubscription(
-            recorder=self, gt=gt, topics=topics
-        )
+    ) -> PostgresApplicationSubscription:
+        return PostgresApplicationSubscription(recorder=self, gt=gt, topics=topics)
 
 
-class PostgresApplicationRecorderSubscription(
+class PostgresApplicationSubscription(
     ListenNotifyApplicationRecorderSubscription[PostgresApplicationRecorder]
 ):
     def __init__(

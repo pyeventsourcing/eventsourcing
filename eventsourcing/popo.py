@@ -13,21 +13,19 @@ from eventsourcing.persistence.common import (
     TrackingInfo,
 )
 from eventsourcing.persistence.dcb import (
-    AbstractDcbReadResponse,
     AbstractDcbRecorder,
-    AbstractDcbSubscription,
     DcbAppendCondition,
     DcbEvent,
     DcbInfrastructureFactory,
     DcbListenNotifySubscription,
     DcbQuery,
     DcbSequencedEvent,
+    SimpleDcbReadResponse,
 )
 from eventsourcing.persistence.streams import (
     AbstractAggregateRecorder,
     AbstractApplicationRecorder,
     AbstractProcessRecorder,
-    ApplicationRecorderSubscription,
     InfrastructureFactory,
     ListenNotifyApplicationRecorderSubscription,
     Notification,
@@ -183,8 +181,8 @@ class POPOApplicationRecorder(POPOAggregateRecorder, AbstractApplicationRecorder
     @override
     def subscribe(
         self, gt: int | None = None, topics: Sequence[str] = ()
-    ) -> ApplicationRecorderSubscription[AbstractApplicationRecorder]:
-        return POPOApplicationRecorderSubscription(recorder=self, gt=gt, topics=topics)
+    ) -> POPOApplicationSubscription:
+        return POPOApplicationSubscription(recorder=self, gt=gt, topics=topics)
 
     def listen(self, event: Event) -> None:
         with self._database_lock:
@@ -201,7 +199,7 @@ class POPOApplicationRecorder(POPOAggregateRecorder, AbstractApplicationRecorder
             listener.set()
 
 
-class POPOApplicationRecorderSubscription(
+class POPOApplicationSubscription(
     ListenNotifyApplicationRecorderSubscription[POPOApplicationRecorder]
 ):
     def __init__(
@@ -343,7 +341,7 @@ class POPODcbRecorder(AbstractDcbRecorder, POPOTrackingRecorder):
         backwards: bool = False,
         after: int | None = None,
         limit: int | None = None,
-    ) -> AbstractDcbReadResponse:
+    ) -> SimpleDcbReadResponse:
         query = query or DcbQuery()
         if after is None:
             start = None
@@ -447,7 +445,7 @@ class POPODcbRecorder(AbstractDcbRecorder, POPOTrackingRecorder):
         query: DcbQuery | None = None,
         *,
         after: int | None = None,
-    ) -> AbstractDcbSubscription[AbstractDcbRecorder]:
+    ) -> POPODcbSubscription:
         return POPODcbSubscription(self, query=query, after=after)
 
     def listen(self, event: Event) -> None:
@@ -476,40 +474,6 @@ class POPODcbSubscription(DcbListenNotifySubscription[POPODcbRecorder]):
     def stop(self) -> None:
         super().stop()
         self._recorder.unlisten(self._has_been_notified)
-
-
-class SimpleDcbReadResponse(AbstractDcbReadResponse):
-    def __init__(self, events: Iterator[DcbSequencedEvent], head: int | None = None):
-        self.events = events
-        self._head = head
-
-    @property
-    @override
-    def head(self) -> int | None:
-        return self._head
-
-    @override
-    def __next__(self) -> DcbSequencedEvent:
-        return next(self.events)
-
-    # def next_batch(self) -> list[DcbSequencedEvent]:
-    #     """
-    #     Returns a batch of events as a list.
-    #     Updates the head position similar to __next__.
-    #     """
-    #     result = []
-    #     max_batch_size = 100
-    #
-    #     # Get up to max_batch_size events from the iterator
-    #     try:
-    #         for _ in range(max_batch_size):
-    #             event = next(self.events)
-    #             if not self._head_was_given:
-    #                 self._head = event.position
-    #             result.append(event)
-    #     except StopIteration:
-    #         pass
-    #     return result
 
 
 class POPODcbFactory(DcbInfrastructureFactory):

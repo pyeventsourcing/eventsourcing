@@ -6,7 +6,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Self, override
 
-from eventsourcing.domain import Tagged
+from eventsourcing.domain import Selector, Tagged
 from eventsourcing.errors import MapperDeserialisationError, ProgrammingError
 from eventsourcing.metadata import null_metadata_in_context
 from eventsourcing.persistence.common import (
@@ -16,7 +16,7 @@ from eventsourcing.persistence.common import (
     Queue,
     ShutDown,
 )
-from eventsourcing.types import SelectorProtocol, TaggedProtocol
+from eventsourcing.types import TaggedProtocol
 from eventsourcing.utils import get_topic, resolve_topic
 
 if TYPE_CHECKING:
@@ -260,9 +260,7 @@ class DcbEventStore[TDecision]:
     def append(
         self,
         events: Sequence[Tagged[TDecision]],
-        cb: (
-            SelectorProtocol[TDecision] | Sequence[SelectorProtocol[TDecision]] | None
-        ) = None,
+        cb: Selector | Sequence[Selector] | None = None,
         after: int | None = None,
         tracking: TrackingInfo | None = None,
     ) -> int:
@@ -282,9 +280,7 @@ class DcbEventStore[TDecision]:
 
     def read(
         self,
-        cb: (
-            SelectorProtocol[TDecision] | Sequence[SelectorProtocol[TDecision]] | None
-        ) = None,
+        cb: Selector | Sequence[Selector] | None = None,
         *,
         after: int | None = None,
         limit: int | None = None,
@@ -299,11 +295,9 @@ class DcbEventStore[TDecision]:
 
     @staticmethod
     def _cb_to_dcb_query(
-        cb: (
-            SelectorProtocol[TDecision] | Sequence[SelectorProtocol[TDecision]] | None
-        ) = None,
+        cb: Selector | Sequence[Selector] | None = None,
     ) -> DcbQuery:
-        cb_sequence = [cb] if isinstance(cb, SelectorProtocol) else cb or []
+        cb_sequence = [cb] if isinstance(cb, Selector) else cb or []
         return DcbQuery(
             items=[
                 DcbQueryItem(
@@ -446,3 +440,37 @@ class DcbInfrastructureFactory(BaseInfrastructureFactory, ABC):
     @abstractmethod
     def dcb_recorder(self) -> AbstractDcbRecorder:
         pass  # pragma: no cover
+
+
+class SimpleDcbReadResponse(AbstractDcbReadResponse):
+    def __init__(self, events: Iterator[DcbSequencedEvent], head: int | None = None):
+        self.events = events
+        self._head = head
+
+    @property
+    @override
+    def head(self) -> int | None:
+        return self._head
+
+    @override
+    def __next__(self) -> DcbSequencedEvent:
+        return next(self.events)
+
+    # def next_batch(self) -> list[DcbSequencedEvent]:
+    #     """
+    #     Returns a batch of events as a list.
+    #     Updates the head position similar to __next__.
+    #     """
+    #     result = []
+    #     max_batch_size = 100
+    #
+    #     # Get up to max_batch_size events from the iterator
+    #     try:
+    #         for _ in range(max_batch_size):
+    #             event = next(self.events)
+    #             if not self._head_was_given:
+    #                 self._head = event.position
+    #             result.append(event)
+    #     except StopIteration:
+    #         pass
+    #     return result

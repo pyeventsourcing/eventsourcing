@@ -815,23 +815,21 @@ files = [
 
 [[package]]
 name = "eventsourcing-umadb"
-version = "0.5.0b8"
+version = "0.5.0b9"
 description = "Python package for eventsourcing with UmaDB"
 optional = true
 python-versions = ">=3.12"
 groups = ["main"]
 markers = "extra == \"umadb\""
-files = []
-develop = true
+files = [
+    {file = "eventsourcing_umadb-0.5.0b9-py3-none-any.whl", hash = "sha256:d460906e39e1432fe749fd5a2889e1685582026fbc481d7e9319d0efb5d1d717"},
+    {file = "eventsourcing_umadb-0.5.0b9.tar.gz", hash = "sha256:789207e9d5e2f9566e337e69b6d179e6fd2b49a930dd078fc5e9a17897cf1246"},
+]
 
 [package.dependencies]
 eventsourcing = ">=10.0.0a11"
 pyrefly = ">=0.60.0"
 umadb = ">=0.8.3"
-
-[package.source]
-type = "directory"
-url = "../eventsourcing-umadb"
 
 [[package]]
 name = "furo"
@@ -2454,14 +2452,14 @@ test = ["defusedxml (>=0.7.1)"]
 
 [[package]]
 name = "sphinx-autodoc-typehints"
-version = "3.17.8"
+version = "3.17.9"
 description = "Render Python type hints in Sphinx autodoc documentation"
 optional = false
 python-versions = ">=3.12"
 groups = ["docs"]
 files = [
-    {file = "sphinx_autodoc_typehints-3.17.8-py3-none-any.whl", hash = "sha256:1635ef9e9c0363d99bdc7acaac43dfaae1d7dc5b1f93b4ee978f0545e19de121"},
-    {file = "sphinx_autodoc_typehints-3.17.8.tar.gz", hash = "sha256:7517f5983d75337a270e76d47bd9b65b55549af5a616895c42d31cd1d348aada"},
+    {file = "sphinx_autodoc_typehints-3.17.9-py3-none-any.whl", hash = "sha256:add1bd466f761b94e810e0ea589eecf5599bde0f3e31c54b42f178f16a44ca3a"},
+    {file = "sphinx_autodoc_typehints-3.17.9.tar.gz", hash = "sha256:4ae2b555c6393b8893ef15e0f133dceabe1878e08343ee938b13dd22075af7cb"},
 ]
 
 [package.dependencies]
@@ -2751,4 +2749,4 @@ umadb = ["eventsourcing-umadb"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12.0"
-content-hash = "18bd9a79ff3f34472672e22c395c4dfe8bcdc2aa148c382da29dbf9b69c9e04a"
+content-hash = "144e64ea1fc3af47afc60d523f8352b4d26a01dfd822f288fb637dcf5846cf7a"

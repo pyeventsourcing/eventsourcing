@@ -180,7 +180,8 @@ In this example, the three use cases are implemented as `RegisterDog`, `AddTrick
 ```python
 from uuid import uuid4
 
-from eventsourcing.pydantic import Selector, CommandSlice, QuerySlice
+from eventsourcing.domain import Selector
+from eventsourcing.pydantic import CommandSlice, QuerySlice
 
 
 class RegisterDog(CommandSlice):

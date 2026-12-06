@@ -45,7 +45,7 @@ from eventsourcing.postgres import (
 from eventsourcing.postgres.streams import (
     PostgresAggregateRecorder,
     PostgresApplicationRecorder,
-    PostgresApplicationRecorderSubscription,
+    PostgresApplicationSubscription,
     PostgresFactory,
     PostgresProcessRecorder,
 )
@@ -654,13 +654,13 @@ class TestPostgresSubscription(TestCase):
         mock_recorder = Mock(spec=PostgresApplicationRecorder)
 
         with self.assertRaises(AttributeError) as cm:
-            PostgresApplicationRecorderSubscription(mock_recorder, 0)
+            PostgresApplicationSubscription(mock_recorder, 0)
 
         self.assertIn("Mock object has no attribute 'datastore'", str(cm.exception))
 
         # This is the original test:
         #
-        # subscription = PostgresApplicationRecorderSubscription(mock_recorder, 0)
+        # subscription = PostgresApplicationSubscription(mock_recorder, 0)
         #
         # subscription._thread_error = None
         #
@@ -668,7 +668,7 @@ class TestPostgresSubscription(TestCase):
         # self.assertIsInstance(subscription._thread_error, AttributeError)
         #
         # # Check _listen_for_notifications() preserves first error.
-        # subscription = PostgresApplicationRecorderSubscription(mock_recorder, 0)
+        # subscription = PostgresApplicationSubscription(mock_recorder, 0)
         # subscription._thread_error = ValueError()
         # subscription._listen()
         # self.assertIsInstance(subscription._thread_error, ValueError)
@@ -771,7 +771,7 @@ class TestPostgresApplicationRecorder(
     def test_subscribe_terminate_connection_on_server(self) -> None:
         recorder = self.create_recorder()
         with recorder.subscribe() as subscription:
-            assert isinstance(subscription, PostgresApplicationRecorderSubscription)
+            assert isinstance(subscription, PostgresApplicationSubscription)
 
             # Close the LISTEN connection from the server.
             pg_close_all_connections()
@@ -802,7 +802,7 @@ class TestPostgresApplicationRecorder(
         recorder = self.create_recorder()
 
         with recorder.subscribe() as subscription:
-            assert isinstance(subscription, PostgresApplicationRecorderSubscription)
+            assert isinstance(subscription, PostgresApplicationSubscription)
 
             # Fill up the notifications queue.
             batch_size = subscription._select_limit = 5
@@ -845,7 +845,7 @@ class TestPostgresApplicationRecorder(
         recorder = self.create_recorder()
 
         with recorder.subscribe() as subscription:
-            assert isinstance(subscription, PostgresApplicationRecorderSubscription)
+            assert isinstance(subscription, PostgresApplicationSubscription)
 
             errors = []
             started_iterating = Event()

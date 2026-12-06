@@ -32,7 +32,7 @@ Core abstractions for decisions, event envelopes, consistency boundaries, slices
 ## Generic Perspectives
 
 ```{eval-rst}
-.. autoclass:: eventsourcing.domain.GenericSelector
+.. autoclass:: eventsourcing.domain.Selector
 
 .. autoclass:: eventsourcing.domain.GenericPerspective
 

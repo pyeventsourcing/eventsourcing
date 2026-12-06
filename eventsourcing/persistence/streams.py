@@ -109,7 +109,7 @@ class AbstractApplicationRecorder(AbstractAggregateRecorder):
     @abstractmethod
     def subscribe(
         self, gt: int | None = None, topics: Sequence[str] = ()
-    ) -> ApplicationRecorderSubscription[AbstractApplicationRecorder]:
+    ) -> AbstractApplicationRecorderSubscription[AbstractApplicationRecorder]:
         """Returns an iterator of Notification objects representing events from an
         application sequence.
 
@@ -253,7 +253,7 @@ class InfrastructureFactory[TTrackingRecorder: AbstractTrackingRecorder](
         return strtobool(self.env.get(self.IS_SNAPSHOTTING_ENABLED, "no"))
 
 
-class ApplicationRecorderSubscription[
+class AbstractApplicationRecorderSubscription[
     TApplicationRecorder: AbstractApplicationRecorder,
 ](
     Iterator[Notification],
@@ -300,7 +300,7 @@ class ApplicationRecorderSubscription[
 
 class ListenNotifyApplicationRecorderSubscription[
     TApplicationRecorder: AbstractApplicationRecorder
-](ApplicationRecorderSubscription[TApplicationRecorder]):
+](AbstractApplicationRecorderSubscription[TApplicationRecorder]):
     def __init__(
         self,
         recorder: TApplicationRecorder,

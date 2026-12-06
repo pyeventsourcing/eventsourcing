@@ -1,8 +1,8 @@
 # UmaDB
 
-## Datastore
+The `eventsourcing_umadb` module implements recorders with [UmaDB](https://umadb.io/clients/python.html).
 
-For more information about UmaDB please [visit the website](https://umadb.io/clients/python.html).
+## Datastore
 
 ```{eval-rst}
 .. autoclass:: umadb.Client

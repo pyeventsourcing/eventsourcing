@@ -30,8 +30,8 @@ from eventsourcing.persistence.common import (
 from eventsourcing.persistence.streams import (
     AbstractAggregateRecorder,
     AbstractApplicationRecorder,
+    AbstractApplicationRecorderSubscription,
     AbstractProcessRecorder,
-    ApplicationRecorderSubscription,
     InfrastructureFactory,
     Notification,
     StoredEvent,
@@ -517,7 +517,7 @@ class SQLiteApplicationRecorder(
     @override
     def subscribe(
         self, gt: int | None = None, topics: Sequence[str] = ()
-    ) -> ApplicationRecorderSubscription[AbstractApplicationRecorder]:
+    ) -> AbstractApplicationRecorderSubscription[AbstractApplicationRecorder]:
         """This method is not implemented on this class."""
         msg = f"The {type(self).__qualname__} recorder does not support subscriptions"
         raise NotImplementedError(msg)

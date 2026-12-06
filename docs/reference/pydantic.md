@@ -1,5 +1,7 @@
 # Pydantic
 
+The `eventsourcing.msgspec` module implements decisions with [Pydantic](https://pydantic.dev/docs/validation/latest/get-started/).
+
 ## Common
 
 ```{eval-rst}
@@ -16,7 +18,6 @@
 .. autoclass:: eventsourcing.pydantic.QuerySlice
 .. autoclass:: eventsourcing.pydantic.EnduringObject
 .. autoclass:: eventsourcing.pydantic.Group
-.. autoclass:: eventsourcing.pydantic.Selector
 .. autoclass:: eventsourcing.pydantic.DcbReadModelPolicy
 ```
 

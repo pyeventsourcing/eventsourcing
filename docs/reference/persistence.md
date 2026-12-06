@@ -7,6 +7,12 @@ Storage interfaces.
 ```{eval-rst}
 .. autoclass:: eventsourcing.persistence.common.ClosingContextManager
 
+.. autoclass:: eventsourcing.persistence.common.AbstractCursor
+
+.. autoclass:: eventsourcing.persistence.common.AbstractConnection
+
+.. autoclass:: eventsourcing.persistence.common.AbstractConnectionPool
+
 .. autoclass:: eventsourcing.persistence.common.Recorder
 
 .. autoclass:: eventsourcing.persistence.common.AbstractTrackingRecorder
@@ -41,13 +47,15 @@ Storage interfaces.
 
 .. autoclass:: eventsourcing.persistence.dcb.AbstractDcbReadResponse
 
+.. autoclass:: eventsourcing.persistence.dcb.SimpleDcbReadResponse
+
 .. autoclass:: eventsourcing.persistence.dcb.AbstractDcbSubscription
 
 .. autoclass:: eventsourcing.persistence.dcb.DcbListenNotifySubscription
 
 .. autoclass:: eventsourcing.persistence.dcb.DcbEventStore
 
-.. autoclass:: eventsourcing.persistence.dcb.TaggedEventMapper
+.. autoclass:: eventsourcing.persistence.dcb.TaggedDecisionMapper
 
 .. autoclass:: eventsourcing.persistence.dcb.DcbInfrastructureFactory
 ```
@@ -65,9 +73,13 @@ Storage interfaces.
 
 .. autoclass:: eventsourcing.persistence.streams.AbstractProcessRecorder
 
+.. autoclass:: eventsourcing.persistence.streams.AbstractApplicationRecorderSubscription
+
+.. autoclass:: eventsourcing.persistence.streams.ListenNotifyApplicationRecorderSubscription
+
 .. autoclass:: eventsourcing.persistence.streams.EventStore
 
-.. autoclass:: eventsourcing.persistence.streams.StreamEventMapper
+.. autoclass:: eventsourcing.persistence.streams.StreamedDecisionMapper
 
 .. autoclass:: eventsourcing.persistence.streams.InfrastructureFactory
 ```

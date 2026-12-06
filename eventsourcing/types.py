@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 if TYPE_CHECKING:
     from uuid import UUID
 
-    from eventsourcing.domain import Streamed
+    from eventsourcing.domain import Selector, Streamed
 
 
 @runtime_checkable
@@ -34,12 +34,6 @@ class StreamedProtocol[TDecision](EnvelopeProtocol[TDecision], Protocol):
 
 
 @runtime_checkable
-class SelectorProtocol[TDecision](Protocol):
-    types: Sequence[type[TDecision]] = ()
-    tags: Sequence[str] = ()
-
-
-@runtime_checkable
 class CollectorProtocol[TEnvelope: EnvelopeProtocol[Any]](Protocol):
     """Protocol for objects that support collecting pending events."""
 
@@ -60,7 +54,7 @@ class PerspectiveProtocol[
 
     def consistency_boundary(
         self,
-    ) -> SelectorProtocol[TDecision] | Sequence[SelectorProtocol[TDecision]]: ...
+    ) -> Selector | Sequence[Selector]: ...
 
 
 @runtime_checkable

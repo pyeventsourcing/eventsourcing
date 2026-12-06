@@ -1766,7 +1766,7 @@ class TranscoderTestCase(TestCase):
         )
 
 
-class TaggedEventMapperTestCase[TDecision](TestCase, ABC):
+class TaggedDecisionMapperTestCase[TDecision](TestCase, ABC):
     transcoder_class: ClassVar[type[AbstractTranscoder[Any]]]
 
     def _test_tagged_event_mapper(self) -> None:

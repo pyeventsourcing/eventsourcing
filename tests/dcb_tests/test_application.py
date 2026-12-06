@@ -9,6 +9,7 @@ from eventsourcing.application import BasicDcbApplication
 from eventsourcing.compressor import ZlibCompressor
 from eventsourcing.cryptography import AESCipher
 from eventsourcing.decorator import event, triggers
+from eventsourcing.domain import Selector
 from eventsourcing.metadata import get_metadata_from_context, put_metadata_in_context
 from eventsourcing.persistence.dcb import NotFoundError
 from eventsourcing.utils import get_topic
@@ -35,7 +36,7 @@ class TestBasicDcbApplication(TestCase):
         self.assertEqual("MyApp1", app1.environment.name)
 
         class MyApp2(BasicDcbApplication):
-            context_name = "name1"
+            default_context_name = "name1"
 
         app2 = MyApp2()
         self.assertEqual("name1", app2.environment.name)
@@ -59,8 +60,8 @@ class TestDcbApplication(TestCase):
             @override
             def consistency_boundary(
                 self,
-            ) -> msgspec.Selector:
-                return msgspec.Selector(types=[Created], tags=[self.obj_id])
+            ) -> Selector:
+                return Selector(types=[Created], tags=[self.obj_id])
 
             @override
             def execute(self) -> None:
@@ -79,8 +80,8 @@ class TestDcbApplication(TestCase):
             @override
             def consistency_boundary(
                 self,
-            ) -> msgspec.Selector:
-                return msgspec.Selector(types=[Created], tags=[self.obj_id])
+            ) -> Selector:
+                return Selector(types=[Created], tags=[self.obj_id])
 
             @triggers(Created)
             def _(self, a: str) -> None:

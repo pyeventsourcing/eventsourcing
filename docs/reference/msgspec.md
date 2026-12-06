@@ -1,5 +1,7 @@
 # Msgspec
 
+The `eventsourcing.msgspec` module implements decisions with [msgspec](https://msgspec.dev/structs).
+
 ## Common
 
 ```{eval-rst}
@@ -16,7 +18,6 @@
 .. autoclass:: eventsourcing.msgspec.QuerySlice
 .. autoclass:: eventsourcing.msgspec.EnduringObject
 .. autoclass:: eventsourcing.msgspec.Group
-.. autoclass:: eventsourcing.msgspec.Selector
 .. autoclass:: eventsourcing.msgspec.DcbReadModelPolicy
 ```
 

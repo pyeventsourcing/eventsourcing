@@ -5,10 +5,10 @@ from typing import TYPE_CHECKING, Any
 from eventsourcing.domain import (
     GenericCommandSlice,
     GenericQuerySlice,
+    Selector,
 )
 from eventsourcing.types import (
     MutatorProtocol,
-    SelectorProtocol,
     TaggedProtocol,
 )
 
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 
 def selector_matches[TDecision](
-    selector: SelectorProtocol[TDecision],
+    selector: Selector,
     event: TaggedProtocol[TDecision],
 ) -> bool:
     """
@@ -35,7 +35,7 @@ def selector_matches[TDecision](
 
 
 def boundary_matches[TDecision](
-    boundary: SelectorProtocol[TDecision] | Sequence[SelectorProtocol[TDecision]],
+    boundary: Selector | Sequence[Selector],
     event: TaggedProtocol[TDecision],
 ) -> bool:
     """
@@ -44,7 +44,7 @@ def boundary_matches[TDecision](
     Multiple selectors are ORed.
     """
 
-    selectors = [boundary] if isinstance(boundary, SelectorProtocol) else boundary
+    selectors = [boundary] if isinstance(boundary, Selector) else boundary
 
     return any(selector_matches(selector, event) for selector in selectors)
 

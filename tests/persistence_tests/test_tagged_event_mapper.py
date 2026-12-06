@@ -10,7 +10,7 @@ class StudentRegistered(Decision):
     max_courses: int
 
 
-class TestTaggedEventMapper(TestCase):
+class TestTaggedDecisionMapper(TestCase):
     def test_mapper(self) -> None:
         mapper = TaggedDecisionMapper[Decision](Transcoder())
 

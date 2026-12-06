@@ -193,13 +193,16 @@ class ApplicationTestCase(TestCase):
         }
 
     def test_context_name(self) -> None:
-        self.assertEqual(GenericAggregatesApplication.context_name, "Application")
+        self.assertEqual(
+            GenericAggregatesApplication.default_context_name,
+            "Application",
+        )
 
         class MyAggregatesApplication1(dataclasses.AggregatesApplication):
             pass
 
         self.assertEqual(
-            MyAggregatesApplication1.context_name, "MyAggregatesApplication1"
+            MyAggregatesApplication1.default_context_name, "MyAggregatesApplication1"
         )
 
         my_context_name = "MyBoundedContext"
@@ -207,9 +210,9 @@ class ApplicationTestCase(TestCase):
         class MyAggregatesApplication2(
             GenericAggregatesApplication[AbstractProcessRecorder, dataclasses.Decision]
         ):
-            context_name = my_context_name
+            default_context_name = my_context_name
 
-        self.assertEqual(MyAggregatesApplication2.context_name, my_context_name)
+        self.assertEqual(MyAggregatesApplication2.default_context_name, my_context_name)
 
         self.assertEqual(
             pydantic.AggregatesApplication(

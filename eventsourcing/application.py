@@ -25,7 +25,7 @@ from eventsourcing.domain import (
     GenericGroup,
     GenericPerspective,
     GenericQuerySlice,
-    GenericSelector,
+    Selector,
     Streamed,
     Tagged,
     evolve_aggregate,
@@ -54,8 +54,8 @@ from eventsourcing.persistence.dcb import (
 )
 from eventsourcing.persistence.streams import (
     AbstractApplicationRecorder,
+    AbstractApplicationRecorderSubscription,
     AbstractProcessRecorder,
-    ApplicationRecorderSubscription,
     EventStore,
     InfrastructureFactory,
     Notification,
@@ -669,19 +669,19 @@ class AbstractApplicationSubscription[TEnvelope: EnvelopeProtocol[Any]](
 
 
 class BoundedContext:
-    context_name: ClassVar[str]
+    default_context_name: ClassVar[str]
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
-        if "context_name" not in cls.__dict__:
-            cls.context_name = cls.__name__
+        if "default_context_name" not in cls.__dict__:
+            cls.default_context_name = cls.__name__
         if "env" in cls.__dict__:
             msg = f"Setting 'env' on {cls} is deprecated"
             raise ProgrammingError(msg)
 
     def __init__(self, *, env: EnvType | None = None, context_name: str | None = None):
         self.environment = self.construct_environment(
-            name=context_name or self.context_name, env=env
+            name=context_name or self.default_context_name, env=env
         )
 
     def construct_environment(
@@ -729,7 +729,9 @@ class AggregatesApplicationSubscription[TDecision](
 
     def __init__(
         self,
-        subscription: ApplicationRecorderSubscription[AbstractApplicationRecorder],
+        subscription: AbstractApplicationRecorderSubscription[
+            AbstractApplicationRecorder
+        ],
         mapper: AbstractMapper[Streamed[TDecision], TDecision, StoredEvent],
         context_name: str,
     ):
@@ -774,7 +776,7 @@ class GenericAggregatesApplication[
 ):
     """Base class for event-sourced applications."""
 
-    context_name = "Application"
+    default_context_name = "Application"
     is_snapshotting_enabled: bool = False
     snapshotting_intervals: ClassVar[dict[type[Any], int]] = {}
     snapshotting_projectors: ClassVar[
@@ -1037,7 +1039,7 @@ class GenericAggregatesApplication[
         return AggregatesApplicationSubscription[TDecision](
             subscription=self.recorder.subscribe(gt=gt, topics=topics),
             mapper=self.mapper,
-            context_name=self.context_name,
+            context_name=self.environment.name,
         )
 
     @override
@@ -1110,6 +1112,8 @@ class BasicDcbApplication(
     ClosingContextManager,
     BoundedContext,
 ):
+    recorder: AbstractDcbRecorder
+
     def __init__(self, *, env: EnvType | None = None, context_name: str | None = None):
         super().__init__(env=env, context_name=context_name)
         self.factory = DcbInfrastructureFactory.construct(self.environment)
@@ -1201,7 +1205,7 @@ class DcbRepository[TDecision]:
     def get[TState: GenericEnduringObject[Any]](
         self, enduring_object_id: str, enduring_object_cls: type[TState]
     ) -> TState:
-        cb = [GenericSelector[TDecision](tags=[enduring_object_id])]
+        cb = [Selector(tags=[enduring_object_id])]
         events = self.eventstore.read(*cb)
         new_obj: TState = enduring_object_cls.__new__(enduring_object_cls)
         new_obj.id = enduring_object_id
@@ -1226,7 +1230,7 @@ class DcbRepository[TDecision]:
         if len(classes) == 0:
             assert cls is not None
             classes = [cls] * len(ids)
-        cb = [GenericSelector[TDecision](tags=[id_]) for id_ in ids]
+        cb = [Selector(tags=[id_]) for id_ in ids]
         objs: dict[str, GenericEnduringObject[TDecision] | None] = {}
         for obj_id, obj_cls in zip(ids, classes, strict=True):
             new_obj = obj_cls.__new__(obj_cls)

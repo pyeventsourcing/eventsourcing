@@ -7,7 +7,7 @@ from eventsourcing.msgspec.immutable import Decision
 from eventsourcing.msgspec.transcoder import Transcoder
 from eventsourcing.tests.persistence import (
     StreamEventMapperTestCase,
-    TaggedEventMapperTestCase,
+    TaggedDecisionMapperTestCase,
 )
 
 
@@ -34,7 +34,9 @@ class TestDecision(TestCase):
         t.join()
 
 
-class TestTaggedEventMapperWithMsgspecTranscoder(TaggedEventMapperTestCase[Decision]):
+class TestTaggedDecisionMapperWithMsgspecTranscoder(
+    TaggedDecisionMapperTestCase[Decision]
+):
     transcoder_class = Transcoder
 
     def test_tagged_event_mapper(self) -> None:

@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import cast
 from unittest import TestCase
 
-from eventsourcing.domain import GenericSelector, Tagged
+from eventsourcing.domain import Selector, Tagged
 from examples.dcb_enrolment_with_enduring_objects.application import (
     Course,
     CourseRegistered,
@@ -48,9 +48,7 @@ class TestEnduringObjects(TestCase):
         self.assertEqual(copy1.max_courses, student.max_courses)
 
         # Check the enduring object's consistency boundary.
-        self.assertEqual(
-            student.consistency_boundary(), GenericSelector(tags=[student.id])
-        )
+        self.assertEqual(student.consistency_boundary(), Selector(tags=[student.id]))
 
         # Check the name can be changed.
         student.update_name(name="Maxine")
@@ -108,6 +106,4 @@ class TestEnduringObjects(TestCase):
         self.assertEqual(copy.places, course.places)
 
         # Check the enduring object's consistency boundary.
-        self.assertEqual(
-            course.consistency_boundary(), GenericSelector(tags=[course.id])
-        )
+        self.assertEqual(course.consistency_boundary(), Selector(tags=[course.id]))

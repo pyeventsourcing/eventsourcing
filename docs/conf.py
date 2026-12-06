@@ -1,18 +1,37 @@
-from sphinx import addnodes
 import os
 import sys
 from importlib.metadata import version as get_version
 from pathlib import Path
 
+from docutils import nodes
+from sphinx import addnodes
+
 os.environ["SPHINX_BUILD"] = "1"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from docutils import nodes
 
 EXTERNAL_LINKS = {
     "umadb.Client": "https://umadb.io/clients/python.html",
+    # "msgspec.Struct": "https://msgspec.dev/structs.html#msgspec.Struct",
+    "Connection": "https://www.psycopg.org/psycopg3/docs/api/connections.html#psycopg.Connection",
+    "psycopg.Connection": "https://www.psycopg.org/psycopg3/docs/api/connections.html#psycopg.Connection",
+    # "psycopg.connection.Connection": "https://www.psycopg.org/psycopg3/docs/api/connections.html#psycopg.Connection",
+    "Cursor": "https://www.psycopg.org/psycopg3/docs/api/cursors.html#psycopg.Cursor",
+    "psycopg.Cursor": "https://www.psycopg.org/psycopg3/docs/api/cursors.html#psycopg.Cursor",
+    # "psycopg.cursor.Cursor": "https://www.psycopg.org/psycopg3/docs/api/cursors.html#psycopg.Cursor",
+    "DictRow": "https://www.psycopg.org/psycopg3/docs/api/rows.html#psycopg.rows.DictRow",
+    # "psycopg.rows.DictRow": "https://www.psycopg.org/psycopg3/docs/api/rows.html#psycopg.rows.DictRow",
+    "Any": "https://docs.python.org/3/library/typing.html#typing.Any",
+    "typing.Any": "https://docs.python.org/3/library/typing.html#typing.Any",
+    "Callable": "https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable",
+    # "collections.abc.Callable": "https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable",
+    "Generator": "https://docs.python.org/3/library/collections.abc.html#collections.abc.Generator",
+    # "collections.abc.Generator": "https://docs.python.org/3/library/collections.abc.html#collections.abc.Generator",
+    "Sequence": "https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence",
+    # "collections.abc.Sequence": "https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence",
+    "UUID": "https://docs.python.org/3/library/uuid.html#uuid.UUID",
+    # "uuid.UUID": "https://docs.python.org/3/library/uuid.html#uuid.UUID",
 }
-
 
 def _resolve_external_refs(app, env, node, contnode):
     target = node.get("reftarget", "")
@@ -24,11 +43,18 @@ def _resolve_external_refs(app, env, node, contnode):
 
 
 def _clean_doctree(app, doctree, fromdocname=None):
-    # 1. Resolve unqualified `type` references to `builtins.type`
     for node in doctree.findall(addnodes.pending_xref):
-        if node.get("refdomain") == "py" and node.get("reftarget") == "type":
+        if node.get("refdomain") != "py":
+            continue
+        target = node.get("reftarget", "")
+        if target == "type":
             node["reftarget"] = "builtins.type"
-        elif node.get("refdomain") == "py" and node.get("reftarget") in {
+        elif target == "None":
+            node["reftarget"] = "None"
+            node["reftype"] = "data"
+        # elif target.startswith(("typing.", "collections.abc.")):
+        #     node["reftype"] = "obj"
+        elif target in {
             "Projector",
             "Evolver",
             "eventsourcing.types.Projector",
@@ -36,69 +62,10 @@ def _clean_doctree(app, doctree, fromdocname=None):
         }:
             node["reftype"] = "type"
 
-    # 2. Repair split `projector: Projector[Any, Any] = evolve_aggregate` parameter nodes
-    for param_list in doctree.findall(addnodes.desc_parameterlist):
-        params = list(param_list.children)
-        for i, param in enumerate(params[:-1]):
-            if param.astext().startswith("projector:") and "~typing.Any]" in params[i + 1].astext():
-                new_param = addnodes.desc_parameter()
-                new_param += addnodes.desc_sig_name("", "projector")
-                new_param += addnodes.desc_sig_punctuation("", ":")
-                new_param += addnodes.desc_sig_space()
-
-                proj_xref = addnodes.pending_xref(
-                    "",
-                    nodes.Text("Projector"),
-                    refdomain="py",
-                    reftype="type",
-                    reftarget="eventsourcing.types.Projector",
-                )
-                any_xref_1 = addnodes.pending_xref(
-                    "",
-                    nodes.Text("Any"),
-                    refdomain="py",
-                    reftype="data",
-                    reftarget="typing.Any",
-                )
-                any_xref_2 = addnodes.pending_xref(
-                    "",
-                    nodes.Text("Any"),
-                    refdomain="py",
-                    reftype="data",
-                    reftarget="typing.Any",
-                )
-                new_param += proj_xref
-                new_param += addnodes.desc_sig_punctuation("", "[")
-                new_param += any_xref_1
-                new_param += addnodes.desc_sig_punctuation("", ",")
-                new_param += addnodes.desc_sig_space()
-                new_param += any_xref_2
-                new_param += addnodes.desc_sig_punctuation("", "]")
-                new_param += addnodes.desc_sig_space()
-                new_param += addnodes.desc_sig_operator("", "=")
-                new_param += addnodes.desc_sig_space()
-
-                default_xref = addnodes.pending_xref(
-                    "",
-                    nodes.Text("evolve_aggregate"),
-                    refdomain="py",
-                    reftype="func",
-                    reftarget="eventsourcing.domain.evolve_aggregate",
-                )
-                new_param += nodes.inline("", "", default_xref, classes=["default_value"])
-
-                param_list.replace(param, new_param)
-                param_list.remove(params[i + 1])
-                break
 
 def setup(app):
     app.connect("missing-reference", _resolve_external_refs)
     app.connect("doctree-read", _clean_doctree)
-
-def typehints_formatter(annotation, config):
-    if annotation is type:
-        return ":py:class:`builtins.type`"
-    return None
 
 
 # -- Project information -----------------------------------------------------
@@ -128,7 +95,8 @@ myst_enable_extensions = [
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3", None),
     "psycopg": ("https://www.psycopg.org/psycopg3/docs", None),
-    "pydantic": ("https://docs.pydantic.dev/latest", None),
+    "pydantic": ("https://pydantic.dev/docs/validation/latest", None),
+    "msgspec": ("https://msgspec.dev", None),
 }
 
 # -- Autodoc & type hints ----------------------------------------------------
@@ -143,6 +111,7 @@ autodoc_default_options = {
     "member-order": "bysource",
     "show-inheritance": True,
     "undoc-members": True,
+    "exclude-members": "model_config",
 }
 
 autodoc_member_order = "bysource"
@@ -151,7 +120,6 @@ autodoc_type_aliases = {
     "Projector": "eventsourcing.types.Projector",
     "Evolver": "eventsourcing.types.Evolver",
 }
-
 
 toc_object_entries = True
 toc_object_entries_show_parents = "hide"

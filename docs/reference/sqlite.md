@@ -1,12 +1,21 @@
 # SQLite
 
+The `eventsourcing.sqlite` module implements recorders with [SQLite](https://www.sqlite.org).
+
+
 ## Datastore
 ```{eval-rst}
 .. autoclass:: eventsourcing.sqlite.SQLiteDatastore
+
+.. autoclass:: eventsourcing.sqlite.SQLiteConnection
+
+.. autoclass:: eventsourcing.sqlite.SQLiteCursor
 ```
 
 ## Recorders
 ```{eval-rst}
+.. autoclass:: eventsourcing.sqlite.SQLiteRecorder
+
 .. autoclass:: eventsourcing.sqlite.SQLiteTrackingRecorder
 
 .. autoclass:: eventsourcing.sqlite.SQLiteAggregateRecorder

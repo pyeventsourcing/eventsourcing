@@ -33,7 +33,6 @@ from eventsourcing.types import (
     MutableAggregateProtocol,
     MutatorProtocol,
     Projector,
-    SelectorProtocol,
     StreamedProtocol,
 )
 from eventsourcing.utils import (
@@ -220,7 +219,7 @@ class GenericPerspective[
     @abstractmethod
     def consistency_boundary(
         self,
-    ) -> Sequence[GenericSelector[TDecision]] | GenericSelector[TDecision]:
+    ) -> Sequence[Selector] | Selector:
         raise NotImplementedError  # pragma: no cover
 
     def trigger_decision[**P](
@@ -295,8 +294,8 @@ class GenericEnduringObject[
         return obj
 
     @override
-    def consistency_boundary(self) -> GenericSelector[TDecision]:
-        return GenericSelector(tags=[self.id])
+    def consistency_boundary(self) -> Selector:
+        return Selector(tags=[self.id])
 
     @override
     def trigger_decision[**P](
@@ -368,7 +367,7 @@ class GenericGroup[
         return self
 
     @override
-    def consistency_boundary(self) -> Sequence[GenericSelector[TDecision]]:
+    def consistency_boundary(self) -> Sequence[Selector]:
         return [o.consistency_boundary() for o in self._enduring_objects]
 
     @override
@@ -392,8 +391,8 @@ class GenericGroup[
 
 
 @dataclass
-class GenericSelector[TDecision](SelectorProtocol[TDecision]):
-    types: Sequence[type[TDecision]] = ()
+class Selector:
+    types: Sequence[type[AbstractDecision]] = ()
     tags: Sequence[str] = ()
 
 

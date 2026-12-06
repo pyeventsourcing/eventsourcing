@@ -9,9 +9,7 @@ from psycopg.types.json import Jsonb
 from eventsourcing.domain import NIL_UUID
 from eventsourcing.errors import IntegrityError, InternalError
 from eventsourcing.persistence.dcb import (
-    AbstractDcbReadResponse,
     AbstractDcbRecorder,
-    AbstractDcbSubscription,
     DcbAppendCondition,
     DcbEvent,
     DcbInfrastructureFactory,
@@ -19,8 +17,8 @@ from eventsourcing.persistence.dcb import (
     DcbQuery,
     DcbQueryItem,
     DcbSequencedEvent,
+    SimpleDcbReadResponse,
 )
-from eventsourcing.popo import SimpleDcbReadResponse
 from eventsourcing.postgres.common import (
     BasePostgresFactory,
     PostgresDatastore,
@@ -422,9 +420,8 @@ _BACKWARD_SQL_KWARGS = {
 
 class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
     """
-    PostgreSQL :class:`~eventsourcing.dcb.api.DcbRecorder` using a two-table schema
-    (_event and _tag), PL/pgSQL functions for atomic conditional appends, and
-    LISTEN/NOTIFY for subscriptions.
+    PostgreSQL DCB recorder using a tag-table schema, PL/pgSQL functions
+    for atomic conditional appends, and LISTEN/NOTIFY for subscriptions.
     """
 
     def __init__(
@@ -545,7 +542,7 @@ class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
         backwards: bool = False,
         after: int | None = None,
         limit: int | None = None,
-    ) -> AbstractDcbReadResponse:
+    ) -> SimpleDcbReadResponse:
         with self.datastore.cursor() as curs:
             events, head = self._read(
                 curs=curs,
@@ -739,7 +736,7 @@ class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
         query: DcbQuery | None = None,
         *,
         after: int | None = None,
-    ) -> AbstractDcbSubscription[AbstractDcbRecorder]:
+    ) -> PostgresDcbSubscription:
         return PostgresDcbSubscription(
             recorder=self,
             query=query,

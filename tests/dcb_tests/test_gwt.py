@@ -1,9 +1,9 @@
 from typing import override
 from unittest import TestCase
 
-from eventsourcing.dataclasses import CommandSlice, Decision, QuerySlice, Selector
+from eventsourcing.dataclasses import CommandSlice, Decision, QuerySlice
 from eventsourcing.decorator import triggers
-from eventsourcing.domain import Tagged
+from eventsourcing.domain import Selector, Tagged
 from eventsourcing.gwt import given, when
 
 
