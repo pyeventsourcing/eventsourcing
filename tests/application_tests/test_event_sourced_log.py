@@ -12,7 +12,7 @@ from eventsourcing.dataclasses.legacy import (
     UUIDAsHex,
 )
 from eventsourcing.decorator import triggers
-from eventsourcing.domain import Aggregate, EventSourcedLog
+from eventsourcing.domain import EventSourcedLog, GenericAggregate
 from eventsourcing.persistence.streams import EventStore, StreamEventMapper
 from eventsourcing.popo import POPOAggregateRecorder
 
@@ -89,7 +89,7 @@ class TestEventSourcedLog(TestCase):
         class LoggedID(Decision):
             aggregate_id: str
 
-        class MyAggregate(Aggregate[Decision]):
+        class MyAggregate(GenericAggregate[Decision]):
             class Created(Decision):
                 pass
 

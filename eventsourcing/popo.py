@@ -9,28 +9,28 @@ from typing import TYPE_CHECKING, Any, override
 
 from eventsourcing.errors import IntegrityError
 from eventsourcing.persistence.common import (
-    Tracking,
-    TrackingRecorder,
+    AbstractTrackingRecorder,
+    TrackingInfo,
 )
 from eventsourcing.persistence.dcb import (
+    AbstractDcbReadResponse,
+    AbstractDcbRecorder,
+    AbstractDcbSubscription,
     DcbAppendCondition,
     DcbEvent,
     DcbInfrastructureFactory,
     DcbListenNotifySubscription,
     DcbQuery,
-    DcbReadResponse,
-    DcbRecorder,
     DcbSequencedEvent,
-    DcbSubscription,
 )
 from eventsourcing.persistence.streams import (
-    AggregateRecorder,
-    ApplicationRecorder,
+    AbstractAggregateRecorder,
+    AbstractApplicationRecorder,
+    AbstractProcessRecorder,
     ApplicationRecorderSubscription,
     InfrastructureFactory,
     ListenNotifyApplicationRecorderSubscription,
     Notification,
-    ProcessRecorder,
     StoredEvent,
 )
 from eventsourcing.utils import resolve_topic, reversed_keys
@@ -44,7 +44,7 @@ class POPORecorder:
         self._database_lock = RLock()
 
 
-class POPOAggregateRecorder(POPORecorder, AggregateRecorder):
+class POPOAggregateRecorder(POPORecorder, AbstractAggregateRecorder):
     def __init__(self) -> None:
         super().__init__()
         self._stored_events: list[StoredEvent] = []
@@ -119,7 +119,7 @@ class POPOAggregateRecorder(POPORecorder, AggregateRecorder):
             return results
 
 
-class POPOApplicationRecorder(POPOAggregateRecorder, ApplicationRecorder):
+class POPOApplicationRecorder(POPOAggregateRecorder, AbstractApplicationRecorder):
     def __init__(self) -> None:
         super().__init__()
         self._listeners: set[Event] = set()
@@ -183,7 +183,7 @@ class POPOApplicationRecorder(POPOAggregateRecorder, ApplicationRecorder):
     @override
     def subscribe(
         self, gt: int | None = None, topics: Sequence[str] = ()
-    ) -> ApplicationRecorderSubscription[ApplicationRecorder]:
+    ) -> ApplicationRecorderSubscription[AbstractApplicationRecorder]:
         return POPOApplicationRecorderSubscription(recorder=self, gt=gt, topics=topics)
 
     def listen(self, event: Event) -> None:
@@ -223,12 +223,12 @@ class POPOApplicationRecorderSubscription(
         self._recorder.unlisten(self._has_been_notified)
 
 
-class POPOTrackingRecorder(POPORecorder, TrackingRecorder):
+class POPOTrackingRecorder(POPORecorder, AbstractTrackingRecorder):
     def __init__(self) -> None:
         super().__init__()
         self._max_tracking_ids: dict[str, int | None] = defaultdict(lambda: None)
 
-    def _assert_tracking_uniqueness(self, tracking: Tracking) -> None:
+    def _assert_tracking_uniqueness(self, tracking: TrackingInfo) -> None:
         max_tracking_id = self._max_tracking_ids[tracking.context_name]
         if max_tracking_id is not None and max_tracking_id >= tracking.notification_id:
             msg = (
@@ -238,12 +238,12 @@ class POPOTrackingRecorder(POPORecorder, TrackingRecorder):
             raise IntegrityError(msg)
 
     @override
-    def insert_tracking(self, tracking: Tracking) -> None:
+    def insert_tracking(self, tracking: TrackingInfo) -> None:
         with self._database_lock:
             self._assert_tracking_uniqueness(tracking)
             self._insert_tracking(tracking)
 
-    def _insert_tracking(self, tracking: Tracking) -> None:
+    def _insert_tracking(self, tracking: TrackingInfo) -> None:
         self._max_tracking_ids[tracking.context_name] = tracking.notification_id
 
     @override
@@ -253,14 +253,14 @@ class POPOTrackingRecorder(POPORecorder, TrackingRecorder):
 
 
 class POPOProcessRecorder(
-    POPOTrackingRecorder, POPOApplicationRecorder, ProcessRecorder
+    POPOTrackingRecorder, POPOApplicationRecorder, AbstractProcessRecorder
 ):
     @override
     def _assert_uniqueness(
         self, stored_events: Sequence[StoredEvent], **kwargs: Any
     ) -> None:
         super()._assert_uniqueness(stored_events, **kwargs)
-        t: Tracking | None = kwargs.get("tracking")
+        t: TrackingInfo | None = kwargs.get("tracking")
         if t:
             self._assert_tracking_uniqueness(t)
 
@@ -269,7 +269,7 @@ class POPOProcessRecorder(
         self, stored_events: Sequence[StoredEvent], **kwargs: Any
     ) -> int | None:
         notification_ids = super()._update_table(stored_events, **kwargs)
-        t: Tracking | None = kwargs.get("tracking")
+        t: TrackingInfo | None = kwargs.get("tracking")
         if t:
             self._insert_tracking(t)
         return notification_ids
@@ -277,11 +277,11 @@ class POPOProcessRecorder(
 
 class POPOFactory(InfrastructureFactory[POPOTrackingRecorder]):
     @override
-    def aggregate_recorder(self, purpose: str = "events") -> AggregateRecorder:
+    def aggregate_recorder(self, purpose: str = "events") -> POPOAggregateRecorder:
         return POPOAggregateRecorder()
 
     @override
-    def application_recorder(self) -> ApplicationRecorder:
+    def application_recorder(self) -> POPOApplicationRecorder:
         application_recorder_topic = self.env.get(self.APPLICATION_RECORDER_TOPIC)
         if application_recorder_topic:
             application_recorder_class = resolve_topic(application_recorder_topic)
@@ -306,7 +306,7 @@ class POPOFactory(InfrastructureFactory[POPOTrackingRecorder]):
         return tracking_recorder_class()
 
     @override
-    def process_recorder(self) -> ProcessRecorder:
+    def process_recorder(self) -> POPOProcessRecorder:
         process_recorder_topic = self.env.get(self.PROCESS_RECORDER_TOPIC)
         if process_recorder_topic:
             process_recorder_class = resolve_topic(process_recorder_topic)
@@ -319,7 +319,7 @@ class POPOFactory(InfrastructureFactory[POPOTrackingRecorder]):
         pass
 
 
-class POPODcbRecorder(DcbRecorder, POPOTrackingRecorder):
+class POPODcbRecorder(AbstractDcbRecorder, POPOTrackingRecorder):
     """
     Thread-safe in-memory :class:`~eventsourcing.dcb.api.DcbRecorder` implementation.
     """
@@ -343,7 +343,7 @@ class POPODcbRecorder(DcbRecorder, POPOTrackingRecorder):
         backwards: bool = False,
         after: int | None = None,
         limit: int | None = None,
-    ) -> DcbReadResponse:
+    ) -> AbstractDcbReadResponse:
         query = query or DcbQuery()
         if after is None:
             start = None
@@ -404,7 +404,7 @@ class POPODcbRecorder(DcbRecorder, POPOTrackingRecorder):
         self,
         events: Sequence[DcbEvent],
         condition: DcbAppendCondition | None = None,
-        tracking: Tracking | None = None,
+        tracking: TrackingInfo | None = None,
     ) -> int:
         with self._database_lock:
             if condition is not None:
@@ -447,7 +447,7 @@ class POPODcbRecorder(DcbRecorder, POPOTrackingRecorder):
         query: DcbQuery | None = None,
         *,
         after: int | None = None,
-    ) -> DcbSubscription[DcbRecorder]:
+    ) -> AbstractDcbSubscription[AbstractDcbRecorder]:
         return POPODcbSubscription(self, query=query, after=after)
 
     def listen(self, event: Event) -> None:
@@ -478,7 +478,7 @@ class POPODcbSubscription(DcbListenNotifySubscription[POPODcbRecorder]):
         self._recorder.unlisten(self._has_been_notified)
 
 
-class SimpleDcbReadResponse(DcbReadResponse):
+class SimpleDcbReadResponse(AbstractDcbReadResponse):
     def __init__(self, events: Iterator[DcbSequencedEvent], head: int | None = None):
         self.events = events
         self._head = head
@@ -515,7 +515,7 @@ class SimpleDcbReadResponse(DcbReadResponse):
 class POPODcbFactory(DcbInfrastructureFactory):
 
     @override
-    def dcb_recorder(self) -> DcbRecorder:
+    def dcb_recorder(self) -> POPODcbRecorder:
         return POPODcbRecorder()
 
     @override

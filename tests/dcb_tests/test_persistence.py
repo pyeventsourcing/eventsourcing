@@ -1,7 +1,7 @@
 from unittest import TestCase
 
 from eventsourcing.application import DcbRepository
-from eventsourcing.domain import EnduringObject, Tagged
+from eventsourcing.domain import GenericEnduringObject, Tagged
 from eventsourcing.msgspec.immutable import Decision
 from eventsourcing.msgspec.transcoder import Transcoder
 from eventsourcing.persistence.dcb import (
@@ -21,7 +21,7 @@ class TestRepository(TestCase):
             )
         )
         with self.assertRaises(NotFoundError):
-            repo.get("not-an-object", EnduringObject)
+            repo.get("not-an-object", GenericEnduringObject)
 
 
 class TestEventStore(TestCase):

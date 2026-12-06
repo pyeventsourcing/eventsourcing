@@ -3,10 +3,10 @@ from __future__ import annotations
 import zlib
 from typing import override
 
-from eventsourcing.persistence.common import Compressor
+from eventsourcing.persistence.common import AbstractCompressor
 
 
-class ZlibCompressor(Compressor):
+class ZlibCompressor(AbstractCompressor):
     @override
     def compress(self, data: bytes) -> bytes:
         """Compress bytes using zlib."""

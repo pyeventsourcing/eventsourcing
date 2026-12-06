@@ -25,20 +25,20 @@ from eventsourcing.domain import (
 )
 from eventsourcing.errors import IntegrityError, WaitInterruptedError
 from eventsourcing.persistence.common import (
-    Cipher,
-    Compressor,
-    Tracking,
-    TrackingRecorder,
-    Transcoder,
+    AbstractCipher,
+    AbstractCompressor,
+    AbstractTrackingRecorder,
+    AbstractTranscoder,
+    TrackingInfo,
 )
 from eventsourcing.persistence.dcb import TaggedEventMapper
 from eventsourcing.persistence.streams import (
-    AggregateRecorder,
-    ApplicationRecorder,
+    AbstractAggregateRecorder,
+    AbstractApplicationRecorder,
+    AbstractMapper,
+    AbstractProcessRecorder,
     InfrastructureFactory,
-    Mapper,
     Notification,
-    ProcessRecorder,
     StoredEvent,
     StreamEventMapper,
 )
@@ -77,7 +77,7 @@ class RecorderTestCase(TestCase, ABC):
 class AggregateRecorderTestCase(RecorderTestCase, ABC):
 
     @abstractmethod
-    def create_recorder(self) -> AggregateRecorder:
+    def create_recorder(self) -> AbstractAggregateRecorder:
         """"""
 
     def test_insert_and_select(self) -> None:
@@ -218,7 +218,7 @@ class AggregateRecorderTestCase(RecorderTestCase, ABC):
         )
 
 
-class ApplicationRecorderTestCase[TApplicationRecorder: ApplicationRecorder](
+class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecorder](
     RecorderTestCase, ABC
 ):
     EXPECT_CONTIGUOUS_NOTIFICATION_IDS = True
@@ -762,16 +762,16 @@ class ApplicationRecorderTestCase[TApplicationRecorder: ApplicationRecorder](
 
 class TrackingRecorderTestCase(TestCase, ABC):
     @abstractmethod
-    def create_recorder(self) -> TrackingRecorder:
+    def create_recorder(self) -> AbstractTrackingRecorder:
         """"""
 
     def test_insert_tracking(self) -> None:
         tracking_recorder = self.create_recorder()
 
         # Construct tracking objects.
-        tracking1 = Tracking("upstream1", 21)
-        tracking2 = Tracking("upstream1", 22)
-        tracking3 = Tracking("upstream2", 21)
+        tracking1 = TrackingInfo("upstream1", 21)
+        tracking2 = TrackingInfo("upstream1", 22)
+        tracking3 = TrackingInfo("upstream2", 21)
 
         # Insert tracking objects.
         tracking_recorder.insert_tracking(tracking=tracking1)
@@ -809,8 +809,8 @@ class TrackingRecorderTestCase(TestCase, ABC):
         self.assertFalse(tracking_recorder.has_tracking_id("upstream2", 22))
 
         # Construct more tracking objects.
-        tracking4 = Tracking("upstream1", 23)
-        tracking5 = Tracking("upstream1", 24)
+        tracking4 = TrackingInfo("upstream1", 23)
+        tracking5 = TrackingInfo("upstream1", 24)
 
         tracking_recorder.insert_tracking(tracking5)
 
@@ -828,7 +828,7 @@ class TrackingRecorderTestCase(TestCase, ABC):
         with self.assertRaises(TimeoutError):
             tracking_recorder.wait("upstream1", 21, timeout=0.1)
 
-        tracking1 = Tracking(notification_id=21, context_name="upstream1")
+        tracking1 = TrackingInfo(notification_id=21, context_name="upstream1")
         tracking_recorder.insert_tracking(tracking=tracking1)
         tracking_recorder.wait("upstream1", None)
         tracking_recorder.wait("upstream1", 10)
@@ -843,7 +843,7 @@ class TrackingRecorderTestCase(TestCase, ABC):
 
 class ProcessRecorderTestCase(RecorderTestCase, ABC):
     @abstractmethod
-    def create_recorder(self) -> ProcessRecorder:
+    def create_recorder(self) -> AbstractProcessRecorder:
         """"""
 
     def test_insert_select(self) -> None:
@@ -881,11 +881,11 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
             topic="topic4",
             state=b"state4",
         )
-        tracking1 = Tracking(
+        tracking1 = TrackingInfo(
             context_name="upstream_app",
             notification_id=1,
         )
-        tracking2 = Tracking(
+        tracking2 = TrackingInfo(
             context_name="upstream_app",
             notification_id=2,
         )
@@ -958,11 +958,11 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
         self.assertFalse(recorder.has_tracking_id("upstream_app", 3))
         self.assertFalse(recorder.has_tracking_id("upstream_app", 4))
 
-        tracking1 = Tracking(
+        tracking1 = TrackingInfo(
             context_name="upstream_app",
             notification_id=1,
         )
-        tracking3 = Tracking(
+        tracking3 = TrackingInfo(
             context_name="upstream_app",
             notification_id=3,
         )
@@ -991,11 +991,11 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
         # Construct the recorder.
         recorder = self.create_recorder()
 
-        tracking1 = Tracking(
+        tracking1 = TrackingInfo(
             context_name="upstream_app",
             notification_id=1,
         )
-        tracking2 = Tracking(
+        tracking2 = TrackingInfo(
             context_name="upstream_app",
             notification_id=2,
         )
@@ -1042,7 +1042,7 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
                 topic="topic1",
                 state=b"state1",
             )
-            tracking1 = Tracking(
+            tracking1 = TrackingInfo(
                 context_name="upstream_app",
                 notification_id=next(notification_ids),
             )
@@ -1138,7 +1138,7 @@ class NonInterleavingNotificationIDsBaseCase(RecorderTestCase, ABC):
         ]
 
     @abstractmethod
-    def create_recorder(self) -> ApplicationRecorder:
+    def create_recorder(self) -> AbstractApplicationRecorder:
         pass
 
 
@@ -1152,31 +1152,31 @@ class InfrastructureFactoryTestCase[TFactory: InfrastructureFactory[Any]](
         pass
 
     @abstractmethod
-    def expected_aggregate_recorder_class(self) -> type[AggregateRecorder]:
+    def expected_aggregate_recorder_class(self) -> type[AbstractAggregateRecorder]:
         pass
 
     @abstractmethod
-    def expected_application_recorder_class(self) -> type[ApplicationRecorder]:
+    def expected_application_recorder_class(self) -> type[AbstractApplicationRecorder]:
         pass
 
     @abstractmethod
-    def expected_tracking_recorder_class(self) -> type[TrackingRecorder]:
+    def expected_tracking_recorder_class(self) -> type[AbstractTrackingRecorder]:
         pass
 
     @abstractmethod
-    def application_recorder_subclass(self) -> type[ApplicationRecorder]:
+    def application_recorder_subclass(self) -> type[AbstractApplicationRecorder]:
         pass
 
     @abstractmethod
-    def tracking_recorder_subclass(self) -> type[TrackingRecorder]:
+    def tracking_recorder_subclass(self) -> type[AbstractTrackingRecorder]:
         pass
 
     @abstractmethod
-    def process_recorder_subclass(self) -> type[ProcessRecorder]:
+    def process_recorder_subclass(self) -> type[AbstractProcessRecorder]:
         pass
 
     @abstractmethod
-    def expected_process_recorder_class(self) -> type[ProcessRecorder]:
+    def expected_process_recorder_class(self) -> type[AbstractProcessRecorder]:
         pass
 
     @override
@@ -1225,7 +1225,7 @@ class InfrastructureFactoryTestCase[TFactory: InfrastructureFactory[Any]](
         mapper = self.factory.mapper(
             transcoder=self.transcoder,
         )
-        self.assertIsInstance(mapper, Mapper)
+        self.assertIsInstance(mapper, AbstractMapper)
         self.assertIsNone(mapper.cipher)
         self.assertIsNone(mapper.compressor)
 
@@ -1244,14 +1244,14 @@ class InfrastructureFactoryTestCase[TFactory: InfrastructureFactory[Any]](
         # Create mapper with compressor class as topic.
         self.env[self.factory.COMPRESSOR_TOPIC] = get_topic(ZlibCompressor)
         mapper = self.factory.mapper(transcoder=self.transcoder)
-        self.assertIsInstance(mapper, Mapper)
+        self.assertIsInstance(mapper, AbstractMapper)
         self.assertIsInstance(mapper.compressor, ZlibCompressor)
         self.assertIsNone(mapper.cipher)
 
         # Create mapper with compressor module as topic.
         self.env[self.factory.COMPRESSOR_TOPIC] = "zlib"
         mapper = self.factory.mapper(transcoder=self.transcoder)
-        self.assertIsInstance(mapper, Mapper)
+        self.assertIsInstance(mapper, AbstractMapper)
         self.assertEqual(mapper.compressor, zlib)
         self.assertIsNone(mapper.cipher)
 
@@ -1270,7 +1270,7 @@ class InfrastructureFactoryTestCase[TFactory: InfrastructureFactory[Any]](
 
         # Create mapper with cipher.
         mapper = self.factory.mapper(transcoder=self.transcoder)
-        self.assertIsInstance(mapper, Mapper)
+        self.assertIsInstance(mapper, AbstractMapper)
         self.assertIsNotNone(mapper.cipher)
         self.assertIsNone(mapper.compressor)
 
@@ -1285,7 +1285,7 @@ class InfrastructureFactoryTestCase[TFactory: InfrastructureFactory[Any]](
         self.env[AESCipher.CIPHER_KEY] = cipher_key
 
         mapper = self.factory.mapper(transcoder=self.transcoder)
-        self.assertIsInstance(mapper, Mapper)
+        self.assertIsInstance(mapper, AbstractMapper)
         self.assertIsNotNone(mapper.cipher)
         self.assertIsNotNone(mapper.compressor)
 
@@ -1328,7 +1328,7 @@ class InfrastructureFactoryTestCase[TFactory: InfrastructureFactory[Any]](
         recorder = self.factory.aggregate_recorder()
         self.assertEqual(type(recorder), self.expected_aggregate_recorder_class())
 
-        self.assertIsInstance(recorder, AggregateRecorder)
+        self.assertIsInstance(recorder, AbstractAggregateRecorder)
 
         # Exercise code path where table is not created.
         self.env["CREATE_TABLE"] = "f"
@@ -1338,7 +1338,7 @@ class InfrastructureFactoryTestCase[TFactory: InfrastructureFactory[Any]](
     def test_create_application_recorder(self) -> None:
         recorder = self.factory.application_recorder()
         self.assertEqual(type(recorder), self.expected_application_recorder_class())
-        self.assertIsInstance(recorder, ApplicationRecorder)
+        self.assertIsInstance(recorder, AbstractApplicationRecorder)
 
         # Exercise code path where table is not created.
         self.env["CREATE_TABLE"] = "f"
@@ -1354,7 +1354,7 @@ class InfrastructureFactoryTestCase[TFactory: InfrastructureFactory[Any]](
     def test_create_tracking_recorder(self) -> None:
         recorder = self.factory.tracking_recorder()
         self.assertEqual(type(recorder), self.expected_tracking_recorder_class())
-        self.assertIsInstance(recorder, TrackingRecorder)
+        self.assertIsInstance(recorder, AbstractTrackingRecorder)
 
         # Exercise code path where table is not created.
         self.env["CREATE_TABLE"] = "f"
@@ -1374,7 +1374,7 @@ class InfrastructureFactoryTestCase[TFactory: InfrastructureFactory[Any]](
     def test_create_process_recorder(self) -> None:
         recorder = self.factory.process_recorder()
         self.assertEqual(type(recorder), self.expected_process_recorder_class())
-        self.assertIsInstance(recorder, ProcessRecorder)
+        self.assertIsInstance(recorder, AbstractProcessRecorder)
 
         # Exercise code path where table is not created.
         self.env["CREATE_TABLE"] = "f"
@@ -1525,7 +1525,7 @@ class TranscoderTestCase(TestCase):
     def setUp(self) -> None:
         self.transcoder = self.construct_transcoder()
 
-    def construct_transcoder(self) -> Transcoder[Any]:
+    def construct_transcoder(self) -> AbstractTranscoder[Any]:
         raise NotImplementedError
 
     # def test_str(self) -> None:
@@ -1766,7 +1766,7 @@ class TranscoderTestCase(TestCase):
 
 
 class TaggedEventMapperTestCase[TDecision](TestCase, ABC):
-    transcoder_class: ClassVar[type[Transcoder[Any]]]
+    transcoder_class: ClassVar[type[AbstractTranscoder[Any]]]
 
     def _test_tagged_event_mapper(self) -> None:
         event = Tagged(
@@ -1839,8 +1839,8 @@ class TaggedEventMapperTestCase[TDecision](TestCase, ABC):
 
     def construct_mapper(
         self,
-        compressor: Compressor | None = None,
-        cipher: Cipher | None = None,
+        compressor: AbstractCompressor | None = None,
+        cipher: AbstractCipher | None = None,
     ) -> TaggedEventMapper[Any]:
         return TaggedEventMapper(
             transcoder=self.transcoder_class(),
@@ -1850,7 +1850,7 @@ class TaggedEventMapperTestCase[TDecision](TestCase, ABC):
 
 
 class StreamEventMapperTestCase[TDecision](TestCase, ABC):
-    transcoder_class: ClassVar[type[Transcoder[Any]]]
+    transcoder_class: ClassVar[type[AbstractTranscoder[Any]]]
 
     def _test_aggregate_event_mapper(self) -> None:
         event = Streamed(
@@ -1932,8 +1932,8 @@ class StreamEventMapperTestCase[TDecision](TestCase, ABC):
 
     def construct_mapper(
         self,
-        compressor: Compressor | None = None,
-        cipher: Cipher | None = None,
+        compressor: AbstractCompressor | None = None,
+        cipher: AbstractCipher | None = None,
     ) -> StreamEventMapper[Any]:
         return StreamEventMapper(
             transcoder=self.transcoder_class(),

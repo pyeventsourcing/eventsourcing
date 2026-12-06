@@ -10,10 +10,10 @@ from eventsourcing.domain import Tagged
 from eventsourcing.errors import ProgrammingError
 from eventsourcing.metadata import null_metadata_in_context
 from eventsourcing.persistence.common import (
+    AbstractTrackingRecorder,
     BaseInfrastructureFactory,
     Queue,
     ShutDown,
-    TrackingRecorder,
 )
 from eventsourcing.types import SelectorProtocol, TaggedProtocol
 from eventsourcing.utils import Environment, get_topic, resolve_topic
@@ -22,10 +22,10 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from eventsourcing.persistence.common import (
-        Cipher,
-        Compressor,
-        Tracking,
-        Transcoder,
+        AbstractCipher,
+        AbstractCompressor,
+        AbstractTranscoder,
+        TrackingInfo,
     )
 
 
@@ -54,9 +54,9 @@ class DcbQuery:
 
 @dataclass
 class DcbAppendCondition:
-    """Optimistic concurrency guard for :meth:`DcbRecorder.append`.
+    """Optimistic concurrency guard for :meth:`AbstractDcbRecorder.append`.
 
-    Causes :meth:`~DcbRecorder.append` to raise
+    Causes :meth:`~AbstractDcbRecorder.append` to raise
     :class:`~eventsourcing.persistence.IntegrityError` if any event recorded
     strictly after ``after`` (or from the beginning if ``after`` is ``None``)
     matches ``fail_if_events_match``.
@@ -68,7 +68,7 @@ class DcbAppendCondition:
 
 @dataclass(kw_only=True)
 class DcbEvent:
-    """Serialised domain event appended or read from a :class:`DcbRecorder`."""
+    """Serialised domain event appended or read from a :class:`AbstractDcbRecorder`."""
 
     type: str
     """Event type name used for filtering and deserialisation."""
@@ -94,10 +94,10 @@ class DcbSequencedEvent:
     position: int
 
 
-class DcbReadResponse(Iterator[DcbSequencedEvent], ABC):
+class AbstractDcbReadResponse(Iterator[DcbSequencedEvent], ABC):
     """
     Iterator of :class:`DcbSequencedEvent` instances returned by
-    :meth:`DcbRecorder.read`.
+    :meth:`AbstractDcbRecorder.read`.
     """
 
     @property
@@ -113,7 +113,7 @@ class DcbReadResponse(Iterator[DcbSequencedEvent], ABC):
     #     pass  # pragma: no cover
 
 
-class DcbRecorder(TrackingRecorder, ABC):
+class AbstractDcbRecorder(AbstractTrackingRecorder, ABC):
     """Abstract interface for Dynamic Consistency Boundary (DCB) event recorders."""
 
     @abstractmethod
@@ -128,7 +128,7 @@ class DcbRecorder(TrackingRecorder, ABC):
         backwards: bool = False,
         after: int | None = None,
         limit: int | None = None,
-    ) -> DcbReadResponse:
+    ) -> AbstractDcbReadResponse:
         """Return matching events in sequence order (or reverse if ``backwards`` is
         ``True``).
 
@@ -141,7 +141,7 @@ class DcbRecorder(TrackingRecorder, ABC):
         self,
         events: Sequence[DcbEvent],
         condition: DcbAppendCondition | None = None,
-        tracking: Tracking | None = None,
+        tracking: TrackingInfo | None = None,
     ) -> int:
         """Atomically append ``events`` and optional ``tracking`` notification.
 
@@ -156,16 +156,18 @@ class DcbRecorder(TrackingRecorder, ABC):
         query: DcbQuery | None = None,
         *,
         after: int | None = None,
-    ) -> DcbSubscription[DcbRecorder]:
+    ) -> AbstractDcbSubscription[AbstractDcbRecorder]:
         """Return a blocking subscription yielding matching events after ``after``.
 
         Yields existing matching events up to the current head, then blocks for
-        newly appended events until :meth:`~DcbSubscription.stop` is called or the
-        context manager exits.
+        newly appended events until :meth:`~AbstractDcbSubscription.stop` is called
+        or the context manager exits.
         """
 
 
-class DcbSubscription[TDcbRecorder: DcbRecorder](Iterator[DcbSequencedEvent]):
+class AbstractDcbSubscription[TDcbRecorder: AbstractDcbRecorder](
+    Iterator[DcbSequencedEvent], ABC
+):
     def __init__(
         self,
         recorder: TDcbRecorder,
@@ -208,9 +210,9 @@ class DcbSubscription[TDcbRecorder: DcbRecorder](Iterator[DcbSequencedEvent]):
 class TaggedEventMapper[TDecision]:
     def __init__(
         self,
-        transcoder: Transcoder[TDecision],
-        compressor: Compressor | None = None,
-        cipher: Cipher | None = None,
+        transcoder: AbstractTranscoder[TDecision],
+        compressor: AbstractCompressor | None = None,
+        cipher: AbstractCipher | None = None,
     ):
         self.transcoder = transcoder
         self.compressor = compressor
@@ -245,7 +247,9 @@ class TaggedEventMapper[TDecision]:
 
 
 class DcbEventStore[TDecision]:
-    def __init__(self, mapper: TaggedEventMapper[TDecision], recorder: DcbRecorder):
+    def __init__(
+        self, mapper: TaggedEventMapper[TDecision], recorder: AbstractDcbRecorder
+    ):
         self.mapper = mapper
         self.recorder = recorder
 
@@ -256,7 +260,7 @@ class DcbEventStore[TDecision]:
             SelectorProtocol[TDecision] | Sequence[SelectorProtocol[TDecision]] | None
         ) = None,
         after: int | None = None,
-        tracking: Tracking | None = None,
+        tracking: TrackingInfo | None = None,
     ) -> int:
         condition = (
             None
@@ -310,7 +314,7 @@ class DcbEventStore[TDecision]:
 class DcbEventStoreReadResponse[TDecision](Iterator[TaggedProtocol[TDecision]]):
     def __init__(
         self,
-        dcb_read_response: DcbReadResponse,
+        dcb_read_response: AbstractDcbReadResponse,
         mapper: TaggedEventMapper[TDecision],
     ):
         self._dcb_read_response = dcb_read_response
@@ -331,7 +335,9 @@ class NotFoundError(Exception):
     pass
 
 
-class DcbListenNotifySubscription[TRecorder: DcbRecorder](DcbSubscription[TRecorder]):
+class DcbListenNotifySubscription[TRecorder: AbstractDcbRecorder](
+    AbstractDcbSubscription[TRecorder]
+):
     def __init__(
         self,
         recorder: TRecorder,
@@ -427,5 +433,5 @@ class DcbInfrastructureFactory(BaseInfrastructureFactory, ABC):
             env[cls.PERSISTENCE_MODULE] = "eventsourcing.popo"
 
     @abstractmethod
-    def dcb_recorder(self) -> DcbRecorder:
+    def dcb_recorder(self) -> AbstractDcbRecorder:
         pass  # pragma: no cover

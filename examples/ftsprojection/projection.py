@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, override
 
 from eventsourcing.domain import Streamed
-from eventsourcing.persistence.common import TrackingRecorder
+from eventsourcing.persistence.common import AbstractTrackingRecorder
 from eventsourcing.postgres import PostgresTrackingRecorder
 from eventsourcing.projection import TrackingReadModelPolicy
 from eventsourcing.pydantic import Decision
@@ -18,19 +18,19 @@ from examples.ftscontentmanagement.sqlite import SQLiteFtsRecorder
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from eventsourcing.persistence.common import Tracking
+    from eventsourcing.persistence.common import TrackingInfo
 
 
-class AbstractFtsTrackingRecorder(AbstractFtsRecorder, TrackingRecorder, ABC):
+class AbstractFtsTrackingRecorder(AbstractFtsRecorder, AbstractTrackingRecorder, ABC):
     @abstractmethod
     def insert_pages_with_tracking(
-        self, pages: Sequence[PageInfo], tracking: Tracking
+        self, pages: Sequence[PageInfo], tracking: TrackingInfo
     ) -> None:
         pass
 
     @abstractmethod
     def update_pages_with_tracking(
-        self, pages: Sequence[PageInfo], tracking: Tracking
+        self, pages: Sequence[PageInfo], tracking: TrackingInfo
     ) -> None:
         pass
 
@@ -41,7 +41,9 @@ class FtsPolicy(
     read_model_name = "FtsProjection"
 
     @override
-    def process_event(self, envelope: Streamed[Decision], tracking: Tracking) -> None:
+    def process_event(
+        self, envelope: Streamed[Decision], tracking: TrackingInfo
+    ) -> None:
         match envelope.decision:
             case Page.Created(title=title, slug=slug, body=body):
                 new_page = PageInfo(
@@ -69,7 +71,7 @@ class PostgresFtsTrackingRecorder(
 ):
     @override
     def insert_pages_with_tracking(
-        self, pages: Sequence[PageInfo], tracking: Tracking
+        self, pages: Sequence[PageInfo], tracking: TrackingInfo
     ) -> None:
         with self.datastore.transaction(commit=True) as curs:
             self._insert_pages(curs, pages)
@@ -77,7 +79,7 @@ class PostgresFtsTrackingRecorder(
 
     @override
     def update_pages_with_tracking(
-        self, pages: Sequence[PageInfo], tracking: Tracking
+        self, pages: Sequence[PageInfo], tracking: TrackingInfo
     ) -> None:
         with self.datastore.transaction(commit=True) as curs:
             self._update_pages(curs, pages)
@@ -89,7 +91,7 @@ class SQLiteFtsTrackingRecorder(
 ):
     @override
     def insert_pages_with_tracking(
-        self, pages: Sequence[PageInfo], tracking: Tracking
+        self, pages: Sequence[PageInfo], tracking: TrackingInfo
     ) -> None:
         with self.datastore.transaction(commit=True) as curs:
             self._insert_pages(curs, pages)
@@ -97,7 +99,7 @@ class SQLiteFtsTrackingRecorder(
 
     @override
     def update_pages_with_tracking(
-        self, pages: Sequence[PageInfo], tracking: Tracking
+        self, pages: Sequence[PageInfo], tracking: TrackingInfo
     ) -> None:
         with self.datastore.transaction(commit=True) as curs:
             self._update_pages(curs, pages)

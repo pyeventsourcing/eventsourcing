@@ -2,18 +2,18 @@
 
 Core abstractions for decisions, event envelopes, consistency boundaries, slices, enduring objects, and aggregates (`eventsourcing.domain`).
 
-## Types and Protocols
+## Protocols and Function Types
 
 ```{eval-rst}
 .. automodule:: eventsourcing.types
 ```
 
-## Envelopes and Decisions
+## Generic Envelopes
 
 ```{eval-rst}
-.. autoclass:: eventsourcing.domain.Decision
+.. autoclass:: eventsourcing.domain.AbstractDecision
 
-.. autoclass:: eventsourcing.domain.Envelope
+.. autoclass:: eventsourcing.domain.GenericEnvelope
 
 .. autoclass:: eventsourcing.domain.Tagged
 
@@ -24,26 +24,26 @@ Core abstractions for decisions, event envelopes, consistency boundaries, slices
 .. automodule:: eventsourcing.common
 ```
 
-## Perspectives
+## Generic Perspectives
 
 ```{eval-rst}
-.. autoclass:: eventsourcing.domain.Selector
+.. autoclass:: eventsourcing.domain.GenericSelector
 
-.. autoclass:: eventsourcing.domain.Perspective
+.. autoclass:: eventsourcing.domain.GenericPerspective
 
-.. autoclass:: eventsourcing.domain.CommandSlice
+.. autoclass:: eventsourcing.domain.GenericCommandSlice
 
-.. autoclass:: eventsourcing.domain.QuerySlice
+.. autoclass:: eventsourcing.domain.GenericQuerySlice
 
-.. autoclass:: eventsourcing.domain.EnduringObject
+.. autoclass:: eventsourcing.domain.GenericEnduringObject
 
-.. autoclass:: eventsourcing.domain.Group
+.. autoclass:: eventsourcing.domain.GenericGroup
 ```
 
-## Aggregates
+## Generic Aggregates
 
 ```{eval-rst}
-.. autoclass:: eventsourcing.domain.Aggregate
+.. autoclass:: eventsourcing.domain.GenericAggregate
 
 .. autoclass:: eventsourcing.domain.EventSourcedLog
 
@@ -60,7 +60,7 @@ Core abstractions for decisions, event envelopes, consistency boundaries, slices
 .. autoclass:: eventsourcing.decorator.SupportsEventDecorator
 ```
 
-## Event Metadata Context
+## Metadata Utilities
 
 ```{eval-rst}
 .. autofunction:: eventsourcing.metadata.get_metadata_from_context

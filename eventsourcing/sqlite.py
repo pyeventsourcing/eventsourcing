@@ -20,20 +20,20 @@ from eventsourcing.errors import (
     ProgrammingError,
 )
 from eventsourcing.persistence.common import (
-    Connection,
-    ConnectionPool,
-    Cursor,
+    AbstractConnection,
+    AbstractConnectionPool,
+    AbstractCursor,
+    AbstractTrackingRecorder,
     Recorder,
-    Tracking,
-    TrackingRecorder,
+    TrackingInfo,
 )
 from eventsourcing.persistence.streams import (
-    AggregateRecorder,
-    ApplicationRecorder,
+    AbstractAggregateRecorder,
+    AbstractApplicationRecorder,
+    AbstractProcessRecorder,
     ApplicationRecorderSubscription,
     InfrastructureFactory,
     Notification,
-    ProcessRecorder,
     StoredEvent,
 )
 from eventsourcing.utils import Environment, resolve_topic, strtobool
@@ -45,7 +45,7 @@ if TYPE_CHECKING:
 SQLITE3_DEFAULT_LOCK_TIMEOUT = 5
 
 
-class SQLiteCursor(Cursor):
+class SQLiteCursor(AbstractCursor):
     def __init__(self, sqlite_cursor: sqlite3.Cursor):
         self.sqlite_cursor = sqlite_cursor
 
@@ -75,7 +75,7 @@ class SQLiteCursor(Cursor):
         return self.sqlite_cursor.lastrowid
 
 
-class SQLiteConnection(Connection[SQLiteCursor]):
+class SQLiteConnection(AbstractConnection[SQLiteCursor]):
     def __init__(self, sqlite_conn: sqlite3.Connection, max_age: float | None):
         super().__init__(max_age=max_age)
         self._sqlite_conn = sqlite_conn
@@ -152,7 +152,7 @@ class SQLiteTransaction:
             raise PersistenceError(e) from e
 
 
-class SQLiteConnectionPool(ConnectionPool[SQLiteConnection]):
+class SQLiteConnectionPool(AbstractConnectionPool[SQLiteConnection]):
     def __init__(
         self,
         *,
@@ -288,7 +288,7 @@ class SQLiteRecorder(Recorder):
         return UUID(event_id) if event_id else NIL_UUID
 
 
-class SQLiteAggregateRecorder(SQLiteRecorder, AggregateRecorder):
+class SQLiteAggregateRecorder(SQLiteRecorder, AbstractAggregateRecorder):
     def __init__(
         self,
         datastore: SQLiteDatastore,
@@ -391,7 +391,7 @@ class SQLiteAggregateRecorder(SQLiteRecorder, AggregateRecorder):
 
 class SQLiteApplicationRecorder(
     SQLiteAggregateRecorder,
-    ApplicationRecorder,
+    AbstractApplicationRecorder,
 ):
     def __init__(
         self,
@@ -515,13 +515,13 @@ class SQLiteApplicationRecorder(
     @override
     def subscribe(
         self, gt: int | None = None, topics: Sequence[str] = ()
-    ) -> ApplicationRecorderSubscription[ApplicationRecorder]:
+    ) -> ApplicationRecorderSubscription[AbstractApplicationRecorder]:
         """This method is not implemented on this class."""
         msg = f"The {type(self).__qualname__} recorder does not support subscriptions"
         raise NotImplementedError(msg)
 
 
-class SQLiteTrackingRecorder(SQLiteRecorder, TrackingRecorder):
+class SQLiteTrackingRecorder(SQLiteRecorder, AbstractTrackingRecorder):
     def __init__(
         self,
         datastore: SQLiteDatastore,
@@ -624,20 +624,20 @@ class SQLiteTrackingRecorder(SQLiteRecorder, TrackingRecorder):
             or (self.tracking_table_exists and not self.tracking_migration_previous)
         ):
             # - Assume we just created a table for single-row tracking.
-            self._insert_tracking(c, Tracking(self.table_migration_identifier, 1))
+            self._insert_tracking(c, TrackingInfo(self.table_migration_identifier, 1))
             self.tracking_migration_current = 1
             for context_name, max_tracking_id in max_tracking_ids.items():
-                self._insert_tracking(c, Tracking(context_name, max_tracking_id))
+                self._insert_tracking(c, TrackingInfo(context_name, max_tracking_id))
 
     @override
-    def insert_tracking(self, tracking: Tracking) -> None:
+    def insert_tracking(self, tracking: TrackingInfo) -> None:
         with self.datastore.transaction(commit=True) as c:
             self._insert_tracking(c, tracking)
 
     def _insert_tracking(
         self,
         c: SQLiteCursor,
-        tracking: Tracking,
+        tracking: TrackingInfo,
     ) -> None:
         self._check_has_multi_row_tracking_table(c)
 
@@ -681,7 +681,7 @@ class SQLiteTrackingRecorder(SQLiteRecorder, TrackingRecorder):
 class SQLiteProcessRecorder(
     SQLiteTrackingRecorder,
     SQLiteApplicationRecorder,
-    ProcessRecorder,
+    AbstractProcessRecorder,
 ):
     def __init__(
         self,
@@ -699,7 +699,7 @@ class SQLiteProcessRecorder(
         **kwargs: Any,
     ) -> int | None:
         notification_id = super()._insert_events(c, stored_events, **kwargs)
-        tracking: Tracking | None = kwargs.get("tracking")
+        tracking: TrackingInfo | None = kwargs.get("tracking")
         if tracking is not None:
             self._insert_tracking(c, tracking)
         return notification_id
@@ -755,7 +755,7 @@ class SQLiteFactory(InfrastructureFactory[SQLiteTrackingRecorder]):
         )
 
     @override
-    def aggregate_recorder(self, purpose: str = "events") -> AggregateRecorder:
+    def aggregate_recorder(self, purpose: str = "events") -> SQLiteAggregateRecorder:
         events_table_name = "stored_" + purpose
         recorder = self.aggregate_recorder_class(
             datastore=self.datastore,
@@ -766,7 +766,7 @@ class SQLiteFactory(InfrastructureFactory[SQLiteTrackingRecorder]):
         return recorder
 
     @override
-    def application_recorder(self) -> ApplicationRecorder:
+    def application_recorder(self) -> SQLiteApplicationRecorder:
         application_recorder_topic = self.env.get(self.APPLICATION_RECORDER_TOPIC)
 
         if application_recorder_topic:
@@ -805,7 +805,7 @@ class SQLiteFactory(InfrastructureFactory[SQLiteTrackingRecorder]):
         return recorder
 
     @override
-    def process_recorder(self) -> ProcessRecorder:
+    def process_recorder(self) -> SQLiteProcessRecorder:
         process_recorder_topic = self.env.get(self.PROCESS_RECORDER_TOPIC)
 
         if process_recorder_topic:

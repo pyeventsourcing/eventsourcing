@@ -14,7 +14,7 @@ from eventsourcing.tests.projection import (
 )
 
 if TYPE_CHECKING:
-    from eventsourcing.persistence.common import Tracking
+    from eventsourcing.persistence.common import TrackingInfo
 
 
 class StudentAnalyticsReadModelWithPOPO(
@@ -34,14 +34,14 @@ class StudentAnalyticsReadModelWithPOPO(
         return self._subsequent_event_counter
 
     @override
-    def incr_student_registered_counter(self, tracking: Tracking) -> None:
+    def incr_student_registered_counter(self, tracking: TrackingInfo) -> None:
         with self._database_lock:
             self._assert_tracking_uniqueness(tracking)
             self._insert_tracking(tracking)
             self._created_event_counter += 1
 
     @override
-    def incr_student_name_changed_counter(self, tracking: Tracking) -> None:
+    def incr_student_name_changed_counter(self, tracking: TrackingInfo) -> None:
         with self._database_lock:
             self._assert_tracking_uniqueness(tracking)
             self._insert_tracking(tracking)

@@ -5,30 +5,30 @@ from typing import Any, get_type_hints, override
 from pydantic import ConfigDict
 
 import eventsourcing.domain
-from eventsourcing.pydantic import Streamed
+from eventsourcing.domain import Streamed
 from eventsourcing.pydantic.immutable import (
     Decision,
     Immutable,
 )
 
 
-class Aggregate(eventsourcing.domain.Aggregate[Decision]):
+class Aggregate(eventsourcing.domain.GenericAggregate[Decision]):
     pass
 
 
-class CommandSlice(eventsourcing.domain.CommandSlice[Decision]):
+class CommandSlice(eventsourcing.domain.GenericCommandSlice[Decision]):
     pass
 
 
-class QuerySlice(eventsourcing.domain.QuerySlice[Decision]):
+class QuerySlice(eventsourcing.domain.GenericQuerySlice[Decision]):
     pass
 
 
-class EnduringObject(eventsourcing.domain.EnduringObject[Decision]):
+class EnduringObject(eventsourcing.domain.GenericEnduringObject[Decision]):
     pass
 
 
-class Group(eventsourcing.domain.Group[Decision]):
+class Group(eventsourcing.domain.GenericGroup[Decision]):
     pass
 
 
@@ -36,7 +36,7 @@ class MutableAggregateSnapshot(Decision):
     state: Any
 
     @classmethod
-    def take(cls, aggregate: Aggregate) -> Streamed:
+    def take(cls, aggregate: Aggregate) -> Streamed[Decision]:
         type_of_snapshot_state = get_type_hints(cls)["state"]
         aggregate_state = dict(aggregate.__dict__)
         aggregate_state.pop("new_envelopes")

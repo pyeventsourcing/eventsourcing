@@ -33,9 +33,9 @@ from eventsourcing.errors import (
     ProgrammingError,
 )
 from eventsourcing.persistence.common import (
+    AbstractTrackingRecorder,
     BaseInfrastructureFactory,
-    Tracking,
-    TrackingRecorder,
+    TrackingInfo,
 )
 from eventsourcing.utils import Environment, resolve_topic, retry, strtobool
 
@@ -327,7 +327,7 @@ class PostgresRecorder:
                     raise ProgrammingError(msg) from e
 
 
-class PostgresTrackingRecorder(PostgresRecorder, TrackingRecorder):
+class PostgresTrackingRecorder(PostgresRecorder, AbstractTrackingRecorder):
     def __init__(
         self,
         datastore: PostgresDatastore,
@@ -483,21 +483,23 @@ class PostgresTrackingRecorder(PostgresRecorder, TrackingRecorder):
             or (self.tracking_table_exists and not self.tracking_migration_previous)
         ):
             # Assume we just created a table for single-row tracking.
-            self._insert_tracking(curs, Tracking(self.table_migration_identifier, 1))
+            self._insert_tracking(
+                curs, TrackingInfo(self.table_migration_identifier, 1)
+            )
             self.tracking_migration_current = 1
             for context_name, max_tracking_id in max_tracking_ids.items():
-                self._insert_tracking(curs, Tracking(context_name, max_tracking_id))
+                self._insert_tracking(curs, TrackingInfo(context_name, max_tracking_id))
 
     @retry((InterfaceError, OperationalError), max_attempts=10, wait=0.2)
     @override
-    def insert_tracking(self, tracking: Tracking) -> None:
+    def insert_tracking(self, tracking: TrackingInfo) -> None:
         with self.datastore.transaction(commit=True) as curs:
             self._insert_tracking(curs, tracking)
 
     def _insert_tracking(
         self,
         curs: Cursor[DictRow],
-        tracking: Tracking,
+        tracking: TrackingInfo,
     ) -> None:
         self._check_has_multi_row_tracking_table(curs)
 

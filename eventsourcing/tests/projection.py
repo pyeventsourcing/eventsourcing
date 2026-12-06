@@ -10,7 +10,7 @@ from eventsourcing.application import (
     ProcessingEvent,
 )
 from eventsourcing.decorator import triggers
-from eventsourcing.domain import Envelope, Perspective
+from eventsourcing.domain import GenericEnvelope, GenericPerspective
 from eventsourcing.errors import IntegrityError
 from eventsourcing.metadata import metadata, put_metadata_in_context
 from eventsourcing.msgspec import (
@@ -23,8 +23,8 @@ from eventsourcing.msgspec import (
     EnduringObject,
 )
 from eventsourcing.persistence.common import (
-    Tracking,
-    TrackingRecorder,
+    AbstractTrackingRecorder,
+    TrackingInfo,
 )
 from eventsourcing.persistence.dcb import NotFoundError
 from eventsourcing.projection import (
@@ -42,7 +42,7 @@ if TYPE_CHECKING:
     )
 
 
-class StudentAnalyticsReadModel(TrackingRecorder):
+class StudentAnalyticsReadModel(AbstractTrackingRecorder):
     @abstractmethod
     def get_student_registered_counter(self) -> int:
         pass
@@ -52,11 +52,11 @@ class StudentAnalyticsReadModel(TrackingRecorder):
         pass
 
     @abstractmethod
-    def incr_student_registered_counter(self, tracking: Tracking) -> None:
+    def incr_student_registered_counter(self, tracking: TrackingInfo) -> None:
         pass
 
     @abstractmethod
-    def incr_student_name_changed_counter(self, tracking: Tracking) -> None:
+    def incr_student_name_changed_counter(self, tracking: TrackingInfo) -> None:
         pass
 
 
@@ -69,7 +69,7 @@ class StudentAnalyticsReadModelTestCase(TestCase):
         r = self.construct_read_model()
 
         # Check the read model object is a tracking recorder.
-        self.assertIsInstance(r, TrackingRecorder)
+        self.assertIsInstance(r, AbstractTrackingRecorder)
 
         # Check the read model has processed no events.
         self.assertIsNone(r.max_tracking_id("upstream"))
@@ -79,21 +79,21 @@ class StudentAnalyticsReadModelTestCase(TestCase):
         self.assertEqual(r.get_student_name_changed_counter(), 0)
 
         # Increment the "created" event counter.
-        r.incr_student_registered_counter(Tracking("upstream", 1))
+        r.incr_student_registered_counter(TrackingInfo("upstream", 1))
 
         # Check the counted number of events.
         self.assertEqual(r.get_student_registered_counter(), 1)
         self.assertEqual(r.get_student_name_changed_counter(), 0)
 
         # Increment the subsequent event counter.
-        r.incr_student_name_changed_counter(Tracking("upstream", 2))
+        r.incr_student_name_changed_counter(TrackingInfo("upstream", 2))
 
         # Check the counted number of events.
         self.assertEqual(r.get_student_registered_counter(), 1)
         self.assertEqual(r.get_student_name_changed_counter(), 1)
 
         # Increment the subsequent event counter again.
-        r.incr_student_name_changed_counter(Tracking("upstream", 3))
+        r.incr_student_name_changed_counter(TrackingInfo("upstream", 3))
 
         # Check the counted number of events.
         self.assertEqual(r.get_student_registered_counter(), 1)
@@ -104,13 +104,13 @@ class StudentAnalyticsReadModelTestCase(TestCase):
 
         # Check the tracking objects are recorded uniquely and atomically.
         with self.assertRaises(IntegrityError):
-            r.incr_student_registered_counter(Tracking("upstream", 3))
+            r.incr_student_registered_counter(TrackingInfo("upstream", 3))
 
         # Check the counted number of events.
         self.assertEqual(r.get_student_registered_counter(), 1)
 
         with self.assertRaises(IntegrityError):
-            r.incr_student_name_changed_counter(Tracking("upstream", 3))
+            r.incr_student_name_changed_counter(TrackingInfo("upstream", 3))
 
         # Check the counted number of events.
         self.assertEqual(r.get_student_name_changed_counter(), 2)
@@ -184,7 +184,7 @@ class StudentEntity(EnduringObject):
 
 
 class StudentAnalyticsReadModelPolicy(
-    TrackingReadModelPolicy[Envelope[Decision], StudentAnalyticsReadModel]
+    TrackingReadModelPolicy[GenericEnvelope[Decision], StudentAnalyticsReadModel]
 ):
     read_model_name = "eventcounters"
     topics: ClassVar[Sequence[str]] = (
@@ -194,7 +194,9 @@ class StudentAnalyticsReadModelPolicy(
     )
 
     @override
-    def process_event(self, envelope: Envelope[Decision], tracking: Tracking) -> None:
+    def process_event(
+        self, envelope: GenericEnvelope[Decision], tracking: TrackingInfo
+    ) -> None:
         match envelope.decision:
             case StudentRegistered():
                 self.read_model.incr_student_registered_counter(tracking)
@@ -520,7 +522,7 @@ class EventCountingDcbReadModel(DcbReadModelPolicy[EnvelopeProtocol[UpstreamType
 
     def policy(
         self, envelope: EnvelopeProtocol[UpstreamTypes]
-    ) -> Perspective[Decision] | None:
+    ) -> GenericPerspective[Decision] | None:
         match decision := envelope.decision:
             case StudentRegistered() | StudentNameChanged():
                 counter = self._get_counter(type(decision))

@@ -20,15 +20,15 @@ from eventsourcing.errors import (
     ProgrammingError,
 )
 from eventsourcing.persistence.common import (
-    ConnectionPool,
-    Tracking,
-    TrackingRecorder,
+    AbstractConnectionPool,
+    AbstractTrackingRecorder,
+    TrackingInfo,
 )
 from eventsourcing.persistence.streams import (
-    AggregateRecorder,
-    ApplicationRecorder,
+    AbstractAggregateRecorder,
+    AbstractApplicationRecorder,
+    AbstractProcessRecorder,
     InfrastructureFactory,
-    ProcessRecorder,
     StoredEvent,
     StreamEventMapper,
 )
@@ -102,7 +102,7 @@ class SQLiteConnectionPoolTestCase(TestConnectionPool):
         max_age: float | None = None,
         pre_ping: bool = False,
         mutually_exclusive_read_write: bool = True,
-    ) -> ConnectionPool[Any]:
+    ) -> AbstractConnectionPool[Any]:
         return SQLiteConnectionPool(
             db_name=self.db_name,
             pool_size=pool_size,
@@ -203,7 +203,7 @@ class TestSQLiteAggregateRecorder(AggregateRecorderTestCase):
     db_name = ":memory:"
 
     @override
-    def create_recorder(self) -> AggregateRecorder:
+    def create_recorder(self) -> AbstractAggregateRecorder:
         recorder = SQLiteAggregateRecorder(
             SQLiteDatastore(
                 db_name=self.db_name,
@@ -346,10 +346,10 @@ class TestSQLiteTrackingRecorder(TrackingRecorderTestCase):
             db_name=db_uri, single_row_tracking=False, create_table=False
         )
         with self.assertRaises(OperationalError):
-            recorder.insert_tracking(Tracking("upstream1", 10))
+            recorder.insert_tracking(TrackingInfo("upstream1", 10))
 
         with self.assertRaises(OperationalError):
-            recorder.insert_tracking(Tracking("upstream1", 10))
+            recorder.insert_tracking(TrackingInfo("upstream1", 10))
 
     def test_migration_to_single_row_tracking(self) -> None:
         uris = tmpfile_uris()
@@ -360,7 +360,7 @@ class TestSQLiteTrackingRecorder(TrackingRecorderTestCase):
         self.assertTrue(recorder.datastore.single_row_tracking)
         # Raises OperationalError because we haven't created the table.
         with self.assertRaises(OperationalError):
-            recorder.insert_tracking(Tracking("upstream1", 1))
+            recorder.insert_tracking(TrackingInfo("upstream1", 1))
         self.assertFalse(recorder.tracking_table_exists)
         self.assertIsNone(recorder.tracking_migration_previous)
 
@@ -370,7 +370,7 @@ class TestSQLiteTrackingRecorder(TrackingRecorderTestCase):
         )
         # Raises OperationalError because we haven't created the table.
         with self.assertRaises(OperationalError):
-            recorder.insert_tracking(Tracking("upstream1", 1))
+            recorder.insert_tracking(TrackingInfo("upstream1", 1))
         self.assertFalse(recorder.tracking_table_exists)
         self.assertIsNone(recorder.tracking_migration_previous)
 
@@ -380,12 +380,12 @@ class TestSQLiteTrackingRecorder(TrackingRecorderTestCase):
         self.assertIsNone(recorder.tracking_migration_previous)
 
         # Insert some tracking records.
-        recorder.insert_tracking(Tracking("upstream1", 1))
-        recorder.insert_tracking(Tracking("upstream1", 3))
-        recorder.insert_tracking(Tracking("upstream2", 1))
-        recorder.insert_tracking(Tracking("upstream2", 2))
-        recorder.insert_tracking(Tracking("upstream2", 3))
-        recorder.insert_tracking(Tracking("upstream2", 4))
+        recorder.insert_tracking(TrackingInfo("upstream1", 1))
+        recorder.insert_tracking(TrackingInfo("upstream1", 3))
+        recorder.insert_tracking(TrackingInfo("upstream2", 1))
+        recorder.insert_tracking(TrackingInfo("upstream2", 2))
+        recorder.insert_tracking(TrackingInfo("upstream2", 3))
+        recorder.insert_tracking(TrackingInfo("upstream2", 4))
         self.assertEqual(3, recorder.max_tracking_id("upstream1"))
         self.assertTrue(recorder.has_tracking_id("upstream1", 2))
         self.assertEqual(4, recorder.max_tracking_id("upstream2"))
@@ -410,7 +410,7 @@ class TestSQLiteTrackingRecorder(TrackingRecorderTestCase):
 
 class TestSQLiteProcessRecorder(ProcessRecorderTestCase):
     @override
-    def create_recorder(self) -> ProcessRecorder:
+    def create_recorder(self) -> AbstractProcessRecorder:
         recorder = SQLiteProcessRecorder(SQLiteDatastore(db_name=":memory:"))
         recorder.create_table()
         return recorder
@@ -443,15 +443,15 @@ class TestSQLiteInfrastructureFactory(InfrastructureFactoryTestCase[SQLiteFactor
         return SQLiteFactory
 
     @override
-    def expected_aggregate_recorder_class(self) -> type[AggregateRecorder]:
+    def expected_aggregate_recorder_class(self) -> type[AbstractAggregateRecorder]:
         return SQLiteAggregateRecorder
 
     @override
-    def expected_application_recorder_class(self) -> type[ApplicationRecorder]:
+    def expected_application_recorder_class(self) -> type[AbstractApplicationRecorder]:
         return SQLiteApplicationRecorder
 
     @override
-    def expected_tracking_recorder_class(self) -> type[TrackingRecorder]:
+    def expected_tracking_recorder_class(self) -> type[AbstractTrackingRecorder]:
         return SQLiteTrackingRecorder
 
     class SQLiteApplicationRecorderSubclass(SQLiteApplicationRecorder):
@@ -464,19 +464,19 @@ class TestSQLiteInfrastructureFactory(InfrastructureFactoryTestCase[SQLiteFactor
         pass
 
     @override
-    def application_recorder_subclass(self) -> type[ApplicationRecorder]:
+    def application_recorder_subclass(self) -> type[AbstractApplicationRecorder]:
         return self.SQLiteApplicationRecorderSubclass
 
     @override
-    def tracking_recorder_subclass(self) -> type[TrackingRecorder]:
+    def tracking_recorder_subclass(self) -> type[AbstractTrackingRecorder]:
         return self.SQLiteTrackingRecorderSubclass
 
     @override
-    def process_recorder_subclass(self) -> type[ProcessRecorder]:
+    def process_recorder_subclass(self) -> type[AbstractProcessRecorder]:
         return self.SQLiteProcessRecorderSubclass
 
     @override
-    def expected_process_recorder_class(self) -> type[ProcessRecorder]:
+    def expected_process_recorder_class(self) -> type[AbstractProcessRecorder]:
         return SQLiteProcessRecorder
 
     @override

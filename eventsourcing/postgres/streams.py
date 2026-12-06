@@ -12,13 +12,13 @@ from psycopg.types.json import Jsonb
 from eventsourcing.domain import NIL_UUID
 from eventsourcing.errors import InterfaceError, OperationalError, ProgrammingError
 from eventsourcing.persistence.streams import (
-    AggregateRecorder,
-    ApplicationRecorder,
+    AbstractAggregateRecorder,
+    AbstractApplicationRecorder,
+    AbstractProcessRecorder,
     ApplicationRecorderSubscription,
     InfrastructureFactory,
     ListenNotifyApplicationRecorderSubscription,
     Notification,
-    ProcessRecorder,
     StoredEvent,
 )
 from eventsourcing.postgres.common import (
@@ -37,7 +37,7 @@ if TYPE_CHECKING:
     from psycopg.rows import DictRow
 
     from eventsourcing.persistence.common import (
-        Tracking,
+        TrackingInfo,
     )
 
 
@@ -50,7 +50,7 @@ class PgStoredEvent(NamedTuple):
     metadata: dict[str, str]
 
 
-class PostgresAggregateRecorder(PostgresRecorder, AggregateRecorder):
+class PostgresAggregateRecorder(PostgresRecorder, AbstractAggregateRecorder):
     def __init__(
         self,
         datastore: PostgresDatastore,
@@ -242,7 +242,9 @@ class PostgresAggregateRecorder(PostgresRecorder, AggregateRecorder):
             ]
 
 
-class PostgresApplicationRecorder(PostgresAggregateRecorder, ApplicationRecorder):
+class PostgresApplicationRecorder(
+    PostgresAggregateRecorder, AbstractApplicationRecorder
+):
     def __init__(
         self,
         datastore: PostgresDatastore,
@@ -556,7 +558,7 @@ class PostgresApplicationRecorder(PostgresAggregateRecorder, ApplicationRecorder
     @override
     def subscribe(
         self, gt: int | None = None, topics: Sequence[str] = ()
-    ) -> ApplicationRecorderSubscription[ApplicationRecorder]:
+    ) -> ApplicationRecorderSubscription[AbstractApplicationRecorder]:
         return PostgresApplicationRecorderSubscription(
             recorder=self, gt=gt, topics=topics
         )
@@ -625,7 +627,7 @@ class PostgresApplicationRecorderSubscription(
 
 
 class PostgresProcessRecorder(
-    PostgresTrackingRecorder, PostgresApplicationRecorder, ProcessRecorder
+    PostgresTrackingRecorder, PostgresApplicationRecorder, AbstractProcessRecorder
 ):
     def __init__(
         self,
@@ -647,7 +649,7 @@ class PostgresProcessRecorder(
         stored_events: Sequence[StoredEvent],
         **kwargs: Any,
     ) -> None:
-        tracking: Tracking | None = kwargs.get("tracking")
+        tracking: TrackingInfo | None = kwargs.get("tracking")
         if tracking is not None:
             self._insert_tracking(curs, tracking=tracking)
         super()._insert_events(curs, stored_events, **kwargs)
@@ -662,7 +664,7 @@ class PostgresFactory(
     process_recorder_class = PostgresProcessRecorder
 
     @override
-    def aggregate_recorder(self, purpose: str = "events") -> AggregateRecorder:
+    def aggregate_recorder(self, purpose: str = "events") -> PostgresAggregateRecorder:
         prefix = self.env.name.lower() or "stored"
         events_table_name = prefix + "_" + purpose
         recorder = type(self).aggregate_recorder_class(
@@ -717,7 +719,7 @@ class PostgresFactory(
         return recorder
 
     @override
-    def process_recorder(self) -> ProcessRecorder:
+    def process_recorder(self) -> PostgresProcessRecorder:
         prefix = self.env.name.lower() or "stored"
         events_table_name = prefix + "_events"
         prefix = self.env.name.lower() or "notification"

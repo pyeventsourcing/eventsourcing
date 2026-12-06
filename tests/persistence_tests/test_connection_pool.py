@@ -15,14 +15,14 @@ from eventsourcing.errors import (
     ProgrammingError,
 )
 from eventsourcing.persistence.common import (
-    Connection,
-    ConnectionPool,
-    Cursor,
+    AbstractConnection,
+    AbstractConnectionPool,
+    AbstractCursor,
     Params,
 )
 
 
-class DummyCursor(Cursor):
+class DummyCursor(AbstractCursor):
     def __init__(self) -> None:
         self._closed = False
         self._results: list[list[int]] | None = None
@@ -54,7 +54,7 @@ class DummyCursor(Cursor):
         self._closed = True
 
 
-class DummyConnection(Connection[DummyCursor]):
+class DummyConnection(AbstractConnection[DummyCursor]):
     def __init__(self, max_age: float | None = None) -> None:
         super().__init__(max_age=max_age)
         self._cursors: list[DummyCursor] = []
@@ -90,7 +90,7 @@ class DummyConnection(Connection[DummyCursor]):
         self._closed_on_server = True
 
 
-class DummyConnectionPool(ConnectionPool[DummyConnection]):
+class DummyConnectionPool(AbstractConnectionPool[DummyConnection]):
     @override
     def _create_connection(self) -> DummyConnection:
         return DummyConnection(max_age=self.max_age)
@@ -151,7 +151,7 @@ class TestConnectionPool(TestCase):
         max_age: float | None = None,
         pre_ping: bool = False,
         mutually_exclusive_read_write: bool = True,
-    ) -> ConnectionPool[Any]:
+    ) -> AbstractConnectionPool[Any]:
         return DummyConnectionPool(
             pool_size=pool_size,
             max_overflow=max_overflow,
@@ -160,7 +160,7 @@ class TestConnectionPool(TestCase):
             mutually_exclusive_read_write=mutually_exclusive_read_write,
         )
 
-    def close_connection_on_server(self, *connections: Connection[Any]) -> None:
+    def close_connection_on_server(self, *connections: AbstractConnection[Any]) -> None:
         for conn in connections:
             assert isinstance(conn, DummyConnection)
             conn.close_on_server()

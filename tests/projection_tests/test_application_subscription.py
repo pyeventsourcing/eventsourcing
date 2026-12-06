@@ -3,7 +3,7 @@ from unittest import TestCase
 from eventsourcing.application import AggregatesApplicationSubscription
 from eventsourcing.dataclasses import Aggregate, AggregatesApplication, Decision
 from eventsourcing.decorator import triggers
-from eventsourcing.persistence.common import Tracking
+from eventsourcing.persistence.common import TrackingInfo
 from eventsourcing.utils import get_topic
 
 
@@ -46,14 +46,14 @@ class TestApplicationSubscription(TestCase):
         # Catch up.
         event, tracking = next(subscription)
         self.assertIsInstance(event.decision, SubscriptionFixture.Created)
-        self.assertIsInstance(tracking, Tracking)
+        self.assertIsInstance(tracking, TrackingInfo)
         self.assertEqual(tracking.context_name, app.environment.name)
         if max_notification_id is not None:
             self.assertGreater(tracking.notification_id, max_notification_id)
 
         for event, tracking in subscription:
             self.assertIsInstance(event.decision, SubscriptionFixture.Next)
-            self.assertIsInstance(tracking, Tracking)
+            self.assertIsInstance(tracking, TrackingInfo)
             self.assertEqual(tracking.context_name, app.environment.name)
             if max_notification_id is not None:
                 self.assertGreater(tracking.notification_id, max_notification_id)
@@ -70,7 +70,7 @@ class TestApplicationSubscription(TestCase):
         # Continue.
         for event, tracking in subscription:
             self.assertIsInstance(event.decision, SubscriptionFixture.Next)
-            self.assertIsInstance(tracking, Tracking)
+            self.assertIsInstance(tracking, TrackingInfo)
             self.assertEqual(tracking.context_name, app.environment.name)
             if max_notification_id is not None:
                 self.assertGreater(tracking.notification_id, max_notification_id)

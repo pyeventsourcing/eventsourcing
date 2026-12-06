@@ -15,7 +15,7 @@ from examples.searchabletimestamps.persistence import SearchableTimestampsRecord
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from eventsourcing.persistence.streams import ProcessRecorder, StoredEvent
+    from eventsourcing.persistence.streams import StoredEvent
 
 
 def adapt_date_iso(val: dt.date) -> str:
@@ -128,7 +128,7 @@ class SQLiteSearchableTimestampsRecorder(
 
 class SearchableTimestampsInfrastructureFactory(SQLiteFactory):
     @override
-    def process_recorder(self) -> ProcessRecorder:
+    def process_recorder(self) -> SQLiteSearchableTimestampsRecorder:
         recorder = SQLiteSearchableTimestampsRecorder(datastore=self.datastore)
         recorder.create_table()
         return recorder

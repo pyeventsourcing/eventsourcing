@@ -9,16 +9,16 @@ from psycopg.types.json import Jsonb
 from eventsourcing.domain import NIL_UUID
 from eventsourcing.errors import IntegrityError, InternalError
 from eventsourcing.persistence.dcb import (
+    AbstractDcbReadResponse,
+    AbstractDcbRecorder,
+    AbstractDcbSubscription,
     DcbAppendCondition,
     DcbEvent,
     DcbInfrastructureFactory,
     DcbListenNotifySubscription,
     DcbQuery,
     DcbQueryItem,
-    DcbReadResponse,
-    DcbRecorder,
     DcbSequencedEvent,
-    DcbSubscription,
 )
 from eventsourcing.popo import SimpleDcbReadResponse
 from eventsourcing.postgres.common import (
@@ -35,7 +35,7 @@ if TYPE_CHECKING:
     from psycopg.abc import Params
     from psycopg.rows import DictRow
 
-    from eventsourcing.persistence.common import Tracking
+    from eventsourcing.persistence.common import TrackingInfo
 
 DB_TYPE_NAME_DCB_EVENT_TT = "dcb_event"
 
@@ -420,7 +420,7 @@ _BACKWARD_SQL_KWARGS = {
 }
 
 
-class PostgresDcbRecorder(DcbRecorder, PostgresTrackingRecorder):
+class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
     """
     PostgreSQL :class:`~eventsourcing.dcb.api.DcbRecorder` using a two-table schema
     (_event and _tag), PL/pgSQL functions for atomic conditional appends, and
@@ -547,7 +547,7 @@ class PostgresDcbRecorder(DcbRecorder, PostgresTrackingRecorder):
         backwards: bool = False,
         after: int | None = None,
         limit: int | None = None,
-    ) -> DcbReadResponse:
+    ) -> AbstractDcbReadResponse:
         with self.datastore.cursor() as curs:
             events, head = self._read(
                 curs=curs,
@@ -741,7 +741,7 @@ class PostgresDcbRecorder(DcbRecorder, PostgresTrackingRecorder):
         query: DcbQuery | None = None,
         *,
         after: int | None = None,
-    ) -> DcbSubscription[DcbRecorder]:
+    ) -> AbstractDcbSubscription[AbstractDcbRecorder]:
         return PostgresDcbSubscription(
             recorder=self,
             query=query,
@@ -753,7 +753,7 @@ class PostgresDcbRecorder(DcbRecorder, PostgresTrackingRecorder):
         self,
         events: Sequence[DcbEvent],
         condition: DcbAppendCondition | None = None,
-        tracking: Tracking | None = None,
+        tracking: TrackingInfo | None = None,
     ) -> int:
         if condition is None and tracking is None and not events:
             return 0
@@ -927,7 +927,7 @@ class PostgresDcbFactory(
     DcbInfrastructureFactory,
 ):
     @override
-    def dcb_recorder(self) -> DcbRecorder:
+    def dcb_recorder(self) -> PostgresDcbRecorder:
         prefix = self.env.name.lower() or "dcb"
 
         dcb_table_name = prefix + "_events"

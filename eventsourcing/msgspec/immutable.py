@@ -6,6 +6,7 @@ from typing import Any, TypeVar, override
 import msgspec
 
 import eventsourcing.domain
+from eventsourcing.domain import Streamed
 from eventsourcing.utils import get_topic
 
 _M = TypeVar("_M", bound="ImmutableMeta")
@@ -28,18 +29,10 @@ class Immutable(msgspec.Struct, metaclass=ImmutableMeta):
     pass
 
 
-class Decision(Immutable, eventsourcing.domain.Decision):
+class Decision(Immutable, eventsourcing.domain.AbstractDecision):
     @override
     def as_dict(self) -> dict[str, Any]:
         return {key: getattr(self, key) for key in self.__struct_fields__}
-
-
-class Tagged(eventsourcing.domain.Tagged[Decision]):
-    pass
-
-
-class Streamed(eventsourcing.domain.Streamed[Decision]):
-    pass
 
 
 class ImmutableAggregate(Immutable):
@@ -52,7 +45,7 @@ class ImmutableAggregateSnapshot(Decision):
     state: bytes
 
     @classmethod
-    def take(cls, aggregate: ImmutableAggregate) -> Streamed:
+    def take(cls, aggregate: ImmutableAggregate) -> Streamed[Decision]:
         decision = cls(
             topic=get_topic(type(aggregate)),
             state=msgspec.json.encode(aggregate),

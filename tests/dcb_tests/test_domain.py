@@ -5,9 +5,9 @@ from unittest import TestCase
 from eventsourcing.dataclasses import Decision, EnduringObject
 from eventsourcing.decorator import triggers
 from eventsourcing.domain import (
-    CommandSlice,
-    Group,
-    Selector,
+    GenericCommandSlice,
+    GenericGroup,
+    GenericSelector,
     Tagged,
 )
 from eventsourcing.errors import ProgrammingError
@@ -146,7 +146,7 @@ class TestGroup(TestCase):
             def _(self, a: str) -> None:
                 self.a = a
 
-        class MyGroup(Group[Decision]):
+        class MyGroup(GenericGroup[Decision]):
             def __init__(self, obj1: Obj1, obj2: Obj2) -> None:
                 self.obj1 = obj1
                 self.obj2 = obj2
@@ -190,7 +190,7 @@ class TestSlice(TestCase):
         class Updated(Decision):
             a: str
 
-        class Create(CommandSlice[Decision]):
+        class Create(GenericCommandSlice[Decision]):
             def __init__(self, obj_id: str, a: str) -> None:
                 self.obj_id = obj_id
                 self.a = a
@@ -198,8 +198,8 @@ class TestSlice(TestCase):
             @override
             def consistency_boundary(
                 self,
-            ) -> Selector[Decision] | Sequence[Selector[Decision]]:
-                return Selector(types=[Created], tags=[self.obj_id])
+            ) -> GenericSelector[Decision] | Sequence[GenericSelector[Decision]]:
+                return GenericSelector(types=[Created], tags=[self.obj_id])
 
             @override
             def execute(self) -> None:
@@ -209,7 +209,7 @@ class TestSlice(TestCase):
                     a=self.a,
                 )
 
-        class Update(CommandSlice[Decision]):
+        class Update(GenericCommandSlice[Decision]):
             def __init__(self, obj_id: str, a: str):
                 self.obj_id = obj_id
                 self.a = ""
@@ -218,8 +218,8 @@ class TestSlice(TestCase):
             @override
             def consistency_boundary(
                 self,
-            ) -> Selector[Decision] | Sequence[Selector[Decision]]:
-                return Selector(types=[Created, Updated], tags=[self.obj_id])
+            ) -> GenericSelector[Decision] | Sequence[GenericSelector[Decision]]:
+                return GenericSelector(types=[Created, Updated], tags=[self.obj_id])
 
             @triggers(Created)
             def _(self, a: str) -> None:
@@ -284,7 +284,7 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
                 self.a = a
 
         # Define a slice that will just update "a".
-        class Update(CommandSlice[Decision]):
+        class Update(GenericCommandSlice[Decision]):
             def __init__(self, my_object_id: str, a: str):
                 self.my_object_id = my_object_id
                 self.a = ""
@@ -293,8 +293,8 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
             @override
             def consistency_boundary(
                 self,
-            ) -> Selector[Decision] | Sequence[Selector[Decision]]:
-                return Selector(
+            ) -> GenericSelector[Decision] | Sequence[GenericSelector[Decision]]:
+                return GenericSelector(
                     types=[MyObject.Created, MyObject.Updated], tags=[self.my_object_id]
                 )
 
@@ -341,7 +341,7 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
         self.assertEqual("3", copy1.a)
 
         # Define a slice that creates an enduring object.
-        class Create(CommandSlice[Decision]):
+        class Create(GenericCommandSlice[Decision]):
             def __init__(self, obj_id: str, a: str):
                 self.obj_id = obj_id
                 self.a = a
@@ -349,8 +349,8 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
             @override
             def consistency_boundary(
                 self,
-            ) -> Selector[Decision] | Sequence[Selector[Decision]]:
-                return Selector(types=[MyObject.Created], tags=[self.obj_id])
+            ) -> GenericSelector[Decision] | Sequence[GenericSelector[Decision]]:
+                return GenericSelector(types=[MyObject.Created], tags=[self.obj_id])
 
             @override
             def execute(self) -> None:

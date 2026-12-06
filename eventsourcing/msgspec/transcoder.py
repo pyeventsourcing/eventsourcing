@@ -8,7 +8,7 @@ import eventsourcing.persistence.common
 from eventsourcing.msgspec.immutable import Decision
 
 
-class Transcoder(eventsourcing.persistence.common.Transcoder[Decision]):
+class Transcoder(eventsourcing.persistence.common.AbstractTranscoder[Decision]):
     @override
     def encode(self, decision: Decision) -> bytes:
         return msgspec.msgpack.encode(decision)

@@ -5,24 +5,17 @@ from typing import Any, override
 from pydantic import BaseModel, ConfigDict
 
 import eventsourcing.domain
+from eventsourcing.domain import Streamed
 
 
 class Immutable(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
-class Decision(Immutable, eventsourcing.domain.Decision):
+class Decision(Immutable, eventsourcing.domain.AbstractDecision):
     @override
     def as_dict(self) -> dict[str, Any]:
         return self.__dict__.copy()
-
-
-class Tagged(eventsourcing.domain.Tagged[Decision]):
-    pass
-
-
-class Streamed(eventsourcing.domain.Streamed[Decision]):
-    pass
 
 
 class ImmutableAggregate(Immutable):
@@ -34,7 +27,7 @@ class ImmutableAggregateSnapshot(Decision):
     state: dict[str, Any]
 
     @classmethod
-    def take(cls, aggregate: ImmutableAggregate) -> Streamed:
+    def take(cls, aggregate: ImmutableAggregate) -> Streamed[Decision]:
         decision = cls(
             state=aggregate.model_dump(),
         )

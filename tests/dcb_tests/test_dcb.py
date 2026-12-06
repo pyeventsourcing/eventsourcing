@@ -8,14 +8,14 @@ from uuid import uuid4
 
 from eventsourcing.errors import IntegrityError, ProgrammingError
 from eventsourcing.persistence.dcb import (
+    AbstractDcbReadResponse,
+    AbstractDcbRecorder,
+    AbstractDcbSubscription,
     DcbAppendCondition,
     DcbEvent,
     DcbQuery,
     DcbQueryItem,
-    DcbReadResponse,
-    DcbRecorder,
     DcbSequencedEvent,
-    DcbSubscription,
 )
 from eventsourcing.postgres import PostgresDatastore
 from eventsourcing.tests.postgres_utils import drop_tables
@@ -23,7 +23,7 @@ from eventsourcing.tests.postgres_utils import drop_tables
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from eventsourcing.persistence.common import Tracking
+    from eventsourcing.persistence.common import TrackingInfo
     from eventsourcing.postgres import PostgresDcbRecorder
 
 # https://dcb.events/specification/
@@ -103,12 +103,12 @@ class TestDcbObjects(TestCase):
 
 class TestDcbSubscription(TestCase):
     def test(self) -> None:
-        class MyRecorder(DcbRecorder):
+        class MyRecorder(AbstractDcbRecorder):
 
             @override
             def subscribe(
                 self, query: DcbQuery | None = None, *, after: int | None = None
-            ) -> DcbSubscription[DcbRecorder]:
+            ) -> AbstractDcbSubscription[AbstractDcbRecorder]:
                 raise NotImplementedError
 
             @override
@@ -116,7 +116,7 @@ class TestDcbSubscription(TestCase):
                 self,
                 events: Sequence[DcbEvent],
                 condition: DcbAppendCondition | None = None,
-                tracking: Tracking | None = None,
+                tracking: TrackingInfo | None = None,
             ) -> int:
                 raise NotImplementedError
 
@@ -128,7 +128,7 @@ class TestDcbSubscription(TestCase):
                 backwards: bool = False,
                 after: int | None = None,
                 limit: int | None = None,
-            ) -> DcbReadResponse:
+            ) -> AbstractDcbReadResponse:
                 raise NotImplementedError
 
             @override
@@ -136,14 +136,14 @@ class TestDcbSubscription(TestCase):
                 raise NotImplementedError
 
             @override
-            def insert_tracking(self, tracking: Tracking) -> None:
+            def insert_tracking(self, tracking: TrackingInfo) -> None:
                 raise NotImplementedError
 
             @override
             def max_tracking_id(self, context_name: str) -> int | None:
                 raise NotImplementedError
 
-        class MySubscription(DcbSubscription[MyRecorder]):
+        class MySubscription(AbstractDcbSubscription[MyRecorder]):
             @override
             def __next__(self) -> DcbSequencedEvent:
                 raise NotImplementedError
@@ -193,7 +193,7 @@ class WithPostgres[TRecorder: PostgresDcbRecorder](TestCase):
 class DcbConcurrentAppendTestCase(TestCase):
     insert_num = 10000
 
-    def _test_commit_vs_insert_order(self, recorder: DcbRecorder) -> None:
+    def _test_commit_vs_insert_order(self, recorder: AbstractDcbRecorder) -> None:
         race_started = Event()
 
         tag1 = str(uuid4())
@@ -248,7 +248,9 @@ class DcbConcurrentAppendTestCase(TestCase):
         else:
             self.assertGreater(min_position_for_tag2, max_position_for_tag1)
 
-    def _test_fail_condition_is_effective(self, event_store: DcbRecorder) -> None:
+    def _test_fail_condition_is_effective(
+        self, event_store: AbstractDcbRecorder
+    ) -> None:
         race_started = Event()
 
         tag1 = str(uuid4())

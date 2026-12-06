@@ -6,7 +6,7 @@ import eventsourcing.application
 import eventsourcing.projection
 from eventsourcing.dataclasses.immutable import Decision
 from eventsourcing.dataclasses.transcoder import Transcoder
-from eventsourcing.persistence.streams import ProcessRecorder
+from eventsourcing.persistence.streams import AbstractProcessRecorder
 from eventsourcing.types import EnvelopeProtocol
 
 
@@ -18,7 +18,7 @@ class WithTranscoder(eventsourcing.application.SupportsTranscoding[Decision]):
 
 class AggregatesApplication(
     WithTranscoder,
-    eventsourcing.application.AggregatesApplication[ProcessRecorder, Decision],
+    eventsourcing.application.AggregatesApplication[AbstractProcessRecorder, Decision],
 ):
     pass
 

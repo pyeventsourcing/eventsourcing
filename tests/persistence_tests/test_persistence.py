@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from eventsourcing.errors import ProgrammingError
 from eventsourcing.persistence.streams import (
-    ApplicationRecorder,
+    AbstractApplicationRecorder,
     ListenNotifyApplicationRecorderSubscription,
     Notification,
 )
@@ -13,7 +13,7 @@ from eventsourcing.persistence.streams import (
 class TestListNotifySubscriptionSubscription(TestCase):
     def test_listen_catches_error(self) -> None:
 
-        mock_recorder = Mock(spec=ApplicationRecorder)
+        mock_recorder = Mock(spec=AbstractApplicationRecorder)
 
         subscription = ListenNotifyApplicationRecorderSubscription(mock_recorder, 0)
 

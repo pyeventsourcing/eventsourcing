@@ -27,13 +27,13 @@ from eventsourcing.errors import (
     ProgrammingError,
 )
 from eventsourcing.persistence.common import (
-    Tracking,
-    TrackingRecorder,
+    AbstractTrackingRecorder,
+    TrackingInfo,
 )
 from eventsourcing.persistence.streams import (
-    AggregateRecorder,
-    ApplicationRecorder,
-    ProcessRecorder,
+    AbstractAggregateRecorder,
+    AbstractApplicationRecorder,
+    AbstractProcessRecorder,
     StoredEvent,
     StreamEventMapper,
 )
@@ -1026,7 +1026,7 @@ class TestPostgresApplicationRecorderWithDbFunctions(
 class TestPostgresApplicationRecorderErrors(SetupPostgresDatastore, TestCase):
     def create_recorder(
         self, table_name: str = EVENTS_TABLE_NAME
-    ) -> ApplicationRecorder:
+    ) -> AbstractApplicationRecorder:
         return PostgresApplicationRecorder(self.datastore, events_table_name=table_name)
 
     def test_excessively_long_table_name_raises_error(self) -> None:
@@ -1146,10 +1146,10 @@ class TestPostgresTrackingRecorder(SetupPostgresDatastore, TrackingRecorderTestC
 
         recorder = self.create_recorder(create_table=False)
         with self.assertRaises(ProgrammingError):
-            recorder.insert_tracking(Tracking("upstream1", 10))
+            recorder.insert_tracking(TrackingInfo("upstream1", 10))
 
         with self.assertRaises(ProgrammingError):
-            recorder.insert_tracking(Tracking("upstream1", 10))
+            recorder.insert_tracking(TrackingInfo("upstream1", 10))
 
     def test_migration_to_single_row_tracking(self) -> None:
         # Insert tracking single-row tracking, no table..."
@@ -1157,7 +1157,7 @@ class TestPostgresTrackingRecorder(SetupPostgresDatastore, TrackingRecorderTestC
         recorder = self.create_recorder(create_table=False)
         # Raises ProgrammingError because we haven't created the table.
         with self.assertRaises(ProgrammingError):
-            recorder.insert_tracking(Tracking("upstream1", 1))
+            recorder.insert_tracking(TrackingInfo("upstream1", 1))
         self.assertFalse(recorder.tracking_table_exists)
         self.assertIsNone(recorder.tracking_migration_previous)
 
@@ -1166,7 +1166,7 @@ class TestPostgresTrackingRecorder(SetupPostgresDatastore, TrackingRecorderTestC
         recorder = self.create_recorder(create_table=False)
         # Raises ProgrammingError if we haven't created the table.
         with self.assertRaises(ProgrammingError):
-            recorder.insert_tracking(Tracking("upstream1", 1))
+            recorder.insert_tracking(TrackingInfo("upstream1", 1))
         self.assertFalse(recorder.tracking_table_exists)
         self.assertIsNone(recorder.tracking_migration_previous)
 
@@ -1176,12 +1176,12 @@ class TestPostgresTrackingRecorder(SetupPostgresDatastore, TrackingRecorderTestC
         self.assertIsNone(recorder.tracking_migration_previous)
 
         # Insert some tracking records.
-        recorder.insert_tracking(Tracking("upstream1", 1))
-        recorder.insert_tracking(Tracking("upstream1", 3))
-        recorder.insert_tracking(Tracking("upstream2", 1))
-        recorder.insert_tracking(Tracking("upstream2", 2))
-        recorder.insert_tracking(Tracking("upstream2", 3))
-        recorder.insert_tracking(Tracking("upstream2", 4))
+        recorder.insert_tracking(TrackingInfo("upstream1", 1))
+        recorder.insert_tracking(TrackingInfo("upstream1", 3))
+        recorder.insert_tracking(TrackingInfo("upstream2", 1))
+        recorder.insert_tracking(TrackingInfo("upstream2", 2))
+        recorder.insert_tracking(TrackingInfo("upstream2", 3))
+        recorder.insert_tracking(TrackingInfo("upstream2", 4))
         self.assertEqual(3, recorder.max_tracking_id("upstream1"))
         self.assertTrue(recorder.has_tracking_id("upstream1", 2))
         self.assertEqual(4, recorder.max_tracking_id("upstream2"))
@@ -1222,12 +1222,12 @@ class TestPostgresTrackingRecorder(SetupPostgresDatastore, TrackingRecorderTestC
 
         # Select notifications without creating table.
         with self.assertRaises(ProgrammingError):
-            recorder.insert_tracking(tracking=Tracking("test", 10))
+            recorder.insert_tracking(tracking=TrackingInfo("test", 10))
 
 
 class TestPostgresProcessRecorder(SetupPostgresDatastore, ProcessRecorderTestCase):
     @override
-    def create_recorder(self) -> ProcessRecorder:
+    def create_recorder(self) -> AbstractProcessRecorder:
         events_table_name = EVENTS_TABLE_NAME
         tracking_table_name = TRACKING_TABLE_NAME
         recorder = PostgresProcessRecorder(
@@ -1274,7 +1274,7 @@ class TestPostgresProcessRecorder(SetupPostgresDatastore, ProcessRecorderTestCas
             topic="topic1",
             state=b"state1",
         )
-        recorder.insert_events([stored_event1], tracking=Tracking("upstream", 1))
+        recorder.insert_events([stored_event1], tracking=TrackingInfo("upstream", 1))
 
         # Close connections.
         pg_close_all_connections()
@@ -1326,15 +1326,15 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
         return PostgresFactory
 
     @override
-    def expected_aggregate_recorder_class(self) -> type[AggregateRecorder]:
+    def expected_aggregate_recorder_class(self) -> type[AbstractAggregateRecorder]:
         return PostgresAggregateRecorder
 
     @override
-    def expected_application_recorder_class(self) -> type[ApplicationRecorder]:
+    def expected_application_recorder_class(self) -> type[AbstractApplicationRecorder]:
         return PostgresApplicationRecorder
 
     @override
-    def expected_tracking_recorder_class(self) -> type[TrackingRecorder]:
+    def expected_tracking_recorder_class(self) -> type[AbstractTrackingRecorder]:
         return PostgresTrackingRecorder
 
     class PostgresApplicationRecorderSubclass(PostgresApplicationRecorder):
@@ -1347,7 +1347,7 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
         pass
 
     @override
-    def application_recorder_subclass(self) -> type[ApplicationRecorder]:
+    def application_recorder_subclass(self) -> type[AbstractApplicationRecorder]:
         return self.PostgresApplicationRecorderSubclass
 
     @override
@@ -1355,7 +1355,7 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
         return self.PostgresTrackingRecorderSubclass
 
     @override
-    def process_recorder_subclass(self) -> type[ProcessRecorder]:
+    def process_recorder_subclass(self) -> type[AbstractProcessRecorder]:
         return self.PostgresProcessRecorderSubclass
 
     @override
@@ -1366,7 +1366,7 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
         self.assertIn('"myschema".', recorder.sql_create_statements[0].as_string())
 
     @override
-    def expected_process_recorder_class(self) -> type[ProcessRecorder]:
+    def expected_process_recorder_class(self) -> type[AbstractProcessRecorder]:
         return PostgresProcessRecorder
 
     @override

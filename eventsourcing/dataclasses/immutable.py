@@ -11,6 +11,7 @@ from typing import Any, dataclass_transform, override
 from uuid import UUID
 
 import eventsourcing.domain
+from eventsourcing.domain import Streamed
 
 
 @dataclass_transform(frozen_default=True, kw_only_default=True)
@@ -59,18 +60,10 @@ class Immutable(metaclass=MetaImmutable):
     pass
 
 
-class Decision(Immutable, eventsourcing.domain.Decision):
+class Decision(Immutable, eventsourcing.domain.AbstractDecision):
     @override
     def as_dict(self) -> dict[str, Any]:
         return self.__dict__.copy()
-
-
-class Tagged(eventsourcing.domain.Tagged[Decision]):
-    pass
-
-
-class Streamed(eventsourcing.domain.Streamed[Decision]):
-    pass
 
 
 class ImmutableAggregate(Immutable):
@@ -82,7 +75,7 @@ class ImmutableAggregateSnapshot(Decision):
     state: dict[str, Any]
 
     @classmethod
-    def take(cls, aggregate: ImmutableAggregate) -> Streamed:
+    def take(cls, aggregate: ImmutableAggregate) -> Streamed[Decision]:
         decision = cls(
             state=aggregate.__dict__.copy(),
         )

@@ -10,13 +10,13 @@ from Crypto.Cipher._mode_gcm import (
 )
 from Crypto.Cipher.AES import key_size
 
-from eventsourcing.persistence.common import Cipher
+from eventsourcing.persistence.common import AbstractCipher
 
 if TYPE_CHECKING:
     from eventsourcing.utils import Environment
 
 
-class AESCipher(Cipher):
+class AESCipher(AbstractCipher):
     """Cipher strategy that uses AES cipher (in GCM mode)
     from the Python pycryptodome package.
     """

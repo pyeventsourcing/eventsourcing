@@ -8,16 +8,6 @@ if TYPE_CHECKING:
 
     from eventsourcing.domain import Streamed
 
-type Evolver[TState, TEvent] = Callable[
-    [TState | None, TEvent],
-    TState | None,
-]
-
-type Projector[TState, TEvent] = Callable[
-    [TState | None, Iterable[TEvent]],
-    TState | None,
-]
-
 
 @runtime_checkable
 class EnvelopeProtocol[TDecision](Protocol):
@@ -93,7 +83,7 @@ class ImmutableAggregateProtocol(Protocol):
 
 
 @runtime_checkable
-class StateMutatorProtocol(Protocol):
+class MutatorProtocol(Protocol):
     def mutate[TState](self, obj: TState | None) -> TState | None: ...
 
 
@@ -102,3 +92,14 @@ class SnapshotProtocol[TDecision](Protocol):
     def take(
         self, obj: MutableAggregateProtocol[Any] | ImmutableAggregateProtocol
     ) -> Streamed[TDecision]: ...
+
+
+type Evolver[TState, TEvent] = Callable[
+    [TState | None, TEvent],
+    TState | None,
+]
+
+type Projector[TState, TEvent] = Callable[
+    [TState | None, Iterable[TEvent]],
+    TState | None,
+]

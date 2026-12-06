@@ -38,7 +38,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
 
     from eventsourcing.persistence.common import (
-        Tracking,
+        TrackingInfo,
     )
 
 
@@ -95,11 +95,11 @@ class StudentAnalyticsReadModelWithPostgres(
         return self._select_counter(self._subsequent_event_counter_name)
 
     @override
-    def incr_student_registered_counter(self, tracking: Tracking) -> None:
+    def incr_student_registered_counter(self, tracking: TrackingInfo) -> None:
         self._incr_counter(self._created_event_counter_name, tracking)
 
     @override
-    def incr_student_name_changed_counter(self, tracking: Tracking) -> None:
+    def incr_student_name_changed_counter(self, tracking: TrackingInfo) -> None:
         self._incr_counter(self._subsequent_event_counter_name, tracking)
 
     def _select_counter(self, name: str) -> int:
@@ -112,7 +112,7 @@ class StudentAnalyticsReadModelWithPostgres(
             fetchone = curs.fetchone()
             return fetchone["counter"] if fetchone else 0
 
-    def _incr_counter(self, name: str, tracking: Tracking) -> None:
+    def _incr_counter(self, name: str, tracking: TrackingInfo) -> None:
         with self.datastore.transaction(commit=True) as curs:
             self._insert_tracking(curs, tracking)
             curs.execute(

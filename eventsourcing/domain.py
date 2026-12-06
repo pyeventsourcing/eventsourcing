@@ -31,9 +31,9 @@ from eventsourcing.metadata import get_metadata_from_context, set_metadata_in_co
 from eventsourcing.types import (
     Evolver,
     MutableAggregateProtocol,
+    MutatorProtocol,
     Projector,
     SelectorProtocol,
-    StateMutatorProtocol,
     StreamedProtocol,
 )
 from eventsourcing.utils import (
@@ -49,7 +49,7 @@ NIL_UUID = UUID("00000000-0000-0000-0000-000000000000")
 NIL_UUID_STR = str(NIL_UUID)
 
 
-class Decision(ABC):
+class AbstractDecision(ABC):
     def mutate[TState](self, obj: TState | None) -> TState | None:
         assert obj is not None
 
@@ -83,23 +83,23 @@ class Decision(ABC):
 
 
 @dataclass(kw_only=True, frozen=True)
-class Envelope[TDecision]:
+class GenericEnvelope[TDecision]:
     decision: TDecision
     event_id: UUID = field(default_factory=uuid4)
     metadata: dict[str, str] = field(default_factory=get_metadata_from_context)
 
     def mutate[TState](self, obj: TState | None) -> TState | None:
         with set_metadata_in_context(self.metadata):
-            return cast(StateMutatorProtocol, self.decision).mutate(obj)
+            return cast(MutatorProtocol, self.decision).mutate(obj)
 
 
 @dataclass(kw_only=True, frozen=True)
-class Tagged[TDecision](Envelope[TDecision]):
+class Tagged[TDecision](GenericEnvelope[TDecision]):
     tags: list[str]
 
 
 @dataclass(kw_only=True, frozen=True)
-class Streamed[TDecision](Envelope[TDecision]):
+class Streamed[TDecision](GenericEnvelope[TDecision]):
     stream_id: str
     stream_position: int
 
@@ -202,7 +202,7 @@ class CallTriggersDecision[TDecision](
 _abstract_enduring_object_classes = set[type[Any]]()
 
 
-class Perspective[
+class GenericPerspective[
     TDecision,
 ](
     WorksWithDecisions[TDecision],
@@ -220,7 +220,7 @@ class Perspective[
     @abstractmethod
     def consistency_boundary(
         self,
-    ) -> Sequence[Selector[TDecision]] | Selector[TDecision]:
+    ) -> Sequence[GenericSelector[TDecision]] | GenericSelector[TDecision]:
         raise NotImplementedError  # pragma: no cover
 
     def trigger_decision[**P](
@@ -248,14 +248,17 @@ class Perspective[
         """
         Drains list of triggered events.
         """
-        collected, self.new_envelopes = self.new_envelopes, list[Tagged[TDecision]]()
+        collected, self.new_envelopes = (
+            self.new_envelopes,
+            list[Tagged[TDecision]](),
+        )
         return collected
 
 
-class EnduringObject[
+class GenericEnduringObject[
     TDecision,
 ](
-    Perspective[TDecision],
+    GenericPerspective[TDecision],
     CallTriggersDecision[TDecision],
 ):
     id: str
@@ -292,8 +295,8 @@ class EnduringObject[
         return obj
 
     @override
-    def consistency_boundary(self) -> Selector[TDecision]:
-        return Selector(tags=[self.id])
+    def consistency_boundary(self) -> GenericSelector[TDecision]:
+        return GenericSelector(tags=[self.id])
 
     @override
     def trigger_decision[**P](
@@ -309,13 +312,13 @@ class EnduringObject[
         super().trigger_decision(decision_cls, [self.id, *tags], *args, **kwargs)
 
 
-class Group[
+class GenericGroup[
     TDecision,
 ](
-    Perspective[TDecision],
+    GenericPerspective[TDecision],
 ):
-    _enduring_objects: list[EnduringObject[TDecision]]
-    classes: ClassVar[Sequence[type[EnduringObject[Any]]]]
+    _enduring_objects: list[GenericEnduringObject[TDecision]]
+    classes: ClassVar[Sequence[type[GenericEnduringObject[Any]]]]
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -337,7 +340,7 @@ class Group[
                 localns.update(f.f_locals)
             hints = get_type_hints(cls.__init__, localns=localns)
 
-        extracted_classes: list[type[EnduringObject[Any]]] = []
+        extracted_classes: list[type[GenericEnduringObject[Any]]] = []
 
         for param_name, hint in hints.items():
             # Ignore the return type and 'self' (if it happens to be annotated)
@@ -354,16 +357,18 @@ class Group[
             else:
                 # If it wasn't a Union/Optional, just append the hint directly
                 extracted_classes.append(hint)
-        assert all(issubclass(cls, EnduringObject) for cls in extracted_classes)
+        assert all(issubclass(cls, GenericEnduringObject) for cls in extracted_classes)
         cls.classes = extracted_classes
 
     def __new__(cls, *args: Any, **kwargs: Any) -> Self:
         self = super().__new__(cls, *args, **kwargs)
-        self._enduring_objects = [a for a in args if isinstance(a, EnduringObject)]
+        self._enduring_objects = [
+            a for a in args if isinstance(a, GenericEnduringObject)
+        ]
         return self
 
     @override
-    def consistency_boundary(self) -> Sequence[Selector[TDecision]]:
+    def consistency_boundary(self) -> Sequence[GenericSelector[TDecision]]:
         return [o.consistency_boundary() for o in self._enduring_objects]
 
     @override
@@ -387,13 +392,13 @@ class Group[
 
 
 @dataclass
-class Selector[TDecision](SelectorProtocol[TDecision]):
+class GenericSelector[TDecision](SelectorProtocol[TDecision]):
     types: Sequence[type[TDecision]] = ()
     tags: Sequence[str] = ()
 
 
-class CommandSlice[TDecision](
-    Perspective[TDecision],
+class GenericCommandSlice[TDecision](
+    GenericPerspective[TDecision],
     SupportsEventDecorator[TDecision],
     ABC,
 ):
@@ -404,15 +409,15 @@ class CommandSlice[TDecision](
         """
 
 
-class QuerySlice[TDecision](
-    Perspective[TDecision],
+class GenericQuerySlice[TDecision](
+    GenericPerspective[TDecision],
     SupportsEventDecorator[TDecision],
     ABC,
 ):
     pass
 
 
-class Aggregate[
+class GenericAggregate[
     TDecision,
 ](
     CallTriggersDecision[TDecision],
@@ -559,7 +564,7 @@ class EventSourcedLog[TDecision, SDecision]:
         if next_stream_position is None:
             last_logged = self.get_last()
             if last_logged is None:
-                next_stream_position = Aggregate.INITIAL_VERSION
+                next_stream_position = GenericAggregate.INITIAL_VERSION
             else:
                 next_stream_position = last_logged.stream_position + 1
 

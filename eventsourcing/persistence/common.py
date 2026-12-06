@@ -167,7 +167,7 @@ else:  # pragma: no cover
     ShutDown = queue.ShutDown  # pyright: ignore[reportAttributeAccessIssue]
 
 
-class Transcoder[TDecision](WorksWithDecisions[TDecision], ABC):
+class AbstractTranscoder[TDecision](WorksWithDecisions[TDecision], ABC):
     """Abstract base class for transcoders."""
 
     @abstractmethod
@@ -179,7 +179,7 @@ class Transcoder[TDecision](WorksWithDecisions[TDecision], ABC):
         raise NotImplementedError  # pragma: no cover
 
 
-class Compressor(ABC):
+class AbstractCompressor(ABC):
     """Base class for compressors."""
 
     @abstractmethod
@@ -191,7 +191,7 @@ class Compressor(ABC):
         """Decompress bytes."""
 
 
-class Cipher(ABC):
+class AbstractCipher(ABC):
     """Base class for ciphers."""
 
     @abstractmethod
@@ -231,7 +231,7 @@ class ClosingContextManager(ABC):
             self.close()
 
 
-class BaseInfrastructureFactory(ClosingContextManager, ABC):
+class BaseInfrastructureFactory(ClosingContextManager):
     """Abstract base class for infrastructure factories."""
 
     PERSISTENCE_MODULE = "PERSISTENCE_MODULE"
@@ -311,42 +311,44 @@ class BaseInfrastructureFactory(ClosingContextManager, ABC):
 
     def transcoder(
         self,
-    ) -> Transcoder[Any]:
+    ) -> AbstractTranscoder[Any]:
         """Constructs a transcoder."""
         transcoder_topic = self.env.get(self.TRANSCODER_TOPIC)
         if transcoder_topic:
-            transcoder_class: type[Transcoder[Any]] = resolve_topic(transcoder_topic)
+            transcoder_class: type[AbstractTranscoder[Any]] = resolve_topic(
+                transcoder_topic
+            )
         else:
             msg = f"Please set {self.TRANSCODER_TOPIC} in application environment"
             raise ProgrammingError(msg)
         return transcoder_class()
 
-    def cipher(self) -> Cipher | None:
+    def cipher(self) -> AbstractCipher | None:
         """Reads environment variables 'CIPHER_TOPIC'
         and 'CIPHER_KEY' to decide whether or not
         to construct a cipher.
         """
         cipher_topic = self.env.get(self.CIPHER_TOPIC)
-        cipher: Cipher | None = None
+        cipher: AbstractCipher | None = None
         default_cipher_topic = "eventsourcing.cipher:AESCipher"
         if self.env.get("CIPHER_KEY") and not cipher_topic:
             cipher_topic = default_cipher_topic
 
         if cipher_topic:
-            cipher_cls: type[Cipher] = resolve_topic(cipher_topic)
+            cipher_cls: type[AbstractCipher] = resolve_topic(cipher_topic)
             cipher = cipher_cls(self.env)
 
         return cipher
 
-    def compressor(self) -> Compressor | None:
+    def compressor(self) -> AbstractCompressor | None:
         """Reads environment variable 'COMPRESSOR_TOPIC' to
         decide whether or not to construct a compressor.
         """
-        compressor: Compressor | None = None
+        compressor: AbstractCompressor | None = None
         compressor_topic = self.env.get(self.COMPRESSOR_TOPIC)
         if compressor_topic:
-            compressor_cls: type[Compressor] | Compressor = resolve_topic(
-                compressor_topic
+            compressor_cls: type[AbstractCompressor] | AbstractCompressor = (
+                resolve_topic(compressor_topic)
             )
             if isinstance(compressor_cls, type):
                 compressor = compressor_cls()
@@ -356,9 +358,9 @@ class BaseInfrastructureFactory(ClosingContextManager, ABC):
 
 
 @dataclass(frozen=True)
-class Tracking:
+class TrackingInfo:
     """Frozen dataclass representing the position of a domain
-    event :class:`Notification` in an application's notification log.
+    event :class:`Notification` in an application's sequence.
     """
 
     context_name: str
@@ -368,7 +370,7 @@ class Tracking:
 Params = Sequence[Any] | Mapping[str, Any]
 
 
-class Cursor(ABC):
+class AbstractCursor(ABC):
     @abstractmethod
     def execute(self, statement: str | bytes, params: Params | None = None) -> None:
         """Executes given statement."""
@@ -382,7 +384,7 @@ class Cursor(ABC):
         """Fetches one result."""
 
 
-class Connection[TCursor: Cursor](ABC):
+class AbstractConnection[TCursor: AbstractCursor](ABC):
     def __init__(self, max_age: float | None = None) -> None:
         self._closed = False
         self._closing = Event()
@@ -437,7 +439,7 @@ class Connection[TCursor: Cursor](ABC):
                 self.close()
 
 
-class ConnectionPool[TConnection: Connection[Any]](ABC):
+class AbstractConnectionPool[TConnection: AbstractConnection[Any]](ABC):
     def __init__(
         self,
         *,
@@ -770,13 +772,13 @@ class Recorder:
     pass
 
 
-class TrackingRecorder(Recorder, ABC):
+class AbstractTrackingRecorder(Recorder, ABC):
     """Abstract base class for recorders that record tracking
     objects atomically with other state.
     """
 
     @abstractmethod
-    def insert_tracking(self, tracking: Tracking) -> None:
+    def insert_tracking(self, tracking: TrackingInfo) -> None:
         """Records a tracking object."""
 
     @abstractmethod

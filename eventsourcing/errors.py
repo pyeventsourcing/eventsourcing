@@ -61,6 +61,10 @@ class WaitInterruptedError(PersistenceError):
     """Raised when waiting for a tracking record is interrupted."""
 
 
+class EventProcessorStoppedError(PersistenceError):
+    """Raised when an event processor has been stopped."""
+
+
 class InfrastructureFactoryError(EventSourcingError):
     """Raised when an infrastructure factory cannot be created."""
 

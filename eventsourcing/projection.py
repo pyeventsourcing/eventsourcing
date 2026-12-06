@@ -15,7 +15,7 @@ from eventsourcing.application import (
     ProcessingEvent,
     SupportsApplicationSubscriptions,
 )
-from eventsourcing.errors import WaitInterruptedError
+from eventsourcing.errors import EventProcessorStoppedError, WaitInterruptedError
 from eventsourcing.metadata import put_metadata_in_context
 from eventsourcing.persistence.common import ClosingContextManager
 from eventsourcing.persistence.streams import InfrastructureFactory
@@ -25,10 +25,10 @@ from eventsourcing.utils import Environment, EnvType
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from eventsourcing.domain import Perspective
+    from eventsourcing.domain import GenericPerspective
     from eventsourcing.persistence.common import (
-        Tracking,
-        TrackingRecorder,
+        AbstractTrackingRecorder,
+        TrackingInfo,
     )
 
 
@@ -41,7 +41,9 @@ class EventProcessingPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
     """
 
     @abstractmethod
-    def process_event(self, envelope: TUpstreamEnvelope, tracking: Tracking) -> None:
+    def process_event(
+        self, envelope: TUpstreamEnvelope, tracking: TrackingInfo
+    ) -> None:
         """
         Process an upstream enveloped decision with tracking information.
         """
@@ -50,7 +52,7 @@ class EventProcessingPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
         self,
         metadata: dict[str, str],
         envelope: TUpstreamEnvelope,
-        tracking: Tracking,
+        tracking: TrackingInfo,
     ) -> dict[str, str]:
         """
         Supplement metadata set on generated events. By default we
@@ -97,7 +99,8 @@ class ReadModelPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any], TReadModel](
 
 
 class TrackingReadModelPolicy[
-    TUpstreamPolicy: EnvelopeProtocol[Any], TReadModel: TrackingRecorder
+    TUpstreamPolicy: EnvelopeProtocol[Any],
+    TReadModel: AbstractTrackingRecorder,
 ](ReadModelPolicy[TUpstreamPolicy, TReadModel], ABC):
     @classmethod
     def construct(
@@ -205,12 +208,14 @@ class DcbReadModelPolicy[
         return self.process(upstream=self.app)
 
     @final
-    def process_event(self, envelope: TUpstreamEnvelope, tracking: Tracking) -> None:
+    def process_event(
+        self, envelope: TUpstreamEnvelope, tracking: TrackingInfo
+    ) -> None:
         """
         Calls :func:`~eventsourcing.projection.DcbReadModelPolicy.policy`
         method with the given domain event, and saves the returned
-        :class:`eventsourcing.domain.Perspective` along with
-        :class:`~eventsourcing.persistence.common.Tracking` information.
+        :class:`eventsourcing.domain.GenericPerspective` along with
+        :class:`~eventsourcing.persistence.common.TrackingInfo` information.
         """
         perspective = self.policy(envelope)
         # TODO: Performance: checkpoint only at intervals when perspective is None.
@@ -220,11 +225,11 @@ class DcbReadModelPolicy[
     def policy(
         self,
         envelope: TUpstreamEnvelope,
-    ) -> Perspective[TDecision] | None:
+    ) -> GenericPerspective[TDecision] | None:
         """Abstract domain event processing policy method.
 
         A policy() method must implemented by subclasses, and return either
-        a :class:`eventsourcing.domain.Perspective` or `None`.
+        a :class:`eventsourcing.domain.GenericPerspective` or `None`.
         """
 
 
@@ -281,7 +286,9 @@ class AggregatesReadModelPolicy[
         return self.process(upstream=self.app)
 
     @final
-    def process_event(self, envelope: TUpstreamEnvelope, tracking: Tracking) -> None:
+    def process_event(
+        self, envelope: TUpstreamEnvelope, tracking: TrackingInfo
+    ) -> None:
         """
         Calls :func:`~eventsourcing.projection.AggregatesReadModelPolicy.policy`
         method with the given event envelope and a new
@@ -328,15 +335,14 @@ class EventProcessor[
         upstream: TUpstream,
         policy: EventProcessingPolicy[Any],
         downstream: TDownstream,
-        tracking_recorder: TrackingRecorder,
+        tracking_recorder: AbstractTrackingRecorder,
         topics: Sequence[str],
         on_close: Callable[[], None] = lambda: None,
     ) -> None:
         self.upstream = upstream
         self._policy = policy
         self.downstream = downstream
-        self._is_interrupted = threading.Event()
-        self._has_called_stop = False
+        self._has_been_stopped = threading.Event()
         self._tracking_recorder = tracking_recorder
         self._on_close = on_close
         self._unhandled_thread_error: BaseException | None = None
@@ -354,7 +360,7 @@ class EventProcessor[
                 target=self._stop_subscription_when_stopping,
                 kwargs={
                     "subscription": self._subscription,
-                    "is_stopping": self._is_interrupted,
+                    "has_been_stopped": self._has_been_stopped,
                 },
             )
             self._stop_thread.start()
@@ -365,7 +371,7 @@ class EventProcessor[
                 kwargs={
                     "subscription": self._subscription,
                     "policy": self._policy,
-                    "is_stopping": self._is_interrupted,
+                    "has_been_stopped": self._has_been_stopped,
                     "event_processor": weakref.ref(self),
                 },
             )
@@ -382,33 +388,32 @@ class EventProcessor[
             raise
 
     @property
-    def is_interrupted(self) -> threading.Event:
-        return self._is_interrupted
+    def has_been_stopped(self) -> bool:
+        return self._has_been_stopped.is_set()
 
     def stop(self) -> None:
         """Sets the "interrupted" event."""
-        self._has_called_stop = True
-        self._is_interrupted.set()
+        self._has_been_stopped.set()
 
     @staticmethod
     def _stop_subscription_when_stopping(
         subscription: AbstractApplicationSubscription[Any],
-        is_stopping: threading.Event,
+        has_been_stopped: threading.Event,
     ) -> None:
         """Stops the application subscription, which
         will stop the event-processing thread.
         """
         try:
-            is_stopping.wait()
+            has_been_stopped.wait()
         finally:
-            is_stopping.set()
+            has_been_stopped.set()
             subscription.stop()
 
     @staticmethod
     def _event_processing_loop(
         subscription: AbstractApplicationSubscription[EnvelopeProtocol[Any]],
         policy: EventProcessingPolicy[Any],
-        is_stopping: threading.Event,
+        has_been_stopped: threading.Event,
         event_processor: weakref.ReferenceType[Any],
     ) -> None:
         """Iterates over the subscription and calls process_event()."""
@@ -435,17 +440,20 @@ class EventProcessor[
                     stacklevel=2,
                 )
         finally:
-            is_stopping.set()
+            has_been_stopped.set()
 
     def run_forever(self, timeout: float | None = None) -> None:
         """Blocks until timeout, or until the runner is stopped or errors. Re-raises
         any error otherwise exits normally
         """
-        if self._is_interrupted.wait(timeout=timeout):
+        if self._has_been_stopped.wait(timeout=timeout):
             self._maybe_raise_unhandled_thread_error()
+            raise EventProcessorStoppedError
+        self.stop()
+        raise TimeoutError
 
     def wait(self, notification_id: int | None, timeout: float = 1.0) -> None:
-        """Blocks until timeout, or until the materialised view has recorded a tracking
+        """Blocks until timeout, or until the tracking recorder has recorded a tracking
         object that is greater than or equal to the given notification ID.
         """
         try:
@@ -453,14 +461,12 @@ class EventProcessor[
                 context_name=self.upstream.environment.name,
                 notification_id=notification_id,
                 timeout=timeout,
-                interrupt=self._is_interrupted,
+                interrupt=self._has_been_stopped,
             )
         except WaitInterruptedError:
             self._maybe_raise_unhandled_thread_error()
             self._maybe_reraise_handled_thread_error()
-            if self._has_called_stop:
-                return
-            raise
+            raise EventProcessorStoppedError from None
 
     def _maybe_raise_unhandled_thread_error(self) -> None:
         error = self._unhandled_thread_error

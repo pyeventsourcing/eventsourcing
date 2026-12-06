@@ -3,12 +3,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from eventsourcing.domain import (
-    CommandSlice,
-    QuerySlice,
+    GenericCommandSlice,
+    GenericQuerySlice,
 )
 from eventsourcing.types import (
+    MutatorProtocol,
     SelectorProtocol,
-    StateMutatorProtocol,
     TaggedProtocol,
 )
 
@@ -49,7 +49,7 @@ def boundary_matches[TDecision](
     return any(selector_matches(selector, event) for selector in selectors)
 
 
-class Then[TSlice: CommandSlice[Any] | QuerySlice[Any], TDecision]:
+class Then[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any], TDecision]:
     def __init__(
         self,
         expected: Sequence[TaggedProtocol[TDecision]],
@@ -74,7 +74,7 @@ class Then[TSlice: CommandSlice[Any] | QuerySlice[Any], TDecision]:
             ), f"Event {i} tags mismatch: expected {exp.tags}, got {actual.tags}"
 
 
-class When[TSlice: CommandSlice[Any] | QuerySlice[Any]]:
+class When[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:
     def __init__(
         self,
         given_events: Sequence[Any],
@@ -90,10 +90,10 @@ class When[TSlice: CommandSlice[Any] | QuerySlice[Any]]:
                 raise AssertionError(msg)
 
         for event in self.given_events:
-            assert isinstance(event, StateMutatorProtocol)
+            assert isinstance(event, MutatorProtocol)
             event.mutate(self.slice)
 
-        if isinstance(self.slice, CommandSlice):
+        if isinstance(self.slice, GenericCommandSlice):
             self.slice.execute()
         self.collected = list(self.slice.collect_new_envelopes())
 
@@ -111,7 +111,7 @@ class Given:
     ):
         self.events = list(events)
 
-    def when[TSlice: CommandSlice[Any] | QuerySlice[Any]](
+    def when[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]](
         self, slice_: TSlice, /
     ) -> When[TSlice]:
         return When(
@@ -120,7 +120,7 @@ class Given:
         )
 
 
-class WhenSlice[TSlice: CommandSlice[Any] | QuerySlice[Any]]:
+class WhenSlice[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:
     def __init__(self, slice_: TSlice):
         self.slice = slice_
 
@@ -140,7 +140,7 @@ def given(
     return Given(*events)
 
 
-def when[TSlice: CommandSlice[Any] | QuerySlice[Any]](
+def when[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]](
     slice_: TSlice, /
 ) -> WhenSlice[TSlice]:
     return WhenSlice(slice_)

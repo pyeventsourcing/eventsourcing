@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from psycopg import Cursor
     from psycopg.rows import DictRow
 
-    from eventsourcing.persistence.streams import ProcessRecorder, StoredEvent
+    from eventsourcing.persistence.streams import StoredEvent
     from eventsourcing.postgres import PostgresDatastore
 
 
@@ -101,7 +101,7 @@ class PostgresSearchableTimestampsRecorder(
 
 class SearchableTimestampsInfrastructureFactory(PostgresFactory):
     @override
-    def process_recorder(self) -> ProcessRecorder:
+    def process_recorder(self) -> PostgresSearchableTimestampsRecorder:
         prefix = self.env.name.lower() or "stored"
         events_table_name = prefix + "_events"
         event_timestamps_table_name = prefix + "_timestamps"

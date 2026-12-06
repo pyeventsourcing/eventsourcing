@@ -20,12 +20,12 @@ from typing import (
 from eventsourcing.common import WorksWithDecisions
 from eventsourcing.domain import (
     NIL_UUID_STR,
-    CommandSlice,
-    EnduringObject,
-    Group,
-    Perspective,
-    QuerySlice,
-    Selector,
+    GenericCommandSlice,
+    GenericEnduringObject,
+    GenericGroup,
+    GenericPerspective,
+    GenericQuerySlice,
+    GenericSelector,
     Streamed,
     Tagged,
     evolve_aggregate,
@@ -33,38 +33,38 @@ from eventsourcing.domain import (
 from eventsourcing.errors import EventSourcingError, ProgrammingError
 from eventsourcing.metadata import null_metadata_in_context
 from eventsourcing.persistence.common import (
+    AbstractTrackingRecorder,
+    AbstractTranscoder,
     ClosingContextManager,
-    Tracking,
-    TrackingRecorder,
-    Transcoder,
+    TrackingInfo,
 )
 from eventsourcing.persistence.dcb import (
+    AbstractDcbRecorder,
+    AbstractDcbSubscription,
     DcbEventStore,
     DcbInfrastructureFactory,
     DcbQuery,
     DcbQueryItem,
-    DcbRecorder,
-    DcbSubscription,
     NotFoundError,
     TaggedEventMapper,
 )
 from eventsourcing.persistence.streams import (
-    ApplicationRecorder,
+    AbstractApplicationRecorder,
+    AbstractMapper,
+    AbstractProcessRecorder,
     ApplicationRecorderSubscription,
     EventStore,
     InfrastructureFactory,
-    Mapper,
     Notification,
-    ProcessRecorder,
     StreamEventMapper,
 )
 from eventsourcing.types import (
     CollectorProtocol,
     EnvelopeProtocol,
     MutableAggregateProtocol,
+    MutatorProtocol,
     Projector,
     SnapshotProtocol,
-    StateMutatorProtocol,
     StreamedProtocol,
 )
 from eventsourcing.utils import (
@@ -295,7 +295,7 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
         fastforward_skipping: bool = False,
         deepcopy_from_cache: bool = True,
     ) -> TState:
-        """Reconstructs an :class:`~eventsourcing.domain.Aggregate` for a
+        """Reconstructs an :class:`~eventsourcing.domain.GenericAggregate` for a
         given ID from stored events, optionally at a particular version.
         """
 
@@ -506,7 +506,7 @@ class LocalNotificationLog(NotificationLog):
 
     def __init__(
         self,
-        recorder: ApplicationRecorder,
+        recorder: AbstractApplicationRecorder,
         section_size: int = DEFAULT_SECTION_SIZE,
     ):
         """Initialises a local notification object with given
@@ -515,8 +515,8 @@ class LocalNotificationLog(NotificationLog):
 
         Constructor arguments:
 
-        :param ApplicationRecorder recorder: application recorder from which event
-            notifications will be selected
+        :param AbstractApplicationRecorder recorder: application recorder from
+            which event notifications will be selected
         :param int section_size: number of notifications to include in a section
 
         """
@@ -608,7 +608,7 @@ class ProcessingEvent[TDecision]:
     new domain events that result from processing that notification.
     """
 
-    def __init__(self, tracking: Tracking | None = None):
+    def __init__(self, tracking: TrackingInfo | None = None):
         """Initialises the process event with the given tracking object."""
         self.tracking = tracking
         self.events = list[Streamed[TDecision]]()
@@ -637,7 +637,7 @@ class ProcessingEvent[TDecision]:
 
 
 class AbstractApplicationSubscription[TEnvelope: EnvelopeProtocol[Any]](
-    Iterator[tuple[TEnvelope, Tracking]],
+    Iterator[tuple[TEnvelope, TrackingInfo]],
     ABC,
 ):
     @override
@@ -646,7 +646,7 @@ class AbstractApplicationSubscription[TEnvelope: EnvelopeProtocol[Any]](
 
     @abstractmethod
     @override
-    def __next__(self) -> tuple[TEnvelope, Tracking]:
+    def __next__(self) -> tuple[TEnvelope, TrackingInfo]:
         pass
 
     @abstractmethod
@@ -693,7 +693,7 @@ class BoundedContext:
 
 class SupportsTranscoding[TDecision](ABC):
     @abstractmethod
-    def construct_transcoder(self) -> Transcoder[TDecision]: ...
+    def construct_transcoder(self) -> AbstractTranscoder[TDecision]: ...
 
 
 class SupportsApplicationSubscriptions[
@@ -726,8 +726,8 @@ class AggregatesApplicationSubscription[TDecision](
 
     def __init__(
         self,
-        subscription: ApplicationRecorderSubscription[ApplicationRecorder],
-        mapper: Mapper[Streamed[TDecision], TDecision],
+        subscription: ApplicationRecorderSubscription[AbstractApplicationRecorder],
+        mapper: AbstractMapper[Streamed[TDecision], TDecision],
         context_name: str,
     ):
         """
@@ -740,7 +740,7 @@ class AggregatesApplicationSubscription[TDecision](
     @override
     def __next__(
         self,
-    ) -> tuple[Streamed[TDecision], Tracking]:
+    ) -> tuple[Streamed[TDecision], TrackingInfo]:
         """Returns the next stored event from subscription to the application's
         recorder. Constructs a tracking object that identifies the position of
         the event in the application sequence. Constructs a domain event object
@@ -748,7 +748,7 @@ class AggregatesApplicationSubscription[TDecision](
         tuple of the domain event object and the tracking object.
         """
         notification = next(self.subscription)
-        tracking = Tracking(self.context_name, notification.id)
+        tracking = TrackingInfo(self.context_name, notification.id)
         with null_metadata_in_context():
             domain_event = self.mapper.to_domain_event(notification)
         return domain_event, tracking
@@ -760,7 +760,7 @@ class AggregatesApplicationSubscription[TDecision](
 
 
 class AggregatesApplication[
-    TRecorder: ProcessRecorder,
+    TRecorder: AbstractProcessRecorder,
     TDecision,
 ](
     SupportsTranscoding[TDecision],
@@ -831,7 +831,7 @@ class AggregatesApplication[
 
     def construct_factory(
         self, environment: Environment
-    ) -> InfrastructureFactory[TrackingRecorder]:
+    ) -> InfrastructureFactory[AbstractTrackingRecorder]:
         """Constructs an :class:`~eventsourcing.persistence.InfrastructureFactory`
         for use by the application.
         """
@@ -847,8 +847,8 @@ class AggregatesApplication[
         return self.factory.mapper(transcoder=transcoder)
 
     @override
-    def construct_transcoder(self) -> Transcoder[TDecision]:
-        """Constructs a :class:`~eventsourcing.persistence.common.Transcoder`
+    def construct_transcoder(self) -> AbstractTranscoder[TDecision]:
+        """Constructs a :class:`~eventsourcing.persistence.common.AbstractTranscoder`
         for use by the application.
         """
         return self.factory.transcoder()
@@ -1045,13 +1045,13 @@ class AggregatesApplication[
 
 
 class AggregateNotFoundError(EventSourcingError):
-    """Raised when an :class:`~eventsourcing.domain.Aggregate`
+    """Raised when an :class:`~eventsourcing.domain.GenericAggregate`
     object is not found in a :class:`Repository`.
     """
 
 
 class DcbApplicationSubscription[
-    TRecorder: DcbRecorder,
+    TRecorder: AbstractDcbRecorder,
     TDecision,
 ](AbstractApplicationSubscription[Tagged[TDecision]]):
     """An iterator that yields all events recorded in an application
@@ -1063,7 +1063,7 @@ class DcbApplicationSubscription[
 
     def __init__(
         self,
-        subscription: DcbSubscription[TRecorder],
+        subscription: AbstractDcbSubscription[TRecorder],
         mapper: TaggedEventMapper[TDecision],
         context_name: str,
     ):
@@ -1077,7 +1077,7 @@ class DcbApplicationSubscription[
     @override
     def __next__(
         self,
-    ) -> tuple[Tagged[TDecision], Tracking]:
+    ) -> tuple[Tagged[TDecision], TrackingInfo]:
         """Returns the next stored event from subscription to the application's
         recorder. Constructs a tracking object that identifies the position of
         the event in the application sequence. Constructs a domain event object
@@ -1085,7 +1085,7 @@ class DcbApplicationSubscription[
         tuple of the domain event object and the tracking object.
         """
         sequenced = next(self.subscription)
-        tracking = Tracking(self.context_name, sequenced.position)
+        tracking = TrackingInfo(self.context_name, sequenced.position)
         with null_metadata_in_context():
             event = self.mapper.to_tagged_event(sequenced.event)
         return event, tracking
@@ -1116,7 +1116,7 @@ class DcbApplication[TDecision](
     SupportsTranscoding[TDecision],
     SupportsApplicationSubscriptions[
         TDecision,
-        DcbApplicationSubscription[DcbRecorder, TDecision],
+        DcbApplicationSubscription[AbstractDcbRecorder, TDecision],
     ],
 ):
     def __init__(self, *, env: EnvType | None = None, context_name: str | None = None):
@@ -1131,29 +1131,29 @@ class DcbApplication[TDecision](
         self.repository = DcbRepository[TDecision](self.events)
 
     @overload
-    def do(self, s: CommandSlice[Any]) -> int:
+    def do(self, s: GenericCommandSlice[Any]) -> int:
         """
         Overload for command slaces, which returns the sequence position
         of the last newly recorded event generated by the command.
         """
 
     @overload
-    def do[TSlice: QuerySlice[Any]](self, s: TSlice) -> TSlice:
+    def do[TSlice: GenericQuerySlice[Any]](self, s: TSlice) -> TSlice:
         """
         Overload for query slaces, which returns the slice itself.
         """
 
-    def do[TSlice: CommandSlice[Any] | QuerySlice[Any]](
+    def do[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]](
         self, s: TSlice
     ) -> TSlice | int:
         """
         For commands: advances and executes slice, saves events, returns
         sequence position. For queries: Advances and return slice.
         """
-        if isinstance(s, CommandSlice):
+        if isinstance(s, GenericCommandSlice):
             self.repository.advance(s).execute()
             return self.repository.save(s)
-        assert isinstance(s, QuerySlice)
+        assert isinstance(s, GenericQuerySlice)
         return self.repository.advance(s)
 
     @override
@@ -1161,7 +1161,7 @@ class DcbApplication[TDecision](
         self,
         gt: int | None = None,
         topics: Sequence[str] = (),
-    ) -> DcbApplicationSubscription[DcbRecorder, TDecision]:
+    ) -> DcbApplicationSubscription[AbstractDcbRecorder, TDecision]:
         return DcbApplicationSubscription(
             subscription=self.recorder.subscribe(
                 query=DcbQuery(items=[DcbQueryItem(types=list(topics))]),
@@ -1177,7 +1177,9 @@ class DcbRepository[TDecision]:
         self.eventstore = eventstore
 
     def save(
-        self, p: Perspective[TDecision] | None, tracking: Tracking | None = None
+        self,
+        p: GenericPerspective[TDecision] | None,
+        tracking: TrackingInfo | None = None,
     ) -> int:
         return self.eventstore.append(
             events=() if p is None else p.collect_new_envelopes(),
@@ -1186,17 +1188,17 @@ class DcbRepository[TDecision]:
             tracking=tracking,
         )
 
-    def get[TState: EnduringObject[Any]](
+    def get[TState: GenericEnduringObject[Any]](
         self, enduring_object_id: str, enduring_object_cls: type[TState]
     ) -> TState:
-        cb = [Selector[TDecision](tags=[enduring_object_id])]
+        cb = [GenericSelector[TDecision](tags=[enduring_object_id])]
         events = self.eventstore.read(*cb)
         new_obj: TState = enduring_object_cls.__new__(enduring_object_cls)
         new_obj.id = enduring_object_id
         count_events = 0
         obj: TState | None = new_obj
         for event in events:
-            assert isinstance(event, StateMutatorProtocol)
+            assert isinstance(event, MutatorProtocol)
             count_events += 1
             obj = event.mutate(obj)
         if count_events == 0 or obj is None:
@@ -1208,14 +1210,14 @@ class DcbRepository[TDecision]:
         self,
         ids: Sequence[str],
         *,
-        classes: Sequence[type[EnduringObject[TDecision]]] = (),
-        cls: type[EnduringObject[TDecision]] | None = None,
-    ) -> list[EnduringObject[TDecision] | None]:
+        classes: Sequence[type[GenericEnduringObject[TDecision]]] = (),
+        cls: type[GenericEnduringObject[TDecision]] | None = None,
+    ) -> list[GenericEnduringObject[TDecision] | None]:
         if len(classes) == 0:
             assert cls is not None
             classes = [cls] * len(ids)
-        cb = [Selector[TDecision](tags=[id_]) for id_ in ids]
-        objs: dict[str, EnduringObject[TDecision] | None] = {}
+        cb = [GenericSelector[TDecision](tags=[id_]) for id_ in ids]
+        objs: dict[str, GenericEnduringObject[TDecision] | None] = {}
         for obj_id, obj_cls in zip(ids, classes, strict=True):
             new_obj = obj_cls.__new__(obj_cls)
             new_obj.id = obj_id
@@ -1223,7 +1225,7 @@ class DcbRepository[TDecision]:
         event_counts: dict[str, int] = defaultdict(int)
         read_response = self.eventstore.read(cb)
         for event in read_response:
-            assert isinstance(event, StateMutatorProtocol)
+            assert isinstance(event, MutatorProtocol)
             for tag in event.tags:
                 event_counts[tag] += 1
                 obj = objs.get(tag)
@@ -1237,7 +1239,7 @@ class DcbRepository[TDecision]:
                 obj.last_known_position = read_response.head
         return list(objs.values())
 
-    def get_group[TState: Group[Any]](
+    def get_group[TState: GenericGroup[Any]](
         self, cls: type[TState], *enduring_object_ids: str
     ) -> TState:
         enduring_objects = self.get_many(
@@ -1255,13 +1257,13 @@ class DcbRepository[TDecision]:
         )
         return group
 
-    def advance[TState: Perspective[Any]](self, p: TState) -> TState:
+    def advance[TState: GenericPerspective[Any]](self, p: TState) -> TState:
         read_response = self.eventstore.read(
             cb=p.consistency_boundary(),
             after=p.last_known_position,
         )
         for event in read_response:
-            assert isinstance(event, StateMutatorProtocol)
+            assert isinstance(event, MutatorProtocol)
             event.mutate(p)
         p.last_known_position = read_response.head
         return p

@@ -2,7 +2,7 @@ from typing import Any, override
 from unittest import skip
 
 from eventsourcing.dataclasses.legacy import LegacyJSONTranscoder, UUIDAsHex
-from eventsourcing.persistence.common import Transcoder
+from eventsourcing.persistence.common import AbstractTranscoder
 from eventsourcing.tests.persistence import (
     CustomType1AsDict,
     CustomType2AsDict,
@@ -12,7 +12,7 @@ from eventsourcing.tests.persistence import (
 
 class TestJSONTranscoder(TranscoderTestCase):
     @override
-    def construct_transcoder(self) -> Transcoder[Any]:
+    def construct_transcoder(self) -> AbstractTranscoder[Any]:
         transcoder = LegacyJSONTranscoder()
         transcoder.register(CustomType1AsDict())
         transcoder.register(CustomType2AsDict())

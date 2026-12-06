@@ -11,14 +11,14 @@ from eventsourcing.domain import NIL_UUID, Streamed
 from eventsourcing.errors import MapperDeserialisationError, ProgrammingError
 from eventsourcing.metadata import null_metadata_in_context
 from eventsourcing.persistence.common import (
+    AbstractCipher,
+    AbstractCompressor,
+    AbstractTrackingRecorder,
+    AbstractTranscoder,
     BaseInfrastructureFactory,
-    Cipher,
-    Compressor,
     Queue,
     Recorder,
     ShutDown,
-    TrackingRecorder,
-    Transcoder,
 )
 from eventsourcing.types import EnvelopeProtocol
 from eventsourcing.utils import Environment, get_topic, resolve_topic, strtobool
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
 
-class AggregateRecorder(Recorder, ABC):
+class AbstractAggregateRecorder(Recorder, ABC):
     """Abstract base class for inserting and selecting stored events."""
 
     @abstractmethod
@@ -52,7 +52,7 @@ class AggregateRecorder(Recorder, ABC):
 @dataclass(frozen=True, kw_only=True)
 class StoredEvent:
     """Frozen dataclass that represents :class:`~eventsourcing.domain.DomainEvent`
-    objects, such as aggregate :class:`~eventsourcing.domain.Aggregate.Event`
+    objects, such as aggregate :class:`~eventsourcing.domain.GenericAggregate.Event`
     objects and :class:`~eventsourcing.domain.Snapshot` objects.
     """
 
@@ -78,7 +78,7 @@ class Notification(StoredEvent):
     """Position in an application sequence."""
 
 
-class ApplicationRecorder(AggregateRecorder):
+class AbstractApplicationRecorder(AbstractAggregateRecorder):
     """Abstract base class for recording events in both aggregate
     and application sequences.
     """
@@ -110,7 +110,7 @@ class ApplicationRecorder(AggregateRecorder):
     @abstractmethod
     def subscribe(
         self, gt: int | None = None, topics: Sequence[str] = ()
-    ) -> ApplicationRecorderSubscription[ApplicationRecorder]:
+    ) -> ApplicationRecorderSubscription[AbstractApplicationRecorder]:
         """Returns an iterator of Notification objects representing events from an
         application sequence.
 
@@ -121,16 +121,10 @@ class ApplicationRecorder(AggregateRecorder):
         """
 
 
-class ProcessRecorder(TrackingRecorder, ApplicationRecorder, ABC):
+class AbstractProcessRecorder(
+    AbstractTrackingRecorder, AbstractApplicationRecorder, ABC
+):
     pass
-
-
-@dataclass(frozen=True)
-class Recording[TEnvelope: EnvelopeProtocol[Any]]:
-    """Represents the recording of a domain event."""
-
-    domain_event: TEnvelope
-    """The domain event that has been recorded."""
 
 
 class EventStore[TDecision]:
@@ -138,8 +132,8 @@ class EventStore[TDecision]:
 
     def __init__(
         self,
-        mapper: Mapper[Streamed[TDecision], TDecision],
-        recorder: AggregateRecorder,
+        mapper: AbstractMapper[Streamed[TDecision], TDecision],
+        recorder: AbstractAggregateRecorder,
     ):
         self.mapper = mapper
         self.recorder = recorder
@@ -176,7 +170,7 @@ class EventStore[TDecision]:
             )
 
 
-class InfrastructureFactory[TTrackingRecorder: TrackingRecorder](
+class InfrastructureFactory[TTrackingRecorder: AbstractTrackingRecorder](
     BaseInfrastructureFactory
 ):
     """Abstract base class for Application factories."""
@@ -196,7 +190,7 @@ class InfrastructureFactory[TTrackingRecorder: TrackingRecorder](
 
     def mapper[TDecision](
         self,
-        transcoder: Transcoder[TDecision] | None = None,
+        transcoder: AbstractTranscoder[TDecision] | None = None,
         mapper_class: type[StreamEventMapper[TDecision]] | None = None,
     ) -> StreamEventMapper[TDecision]:
         """Constructs a mapper."""
@@ -223,8 +217,8 @@ class InfrastructureFactory[TTrackingRecorder: TrackingRecorder](
 
     def event_store[TDecision](
         self,
-        mapper: Mapper[Streamed[TDecision], TDecision] | None = None,
-        recorder: AggregateRecorder | None = None,
+        mapper: AbstractMapper[Streamed[TDecision], TDecision] | None = None,
+        recorder: AbstractAggregateRecorder | None = None,
     ) -> EventStore[TDecision]:
         """Constructs an event store."""
         return EventStore(
@@ -233,11 +227,11 @@ class InfrastructureFactory[TTrackingRecorder: TrackingRecorder](
         )
 
     @abstractmethod
-    def aggregate_recorder(self, purpose: str = "events") -> AggregateRecorder:
+    def aggregate_recorder(self, purpose: str = "events") -> AbstractAggregateRecorder:
         """Constructs an aggregate recorder."""
 
     @abstractmethod
-    def application_recorder(self) -> ApplicationRecorder:
+    def application_recorder(self) -> AbstractApplicationRecorder:
         """Constructs an application recorder."""
 
     @abstractmethod
@@ -247,7 +241,7 @@ class InfrastructureFactory[TTrackingRecorder: TrackingRecorder](
         """Constructs a tracking recorder."""
 
     @abstractmethod
-    def process_recorder(self) -> ProcessRecorder:
+    def process_recorder(self) -> AbstractProcessRecorder:
         """Constructs a process recorder."""
 
     def is_snapshotting_enabled(self) -> bool:
@@ -259,7 +253,7 @@ class InfrastructureFactory[TTrackingRecorder: TrackingRecorder](
 
 
 class ApplicationRecorderSubscription[
-    TApplicationRecorder: ApplicationRecorder,
+    TApplicationRecorder: AbstractApplicationRecorder,
 ](
     Iterator[Notification],
 ):
@@ -304,7 +298,7 @@ class ApplicationRecorderSubscription[
 
 
 class ListenNotifyApplicationRecorderSubscription[
-    TApplicationRecorder: ApplicationRecorder
+    TApplicationRecorder: AbstractApplicationRecorder
 ](ApplicationRecorderSubscription[TApplicationRecorder]):
     def __init__(
         self,
@@ -404,7 +398,7 @@ class ListenNotifyApplicationRecorderSubscription[
                 break
 
 
-class Mapper[TEnvelope: EnvelopeProtocol[Any], TDecision](
+class AbstractMapper[TEnvelope: EnvelopeProtocol[Any], TDecision](
     WorksWithDecisions[TDecision], ABC
 ):
     """
@@ -414,9 +408,9 @@ class Mapper[TEnvelope: EnvelopeProtocol[Any], TDecision](
 
     def __init__(
         self,
-        transcoder: Transcoder[TDecision],
-        compressor: Compressor | None = None,
-        cipher: Cipher | None = None,
+        transcoder: AbstractTranscoder[TDecision],
+        compressor: AbstractCompressor | None = None,
+        cipher: AbstractCipher | None = None,
     ):
         self.transcoder = transcoder
         self.compressor = compressor
@@ -431,7 +425,7 @@ class Mapper[TEnvelope: EnvelopeProtocol[Any], TDecision](
         """Converts the given :class:`StoredEvent` to a domain event object."""
 
 
-class StreamEventMapper[TDecision](Mapper[Streamed[TDecision], TDecision]):
+class StreamEventMapper[TDecision](AbstractMapper[Streamed[TDecision], TDecision]):
     @override
     def to_stored_event(self, domain_event: Streamed[TDecision]) -> StoredEvent:
         topic = get_topic(type(domain_event.decision))

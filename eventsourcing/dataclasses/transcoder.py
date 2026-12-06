@@ -11,7 +11,7 @@ import eventsourcing.persistence.common
 from eventsourcing.dataclasses.immutable import Decision
 
 
-class Transcoder(eventsourcing.persistence.common.Transcoder[Decision]):
+class Transcoder(eventsourcing.persistence.common.AbstractTranscoder[Decision]):
     def __init__(self) -> None:
         self.encoder = json.JSONEncoder(
             default=self._dump_obj,

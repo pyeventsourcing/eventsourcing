@@ -11,10 +11,10 @@ from typing import Any, ClassVar, cast, overload
 
 from eventsourcing.common import WorksWithDecisions
 from eventsourcing.errors import ProgrammingError
-from eventsourcing.types import StateMutatorProtocol
+from eventsourcing.types import MutatorProtocol
 from eventsourcing.utils import construct_topic, get_method_name
 
-type EventSpecType = str | type[StateMutatorProtocol]
+type EventSpecType = str | type[MutatorProtocol]
 type CallableType = Callable[..., None]
 type DecoratableType = CallableType | property
 
@@ -123,7 +123,7 @@ class CommandMethodDecorator:
     ):
 
         self.is_name_inferred_from_method = False
-        self.given_event_cls: type[StateMutatorProtocol] | None = None
+        self.given_event_cls: type[MutatorProtocol] | None = None
         self.given_event_name: str | None = None
         self.decorated_property: property | None = None
         self.is_property_setter = False
@@ -139,9 +139,7 @@ class CommandMethodDecorator:
             self.given_event_name = event_spec
 
         # Event class has been specified.
-        elif isinstance(event_spec, type) and issubclass(
-            event_spec, StateMutatorProtocol
-        ):
+        elif isinstance(event_spec, type) and issubclass(event_spec, MutatorProtocol):
             # # Guard against associating more than
             # # one method body with any given class.
             # if (
@@ -610,7 +608,7 @@ class SupportsEventDecorator[TDecision](WorksWithDecisions[TDecision], ABC):
         bases: tuple[Any, ...],
         apply_method: CallableType | None,
         event_topic: str | None = None,
-    ) -> type[StateMutatorProtocol]:
+    ) -> type[MutatorProtocol]:
         # Define annotations for the event class (specs the init method).
         cls_annotations = {}
         if apply_method is not None:
@@ -651,7 +649,7 @@ class SupportsEventDecorator[TDecision](WorksWithDecisions[TDecision], ABC):
 
         # Create the event class object.
         _new_class = new_class(name, bases, exec_body=populate_namespace)
-        return cast(type[StateMutatorProtocol], _new_class)
+        return cast(type[MutatorProtocol], _new_class)
 
     @abstractmethod
     def trigger_decision(

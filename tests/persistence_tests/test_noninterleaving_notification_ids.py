@@ -1,6 +1,6 @@
 from typing import override
 
-from eventsourcing.persistence.streams import ApplicationRecorder
+from eventsourcing.persistence.streams import AbstractApplicationRecorder
 from eventsourcing.popo import POPOApplicationRecorder
 from eventsourcing.postgres import PostgresDatastore
 from eventsourcing.postgres.streams import PostgresApplicationRecorder
@@ -16,7 +16,7 @@ class TestNonInterleavingPOPO(NonInterleavingNotificationIDsBaseCase):
     insert_num = 10000
 
     @override
-    def create_recorder(self) -> ApplicationRecorder:
+    def create_recorder(self) -> AbstractApplicationRecorder:
         return POPOApplicationRecorder()
 
 
@@ -24,7 +24,7 @@ class TestNonInterleavingSQLiteInMemory(NonInterleavingNotificationIDsBaseCase):
     insert_num = 10000
 
     @override
-    def create_recorder(self) -> ApplicationRecorder:
+    def create_recorder(self) -> AbstractApplicationRecorder:
         recorder = SQLiteApplicationRecorder(
             SQLiteDatastore(db_name="file::memory:?cache=shared")
         )
@@ -36,7 +36,7 @@ class TestNonInterleavingSQLiteFileDB(NonInterleavingNotificationIDsBaseCase):
     insert_num = 10000
 
     @override
-    def create_recorder(self) -> ApplicationRecorder:
+    def create_recorder(self) -> AbstractApplicationRecorder:
         self.uris = tmpfile_uris()
         self.db_uri = next(self.uris)
 
@@ -65,7 +65,7 @@ class TestNonInterleavingPostgres(NonInterleavingNotificationIDsBaseCase):
         drop_tables()
 
     @override
-    def create_recorder(self) -> ApplicationRecorder:
+    def create_recorder(self) -> AbstractApplicationRecorder:
         self.uris = tmpfile_uris()
         self.db_uri = next(self.uris)
         recorder = PostgresApplicationRecorder(self.datastore)

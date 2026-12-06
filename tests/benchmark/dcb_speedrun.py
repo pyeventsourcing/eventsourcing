@@ -6,7 +6,7 @@ import subprocess
 import sys
 from typing import TYPE_CHECKING, Any, cast
 
-from eventsourcing_umadb.recorders import UmaDbDcbRecorder
+from eventsourcing_umadb.recorders import UmaDBRecorder
 from psycopg.sql import SQL, Identifier
 
 from eventsourcing.application import AggregatesApplication, DcbApplication
@@ -206,7 +206,7 @@ def count_events(app: EnrolmentInterface) -> int:
             with datastore.get_connection() as conn:
                 result = conn.execute(statement).fetchone()
                 count = result["count"] if result is not None else 0
-        elif isinstance(recorder, UmaDbDcbRecorder):
+        elif isinstance(recorder, UmaDBRecorder):
             count = recorder.umadb.head() or 0
         else:
             assert isinstance(recorder, POPODcbRecorder)

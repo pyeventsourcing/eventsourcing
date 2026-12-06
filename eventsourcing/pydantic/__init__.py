@@ -10,8 +10,6 @@ from eventsourcing.pydantic.immutable import (
     Immutable,
     ImmutableAggregate,
     ImmutableAggregateSnapshot,
-    Streamed,
-    Tagged,
 )
 from eventsourcing.pydantic.mutable import (
     Aggregate,
@@ -25,7 +23,7 @@ from eventsourcing.pydantic.mutable import (
 from eventsourcing.pydantic.transcoder import Transcoder
 
 
-class Selector(eventsourcing.domain.Selector[Decision]):
+class Selector(eventsourcing.domain.GenericSelector[Decision]):
     pass
 
 
@@ -46,7 +44,5 @@ __all__ = [
     "MutableAggregateSnapshot",
     "QuerySlice",
     "Selector",
-    "Streamed",
-    "Tagged",
     "Transcoder",
 ]

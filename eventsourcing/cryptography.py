@@ -7,13 +7,13 @@ from typing import TYPE_CHECKING, override
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from eventsourcing.persistence.common import Cipher
+from eventsourcing.persistence.common import AbstractCipher
 
 if TYPE_CHECKING:
     from eventsourcing.utils import Environment
 
 
-class AESCipher(Cipher):
+class AESCipher(AbstractCipher):
     """Cipher strategy that uses AES cipher (in GCM mode)
     from the Python cryptography package.
     """

@@ -13,11 +13,11 @@ from eventsourcing import dataclasses, pydantic
 from eventsourcing.application import AggregateNotFoundError, AggregatesApplication
 from eventsourcing.dataclasses.legacy import Transcoding
 from eventsourcing.decorator import triggers
-from eventsourcing.domain import Aggregate
+from eventsourcing.domain import GenericAggregate
 from eventsourcing.errors import InfrastructureFactoryError, IntegrityError
 from eventsourcing.persistence.streams import (
+    AbstractProcessRecorder,
     InfrastructureFactory,
-    ProcessRecorder,
     StreamEventMapper,
 )
 from eventsourcing.tests.bank_account_with_pydantic import (
@@ -80,19 +80,25 @@ class ExampleApplicationTestCase(TestCase):
 
         # Take snapshot (specify version).
         app.take_snapshot(
-            account_id, BankAccountWithPydantic, version=Aggregate.INITIAL_VERSION + 1
+            account_id,
+            BankAccountWithPydantic,
+            version=GenericAggregate.INITIAL_VERSION + 1,
         )
 
         assert app.snapshots is not None  # for mypy
         snapshots = list(app.snapshots.get(account_id))
         self.assertEqual(len(snapshots), 1)
-        self.assertEqual(snapshots[0].stream_position, Aggregate.INITIAL_VERSION + 1)
+        self.assertEqual(
+            snapshots[0].stream_position, GenericAggregate.INITIAL_VERSION + 1
+        )
 
         from_snapshot1 = app.repository.get(
-            account_id, BankAccountWithPydantic, version=Aggregate.INITIAL_VERSION + 2
+            account_id,
+            BankAccountWithPydantic,
+            version=GenericAggregate.INITIAL_VERSION + 2,
         )
         self.assertIsInstance(from_snapshot1, BankAccountWithPydantic)
-        self.assertEqual(from_snapshot1.version, Aggregate.INITIAL_VERSION + 2)
+        self.assertEqual(from_snapshot1.version, GenericAggregate.INITIAL_VERSION + 2)
         self.assertEqual(from_snapshot1.balance, Decimal("35.00"))
 
         # Take snapshot (don't specify version).
@@ -100,12 +106,16 @@ class ExampleApplicationTestCase(TestCase):
         assert app.snapshots is not None  # for mypy
         snapshots = list(app.snapshots.get(account_id))
         self.assertEqual(len(snapshots), 2)
-        self.assertEqual(snapshots[0].stream_position, Aggregate.INITIAL_VERSION + 1)
-        self.assertEqual(snapshots[1].stream_position, Aggregate.INITIAL_VERSION + 3)
+        self.assertEqual(
+            snapshots[0].stream_position, GenericAggregate.INITIAL_VERSION + 1
+        )
+        self.assertEqual(
+            snapshots[1].stream_position, GenericAggregate.INITIAL_VERSION + 3
+        )
 
         from_snapshot2 = app.repository.get(account_id, BankAccountWithPydantic)
         self.assertIsInstance(from_snapshot2, BankAccountWithPydantic)
-        self.assertEqual(from_snapshot2.version, Aggregate.INITIAL_VERSION + 3)
+        self.assertEqual(from_snapshot2.version, GenericAggregate.INITIAL_VERSION + 3)
         self.assertEqual(from_snapshot2.balance, Decimal("65.00"))
 
 
@@ -192,7 +202,7 @@ class ApplicationTestCase(TestCase):
         my_context_name = "MyBoundedContext"
 
         class MyAggregatesApplication2(
-            AggregatesApplication[ProcessRecorder, dataclasses.Decision]
+            AggregatesApplication[AbstractProcessRecorder, dataclasses.Decision]
         ):
             context_name = my_context_name
 
@@ -478,7 +488,9 @@ class ApplicationTestCase(TestCase):
         reconstructed.version = 101
         assert app.repository.cache is not None  # for mypy
         self.assertEqual(app.repository.cache.get(aggregate.id).version, 1)
-        cached = app.repository.get(aggregate.id, Aggregate, deepcopy_from_cache=False)
+        cached = app.repository.get(
+            aggregate.id, GenericAggregate, deepcopy_from_cache=False
+        )
         cached.version = 101
         self.assertEqual(app.repository.cache.get(aggregate.id).version, 101)
 

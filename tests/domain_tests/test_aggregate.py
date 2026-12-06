@@ -6,7 +6,7 @@ from eventsourcing.common import WorksWithDecisions
 from eventsourcing.decorator import event
 from eventsourcing.domain import (
     NIL_UUID,
-    Aggregate,
+    GenericAggregate,
     Streamed,
 )
 from eventsourcing.msgspec import Decision
@@ -59,7 +59,7 @@ class TestAggregate(TestCase):
 
         with self.assertRaises(TypeError) as cm:
 
-            class BadAggregate(Aggregate):  # type: ignore[type-arg]
+            class BadAggregate(GenericAggregate):  # type: ignore[type-arg]
                 @event(Initial)
                 def __init__(self) -> None:
                     pass
@@ -67,7 +67,7 @@ class TestAggregate(TestCase):
         self.assertIn("has no decision type argument", str(cm.exception))
 
         # This is okay
-        class GoodAggregate(Aggregate[dataclasses.Decision]):
+        class GoodAggregate(GenericAggregate[dataclasses.Decision]):
             @event(Initial)
             def __init__(self) -> None:
                 pass
@@ -80,7 +80,7 @@ class TestAggregate(TestCase):
 
         with self.assertRaises(TypeError) as cm:
 
-            class BadAggregate(Aggregate[pydantic.Decision]):
+            class BadAggregate(GenericAggregate[pydantic.Decision]):
                 @event(Initial)
                 def __init__(self) -> None:
                     pass
@@ -88,7 +88,7 @@ class TestAggregate(TestCase):
         self.assertIn("mismatches", str(cm.exception))
 
         # This is okay
-        class GoodAggregate(Aggregate[dataclasses.Decision]):
+        class GoodAggregate(GenericAggregate[dataclasses.Decision]):
             @event(Initial)
             def __init__(self) -> None:
                 pass
@@ -102,7 +102,7 @@ class TestAggregate(TestCase):
         class Something(dataclasses.Decision):
             a: str
 
-        class GoodAggregate(Aggregate[dataclasses.Decision]):
+        class GoodAggregate(GenericAggregate[dataclasses.Decision]):
             @event(Initial)
             def __init__(self) -> None:
                 self.a = ""
@@ -132,7 +132,7 @@ class TestAggregate(TestCase):
         class Next(dataclasses.Decision):
             b: int
 
-        class MyAggregate(Aggregate[dataclasses.Decision]):
+        class MyAggregate(GenericAggregate[dataclasses.Decision]):
             @event(Initial)
             def __init__(self, a: int):
                 self.a = a

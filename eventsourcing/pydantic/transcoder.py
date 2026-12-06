@@ -6,7 +6,7 @@ import eventsourcing.persistence.common
 from eventsourcing.pydantic.immutable import Decision
 
 
-class Transcoder(eventsourcing.persistence.common.Transcoder[Decision]):
+class Transcoder(eventsourcing.persistence.common.AbstractTranscoder[Decision]):
     @override
     def encode(self, decision: Decision) -> bytes:
         return decision.model_dump_json().encode()

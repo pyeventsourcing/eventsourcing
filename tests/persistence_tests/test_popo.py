@@ -6,9 +6,9 @@ from uuid import uuid4
 
 from eventsourcing.dataclasses import Transcoder
 from eventsourcing.persistence.streams import (
-    AggregateRecorder,
-    ApplicationRecorder,
-    ProcessRecorder,
+    AbstractAggregateRecorder,
+    AbstractApplicationRecorder,
+    AbstractProcessRecorder,
     StoredEvent,
     StreamEventMapper,
 )
@@ -30,12 +30,12 @@ from eventsourcing.timestamp import datetime_now_with_tzinfo
 from eventsourcing.utils import Environment, get_topic
 
 if TYPE_CHECKING:
-    from eventsourcing.persistence.common import TrackingRecorder
+    from eventsourcing.persistence.common import AbstractTrackingRecorder
 
 
 class TestPOPOAggregateRecorder(AggregateRecorderTestCase):
     @override
-    def create_recorder(self) -> AggregateRecorder:
+    def create_recorder(self) -> AbstractAggregateRecorder:
         return POPOAggregateRecorder()
 
 
@@ -151,7 +151,7 @@ class TestPOPOApplicationRecorder(ApplicationRecorderTestCase[POPOApplicationRec
 
 class TestPOPOTrackingRecorder(TrackingRecorderTestCase):
     @override
-    def create_recorder(self) -> TrackingRecorder:
+    def create_recorder(self) -> AbstractTrackingRecorder:
         return POPOTrackingRecorder()
 
     @override
@@ -165,7 +165,7 @@ class TestPOPOTrackingRecorder(TrackingRecorderTestCase):
 
 class TestPOPOProcessRecorder(ProcessRecorderTestCase):
     @override
-    def create_recorder(self) -> ProcessRecorder:
+    def create_recorder(self) -> AbstractProcessRecorder:
         return POPOProcessRecorder()
 
     @override
@@ -187,15 +187,15 @@ class TestPOPOInfrastructureFactory(InfrastructureFactoryTestCase[POPOFactory]):
         return POPOFactory
 
     @override
-    def expected_aggregate_recorder_class(self) -> type[AggregateRecorder]:
+    def expected_aggregate_recorder_class(self) -> type[AbstractAggregateRecorder]:
         return POPOAggregateRecorder
 
     @override
-    def expected_application_recorder_class(self) -> type[ApplicationRecorder]:
+    def expected_application_recorder_class(self) -> type[AbstractApplicationRecorder]:
         return POPOApplicationRecorder
 
     @override
-    def expected_tracking_recorder_class(self) -> type[TrackingRecorder]:
+    def expected_tracking_recorder_class(self) -> type[AbstractTrackingRecorder]:
         return POPOTrackingRecorder
 
     class POPOApplicationRecorderSubclass(POPOApplicationRecorder):
@@ -208,19 +208,19 @@ class TestPOPOInfrastructureFactory(InfrastructureFactoryTestCase[POPOFactory]):
         pass
 
     @override
-    def application_recorder_subclass(self) -> type[ApplicationRecorder]:
+    def application_recorder_subclass(self) -> type[AbstractApplicationRecorder]:
         return self.POPOApplicationRecorderSubclass
 
     @override
-    def tracking_recorder_subclass(self) -> type[TrackingRecorder]:
+    def tracking_recorder_subclass(self) -> type[AbstractTrackingRecorder]:
         return self.POPOTrackingRecorderSubclass
 
     @override
-    def process_recorder_subclass(self) -> type[ProcessRecorder]:
+    def process_recorder_subclass(self) -> type[AbstractProcessRecorder]:
         return self.POPOProcessRecorderSubclass
 
     @override
-    def expected_process_recorder_class(self) -> type[ProcessRecorder]:
+    def expected_process_recorder_class(self) -> type[AbstractProcessRecorder]:
         return POPOProcessRecorder
 
 

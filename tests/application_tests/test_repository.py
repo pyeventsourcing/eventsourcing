@@ -19,7 +19,7 @@ from eventsourcing.sqlite import SQLiteAggregateRecorder, SQLiteDatastore
 from eventsourcing.tests.bank_account_with_pydantic import (
     BankAccountWithPydantic,
 )
-from eventsourcing.types import StateMutatorProtocol
+from eventsourcing.types import MutatorProtocol
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -218,7 +218,7 @@ class TestRepository(TestCase):
                 initial = BankAccountWithPydantic.__new__(BankAccountWithPydantic)
 
             def evolve(state: Any, event: StreamedProtocol[Any]) -> Any:
-                return cast(StateMutatorProtocol, event).mutate(state)
+                return cast(MutatorProtocol, event).mutate(state)
 
             return reduce(
                 evolve,
