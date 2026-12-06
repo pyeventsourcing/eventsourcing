@@ -28,6 +28,7 @@ Version 9.5.9 (released 6 Dec 2026)
 -----------------------------------
 
 * Fixed aggregates declared with class annotations on Python 3.14 (@aliasser on GitHub, issue #314, PR #315).
+* Also fixed some typos (@jeanluyac-sketch on GitHub, PR #316).
 
 Version 9.5.8 (released 2 Dec 2026)
 -----------------------------------
