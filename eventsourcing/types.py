@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 if TYPE_CHECKING:
     from uuid import UUID
 
-    from eventsourcing.domain import Selector, Streamed
+    from eventsourcing.domain import Streamed
 
 
 @runtime_checkable

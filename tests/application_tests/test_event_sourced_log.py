@@ -38,7 +38,7 @@ class TestEventSourcedLog(TestCase):
         )
 
         log = EventSourcedLog(
-            events=event_store,
+            event_store=event_store,
             stream_id=str(uuid5(NAMESPACE_URL, "/aggregates")),
             event_cls=LoggedID,
         )
@@ -103,7 +103,7 @@ class TestEventSourcedLog(TestCase):
             ):
                 super().__init__(env=env, context_name=context_name)
                 self.aggregate_log = EventSourcedLog(
-                    events=self.events,
+                    event_store=self.events,
                     stream_id=str(uuid5(NAMESPACE_URL, "/aggregates")),
                     event_cls=LoggedID,
                 )
@@ -173,7 +173,7 @@ class TestEventSourcedLog(TestCase):
                 return self._trigger_decision(logged_cls=AccountDebited)
 
         transaction_log = TransactionLog(
-            events=event_store,
+            event_store=event_store,
             stream_id=str(uuid5(NAMESPACE_URL, "/aggregates")),
             event_cls=TransactionLogEvent,
         )

@@ -531,13 +531,13 @@ class EventSourcedLog[TDecision, SDecision]:
 
     def __init__(
         self,
-        events: EventStore[TDecision],
+        event_store: EventStore[TDecision],
         stream_id: str,
         event_cls: type[SDecision],
     ):
         # TODO: Change `EventStore` to subclass WorksWithDecisions, then
         #  assert that event_cls is a subclass of its decision class.
-        self.events = events
+        self.event_store = event_store
         self.stream_id = stream_id
         self.event_cls = event_cls
 
@@ -600,7 +600,7 @@ class EventSourcedLog[TDecision, SDecision]:
         """
         return cast(
             Iterator[StreamedProtocol[SDecision]],
-            self.events.get(
+            self.event_store.get(
                 stream_id=self.stream_id,
                 gt=gt,
                 lte=lte,

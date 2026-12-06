@@ -1172,15 +1172,15 @@ class GenericDcbApplication[TDecision](
 
 
 class DcbRepository[TDecision]:
-    def __init__(self, eventstore: DcbEventStore[TDecision]):
-        self.eventstore = eventstore
+    def __init__(self, event_store: DcbEventStore[TDecision]):
+        self.event_store = event_store
 
     def save(
         self,
         p: GenericPerspective[TDecision] | None,
         tracking: TrackingInfo | None = None,
     ) -> int:
-        return self.eventstore.append(
+        return self.event_store.append(
             events=() if p is None else p.collect_new_envelopes(),
             cb=None if p is None else p.consistency_boundary(),
             after=None if p is None else p.last_known_position,
@@ -1191,7 +1191,7 @@ class DcbRepository[TDecision]:
         self, enduring_object_id: str, enduring_object_cls: type[TState]
     ) -> TState:
         cb = [Selector(tags=[enduring_object_id])]
-        events = self.eventstore.read(*cb)
+        events = self.event_store.read(*cb)
         new_obj: TState = enduring_object_cls.__new__(enduring_object_cls)
         new_obj.id = enduring_object_id
         count_events = 0
@@ -1222,7 +1222,7 @@ class DcbRepository[TDecision]:
             new_obj.id = obj_id
             objs[obj_id] = new_obj
         event_counts: dict[str, int] = defaultdict(int)
-        read_response = self.eventstore.read(cb)
+        read_response = self.event_store.read(cb)
         for event in read_response:
             assert isinstance(event, MutatorProtocol)
             for tag in event.tags:
@@ -1257,7 +1257,7 @@ class DcbRepository[TDecision]:
         return group
 
     def advance[TState: GenericPerspective[Any]](self, p: TState) -> TState:
-        read_response = self.eventstore.read(
+        read_response = self.event_store.read(
             cb=p.consistency_boundary(),
             after=p.last_known_position,
         )

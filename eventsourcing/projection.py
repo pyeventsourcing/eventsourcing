@@ -99,20 +99,20 @@ class ReadModelPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any], TReadModel](
 
 
 class TrackingReadModelPolicy[
-    TUpstreamPolicy: EnvelopeProtocol[Any],
+    TUpstreamEnvelope: EnvelopeProtocol[Any],
     TReadModel: AbstractTrackingRecorder,
-](ReadModelPolicy[TUpstreamPolicy, TReadModel], ABC):
+](ReadModelPolicy[TUpstreamEnvelope, TReadModel], ABC):
     @classmethod
     def construct(
         cls,
         read_model_class: type[TReadModel],
         env: EnvType | None = None,
-        name: str = "",
+        context_name: str = "",
     ) -> Self:
         # Construct an infrastructure factory for constructing the read model.
         factory = StreamsInfrastructureFactory[TReadModel].construct(
             environment=Environment.with_os_environ(
-                name=name or cls.default_context_name,
+                name=context_name or cls.default_context_name,
                 env=env,
             )
         )
