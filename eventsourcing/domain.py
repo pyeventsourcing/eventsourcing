@@ -5,6 +5,7 @@ import dataclasses
 import importlib
 import inspect
 import os
+import sys
 from abc import ABCMeta
 from collections import defaultdict
 from collections.abc import Callable
@@ -1026,6 +1027,25 @@ def _raise_missing_names_type_error(missing_names: list[str], msg: str) -> None:
     raise TypeError(msg)
 
 
+if sys.version_info >= (3, 14):  # pragma: no cover
+    import annotationlib
+
+    def _get_class_annotations(cls: type) -> dict[str, Any]:
+        # Since Python 3.14 (PEP 649 and PEP 749), class annotations are
+        # evaluated lazily, and are not in the class __dict__ unless
+        # "from __future__ import annotations" is used. This gets only the
+        # class's own annotations, and FORWARDREF format avoids NameError
+        # for names that aren't defined yet.
+        return dict(
+            annotationlib.get_annotations(cls, format=annotationlib.Format.FORWARDREF)
+        )
+
+else:  # pragma: no cover
+
+    def _get_class_annotations(cls: type) -> dict[str, Any]:
+        return cls.__dict__.get("__annotations__", {})  # noqa: RUF063
+
+
 _annotations_mention_id: set[type[BaseAggregate[Any]]] = set()
 _init_mentions_id: set[type[BaseAggregate[Any]]] = set()
 _create_id_param_names: dict[type[BaseAggregate[Any]], list[str]] = defaultdict(list)
@@ -1316,12 +1336,17 @@ class BaseAggregate(Generic[TAggregateID], metaclass=MetaAggregate):
             raise ProgrammingError(msg)
 
         # Get the class annotations.
-        class_annotations = cls.__dict__.get("__annotations__", {})  # noqa: RUF063
+        class_annotations = _get_class_annotations(cls)
         try:
             class_annotations.pop("id")
             _annotations_mention_id.add(cls)
         except KeyError:
             pass
+        else:
+            # Set the annotations without 'id' on the class, so that the
+            # dataclass doesn't see 'id' when the annotations were not
+            # taken from the class __dict__ (Python 3.14 and later).
+            cls.__annotations__ = class_annotations
 
         if "id" in cls.__dict__:
             msg = f"Setting attribute 'id' on class '{cls.__name__}' is not allowed"
