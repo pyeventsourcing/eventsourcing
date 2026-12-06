@@ -5,6 +5,7 @@ from typing import override
 from unittest import TestCase
 from uuid import uuid4
 
+from eventsourcing.common import Environment
 from eventsourcing.errors import IntegrityError, ProgrammingError
 from eventsourcing.persistence.dcb import (
     DcbAppendCondition,
@@ -20,7 +21,6 @@ from eventsourcing.postgres.dcb import (
 )
 from eventsourcing.tests.dcb import DcbRecorderTestCase
 from eventsourcing.tests.postgres_utils import drop_tables
-from eventsourcing.utils import Environment
 from tests.dcb_tests.test_dcb import DcbConcurrentAppendTestCase, WithPostgres
 
 

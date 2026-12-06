@@ -477,19 +477,17 @@ class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
         }
 
         # Format and extend SQL create statements.
-        self.sql_create_statements.extend(
-            [
-                self._format(DB_TYPE_DCB_EVENT),
-                self._format(DB_TYPE_DCB_QUERY_ITEM),
-                self._format(DB_TABLE_DCB_EVENTS),
-                self._format(DB_INDEX_UNIQUE_ID_COVER_TYPE),
-                self._format(DB_INDEX_TYPE_ID),
-                self._format(DB_TABLE_DCB_TAGS),
-                self._format(DB_INDEX_TAG_EVENT_ID),
-                self._format(DB_FUNCTION_UNCONDITIONAL_APPEND),
-                self._format(DB_FUNCTION_CONDITIONAL_APPEND),
-            ]
-        )
+        self.sql_create_statements.extend([
+            self._format(DB_TYPE_DCB_EVENT),
+            self._format(DB_TYPE_DCB_QUERY_ITEM),
+            self._format(DB_TABLE_DCB_EVENTS),
+            self._format(DB_INDEX_UNIQUE_ID_COVER_TYPE),
+            self._format(DB_INDEX_TYPE_ID),
+            self._format(DB_TABLE_DCB_TAGS),
+            self._format(DB_INDEX_TAG_EVENT_ID),
+            self._format(DB_FUNCTION_UNCONDITIONAL_APPEND),
+            self._format(DB_FUNCTION_CONDITIONAL_APPEND),
+        ])
 
         # Format directional read SQL statements (separate plans for ASC / DESC).
         self.sql_select_all_asc = self._format_directional(

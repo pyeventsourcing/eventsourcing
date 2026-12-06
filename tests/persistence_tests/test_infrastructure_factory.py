@@ -2,6 +2,7 @@ from typing import TYPE_CHECKING, Any
 from unittest.case import TestCase
 
 import eventsourcing.popo
+from eventsourcing.common import Environment
 from eventsourcing.dataclasses.legacy import LegacyJSONTranscoder
 from eventsourcing.errors import InfrastructureFactoryError, ProgrammingError
 from eventsourcing.persistence.streams import (
@@ -10,7 +11,7 @@ from eventsourcing.persistence.streams import (
     InfrastructureFactory,
     StreamEventMapper,
 )
-from eventsourcing.utils import Environment, get_topic
+from eventsourcing.utils import get_topic
 
 if TYPE_CHECKING:
     from eventsourcing.dataclasses import Decision

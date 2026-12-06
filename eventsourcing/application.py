@@ -17,7 +17,7 @@ from typing import (
     override,
 )
 
-from eventsourcing.common import WorksWithDecisions
+from eventsourcing.common import ClosingContextManager, Environment, WorksWithDecisions
 from eventsourcing.domain import (
     NIL_UUID_STR,
     GenericCommandSlice,
@@ -30,12 +30,15 @@ from eventsourcing.domain import (
     Tagged,
     evolve_aggregate,
 )
-from eventsourcing.errors import EventSourcingError, ProgrammingError
+from eventsourcing.errors import (
+    EventSourcingError,
+    MapperDeserialisationError,
+    ProgrammingError,
+)
 from eventsourcing.metadata import null_metadata_in_context
 from eventsourcing.persistence.common import (
     AbstractTrackingRecorder,
     AbstractTranscoder,
-    ClosingContextManager,
     TrackingInfo,
 )
 from eventsourcing.persistence.dcb import (
@@ -68,7 +71,6 @@ from eventsourcing.types import (
     StreamedProtocol,
 )
 from eventsourcing.utils import (
-    Environment,
     EnvType,
     strtobool,
 )
@@ -759,7 +761,7 @@ class AggregatesApplicationSubscription[TDecision](
         self.subscription.stop()
 
 
-class AggregatesApplication[
+class GenericAggregatesApplication[
     TRecorder: AbstractProcessRecorder,
     TDecision,
 ](
@@ -1087,7 +1089,14 @@ class DcbApplicationSubscription[
         sequenced = next(self.subscription)
         tracking = TrackingInfo(self.context_name, sequenced.position)
         with null_metadata_in_context():
-            event = self.mapper.to_tagged_event(sequenced.event)
+            try:
+                event = self.mapper.to_tagged_event(sequenced.event)
+            except Exception as e:
+                msg = (
+                    f"Failed to deserialise sequenced event"
+                    f" at position {sequenced.position}"
+                )
+                raise MapperDeserialisationError(msg) from e
         return event, tracking
 
     @override
@@ -1111,7 +1120,7 @@ class BasicDcbApplication(
             self.factory.close()
 
 
-class DcbApplication[TDecision](
+class GenericDcbApplication[TDecision](
     BasicDcbApplication,
     SupportsTranscoding[TDecision],
     SupportsApplicationSubscriptions[

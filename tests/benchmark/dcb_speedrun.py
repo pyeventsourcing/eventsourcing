@@ -9,7 +9,10 @@ from typing import TYPE_CHECKING, Any, cast
 from eventsourcing_umadb.recorders import UmaDBRecorder
 from psycopg.sql import SQL, Identifier
 
-from eventsourcing.application import AggregatesApplication, DcbApplication
+from eventsourcing.application import (
+    GenericAggregatesApplication,
+    GenericDcbApplication,
+)
 from eventsourcing.errors import ProgrammingError
 from eventsourcing.popo import POPOApplicationRecorder, POPODcbRecorder
 from eventsourcing.postgres import PostgresDatastore
@@ -355,9 +358,9 @@ if __name__ == "__main__":
     # print(f"Reporting interval: every {reporting_interval} iterations...")
     # print()
 
-    with cast(type[AggregatesApplication[Any, Any] | DcbApplication[Any]], cls)(
-        env=env
-    ) as app_:
+    with cast(
+        type[GenericAggregatesApplication[Any, Any] | GenericDcbApplication[Any]], cls
+    )(env=env) as app_:
 
         app = cast(EnrolmentInterface, app_)
 

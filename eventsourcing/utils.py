@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import importlib
-import os
 import re
 from collections.abc import Callable, Iterator, Mapping
 from functools import wraps
@@ -18,7 +17,6 @@ from typing import (
     get_args,
     get_origin,
     overload,
-    override,
 )
 
 from typing_extensions import TypeVar
@@ -250,50 +248,6 @@ def get_method_name(
 
 
 EnvType = Mapping[str, str]
-
-
-class Environment(dict[str, str]):
-    def __init__(self, name: str = "", env: EnvType | None = None):
-        super().__init__(env or {})
-        self.name = name
-
-    @staticmethod
-    def with_os_environ(name: str, env: EnvType | None = None) -> Environment:
-        """
-        Constructs a named environment, giving precedence to given env over os.environ.
-        """
-        _env: dict[str, str] = {}
-        _env.update(os.environ)
-        if env is not None:
-            _env.update(env)
-        return Environment(name, _env)
-
-    @overload
-    def get(self, key: str, default: None = None, /) -> str | None:
-        """Overload 1: No default provided, or explicitly None"""
-
-    @overload
-    def get(self, key: str, default: str, /) -> str:
-        """Overload 2: Default is explicitly a string"""
-
-    @overload
-    def get[T](self, key: str, default: T, /) -> str | T:
-        """# Overload 3: Default is some other type (PEP 695 syntax)"""
-
-    @override
-    def get[T](self, key: str, default: str | T | None = None, /) -> str | T | None:
-        for _key in self.create_keys(key):
-            value = super().get(_key, None)
-            if value is not None:
-                return value
-        return default
-
-    def create_keys(self, key: str) -> list[str]:
-        keys = []
-        if self.name:
-            keys.append(self.name.upper() + "_" + key)
-        keys.append(key)
-        return keys
 
 
 def resolve_multi_generic_target(

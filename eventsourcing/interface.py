@@ -6,7 +6,11 @@ from base64 import b64decode, b64encode
 from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
 
-from eventsourcing.application import AggregatesApplication, NotificationLog, Section
+from eventsourcing.application import (
+    GenericAggregatesApplication,
+    NotificationLog,
+    Section,
+)
 from eventsourcing.persistence.streams import Notification
 
 if TYPE_CHECKING:
@@ -39,7 +43,7 @@ class NotificationLogInterface(ABC):
 
 
 class NotificationLogJSONService[
-    TAggregatesApplication: AggregatesApplication[Any, Any]
+    TAggregatesApplication: GenericAggregatesApplication[Any, Any]
 ](NotificationLogInterface):
     """Presents serialised sections of a notification log."""
 
@@ -53,26 +57,24 @@ class NotificationLogJSONService[
         from a notification log.
         """
         section = self.app.notification_log[section_id]
-        return json.dumps(
-            {
-                "id": section.id,
-                "next_id": section.next_id,
-                "items": [
-                    {
-                        "id": item.id,
-                        "stream_id": (
-                            item.stream_id.hex
-                            if isinstance(item.stream_id, UUID)
-                            else item.stream_id
-                        ),
-                        "stream_position": item.stream_position,
-                        "topic": item.topic,
-                        "state": b64encode(item.state).decode("utf8"),
-                    }
-                    for item in section.items
-                ],
-            }
-        )
+        return json.dumps({
+            "id": section.id,
+            "next_id": section.next_id,
+            "items": [
+                {
+                    "id": item.id,
+                    "stream_id": (
+                        item.stream_id.hex
+                        if isinstance(item.stream_id, UUID)
+                        else item.stream_id
+                    ),
+                    "stream_position": item.stream_position,
+                    "topic": item.topic,
+                    "state": b64encode(item.state).decode("utf8"),
+                }
+                for item in section.items
+            ],
+        })
 
     @override
     def get_notifications(
@@ -89,22 +91,20 @@ class NotificationLogJSONService[
             topics=topics,
             inclusive_of_start=inclusive_of_start,
         )
-        return json.dumps(
-            [
-                {
-                    "id": notification.id,
-                    "stream_id": (
-                        notification.stream_id.hex
-                        if isinstance(notification.stream_id, UUID)
-                        else notification.stream_id
-                    ),
-                    "stream_position": notification.stream_position,
-                    "topic": notification.topic,
-                    "state": b64encode(notification.state).decode("utf8"),
-                }
-                for notification in notifications
-            ]
-        )
+        return json.dumps([
+            {
+                "id": notification.id,
+                "stream_id": (
+                    notification.stream_id.hex
+                    if isinstance(notification.stream_id, UUID)
+                    else notification.stream_id
+                ),
+                "stream_position": notification.stream_position,
+                "topic": notification.topic,
+                "state": b64encode(notification.state).decode("utf8"),
+            }
+            for notification in notifications
+        ])
 
 
 class NotificationLogJSONClient(NotificationLog):

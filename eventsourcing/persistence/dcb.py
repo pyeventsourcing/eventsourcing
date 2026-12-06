@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Self, override
 
 from eventsourcing.domain import Tagged
-from eventsourcing.errors import ProgrammingError
+from eventsourcing.errors import MapperDeserialisationError, ProgrammingError
 from eventsourcing.metadata import null_metadata_in_context
 from eventsourcing.persistence.common import (
     AbstractTrackingRecorder,
@@ -16,11 +16,12 @@ from eventsourcing.persistence.common import (
     ShutDown,
 )
 from eventsourcing.types import SelectorProtocol, TaggedProtocol
-from eventsourcing.utils import Environment, get_topic, resolve_topic
+from eventsourcing.utils import get_topic, resolve_topic
 
 if TYPE_CHECKING:
     from uuid import UUID
 
+    from eventsourcing.common import Environment
     from eventsourcing.persistence.common import (
         AbstractCipher,
         AbstractCompressor,
@@ -326,9 +327,16 @@ class DcbEventStoreReadResponse[TDecision](Iterator[TaggedProtocol[TDecision]]):
 
     @override
     def __next__(self) -> TaggedProtocol[TDecision]:
-        dcb_sequenced_event = self._dcb_read_response.__next__()
+        sequenced = self._dcb_read_response.__next__()
         with null_metadata_in_context():
-            return self._mapper.to_tagged_event(dcb_sequenced_event.event)
+            try:
+                return self._mapper.to_tagged_event(sequenced.event)
+            except Exception as e:
+                msg = (
+                    f"Failed to deserialise sequenced event"
+                    f" at position {sequenced.position}"
+                )
+                raise MapperDeserialisationError(msg) from e
 
 
 class NotFoundError(Exception):

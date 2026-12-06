@@ -10,17 +10,16 @@ from warnings import warn
 
 from eventsourcing.application import (
     AbstractApplicationSubscription,
-    AggregatesApplication,
-    DcbApplication,
+    GenericAggregatesApplication,
+    GenericDcbApplication,
     ProcessingEvent,
     SupportsApplicationSubscriptions,
 )
+from eventsourcing.common import ClosingContextManager, Environment
 from eventsourcing.errors import EventProcessorStoppedError, WaitInterruptedError
 from eventsourcing.metadata import put_metadata_in_context
-from eventsourcing.persistence.common import ClosingContextManager
 from eventsourcing.persistence.streams import InfrastructureFactory
 from eventsourcing.types import EnvelopeProtocol
-from eventsourcing.utils import Environment, EnvType
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -30,6 +29,7 @@ if TYPE_CHECKING:
         AbstractTrackingRecorder,
         TrackingInfo,
     )
+    from eventsourcing.utils import EnvType
 
 
 class EventProcessingPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
@@ -158,7 +158,7 @@ class TrackingReadModelPolicy[
 class DcbReadModelPolicy[
     TUpstreamEnvelope: EnvelopeProtocol[Any],
     TDecision,
-    TApplication: DcbApplication[Any],
+    TApplication: GenericDcbApplication[Any],
 ](ReadModelPolicy[TUpstreamEnvelope, TApplication]):
     application_class: type[TApplication] | None = None
 
@@ -236,7 +236,7 @@ class DcbReadModelPolicy[
 class AggregatesReadModelPolicy[
     TUpstreamEnvelope: EnvelopeProtocol[Any],
     TDownstreamDecision,
-    TApplication: AggregatesApplication[Any, Any],
+    TApplication: GenericAggregatesApplication[Any, Any],
 ](ReadModelPolicy[TUpstreamEnvelope, TApplication]):
     application_class: type[TApplication] | None = None
 
@@ -300,7 +300,7 @@ class AggregatesReadModelPolicy[
 
         After the policy method returns, the processing event object
         will be recorded by calling
-        :py:func:`~eventsourcing.application.AggregatesApplication.save`.
+        :py:func:`~eventsourcing.application.GenericAggregatesApplication.save`.
         """
         processing_event = ProcessingEvent[TDownstreamDecision](tracking=tracking)
         self.policy(envelope, processing_event)
@@ -317,8 +317,8 @@ class AggregatesReadModelPolicy[
         implemented by event processing applications. When
         processing the given domain event, event processing
         applications must use the :func:`~ProcessingEvent.collect_new_envelopes`
-        method of the given :py:class:`~ProcessingEvent` object (not
-        the application's :func:`~eventsourcing.application.AggregatesApplication.save`
+        method of the given :py:class:`~ProcessingEvent` object (not the application's
+        :func:`~eventsourcing.application.GenericAggregatesApplication.save`
         method) so that the new domain events will be recorded atomically
         and uniquely with tracking information about the position of the processed
         event in its application sequence.

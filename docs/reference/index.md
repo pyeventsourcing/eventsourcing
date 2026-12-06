@@ -5,10 +5,20 @@ API reference for `eventsourcing`, organized from core domain abstractions out t
 ```{toctree}
 :maxdepth: 2
 
+common
+persistence/index
+popo
+postgres
+sqlite
+umadb
 domain
-serialization
 applications
+pydantic
+msgspec
+dataclasses
+security
 projections
-persistence
-configuration
+utilities
+testing
+errors
 ```

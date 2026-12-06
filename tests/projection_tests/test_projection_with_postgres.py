@@ -10,6 +10,7 @@ from uuid import uuid4
 from psycopg.sql import SQL, Identifier
 from sphinx import TYPE_CHECKING
 
+from eventsourcing.common import Environment
 from eventsourcing.errors import OperationalError
 from eventsourcing.msgspec import AggregatesApplication
 from eventsourcing.persistence.streams import InfrastructureFactory
@@ -32,7 +33,6 @@ from eventsourcing.tests.projection import (
     StudentNameChanged,
     StudentRegistered,
 )
-from eventsourcing.utils import Environment
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping

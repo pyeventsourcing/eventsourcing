@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from unittest import TestCase
 
-from eventsourcing.application import AggregatesApplication
+from eventsourcing.application import GenericAggregatesApplication
 from examples.dcb_enrolment.interface import (
     AlreadyJoinedError,
     CourseNotFoundError,
@@ -17,7 +17,7 @@ class EnrolmentTestCase(TestCase):
     def assert_implementation(self, app: EnrolmentInterface) -> None:
         # Register courses.
         position0, dcb = app.register_course("Dynamic Consistency Boundaries", places=5)
-        is_aggregates = isinstance(app, AggregatesApplication)
+        is_aggregates = isinstance(app, GenericAggregatesApplication)
         position, maths = app.register_course("Maths", places=5)
         self.assertEqual(position, position0 + 1)
         position, biology = app.register_course("Biology", places=5)

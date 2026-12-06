@@ -36,7 +36,7 @@ class BookingApplication(AggregatesApplication):
         from_location = (cargo.last_known_location or cargo.origin).value
         to_location = cargo.destination.value
         try:
-            possible_routes = REGISTERED_ROUTES[(from_location, to_location)]
+            possible_routes = REGISTERED_ROUTES[from_location, to_location]
         except KeyError:
             msg = f"Can't find routes from {from_location} to {to_location}"
             raise ValueError(msg) from None

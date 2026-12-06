@@ -2,7 +2,7 @@ from unittest import TestCase
 
 import eventsourcing.cipher as pycryptodome
 from eventsourcing import cryptography
-from eventsourcing.utils import Environment
+from eventsourcing.common import Environment
 
 
 class TestAesCipherInteroperability(TestCase):

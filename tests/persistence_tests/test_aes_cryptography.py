@@ -1,8 +1,8 @@
 from base64 import b64encode
 from unittest.case import TestCase
 
+from eventsourcing.common import Environment
 from eventsourcing.cryptography import AESCipher
-from eventsourcing.utils import Environment
 
 
 class TestAESCipher(TestCase):

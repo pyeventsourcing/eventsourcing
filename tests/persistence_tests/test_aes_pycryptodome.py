@@ -2,7 +2,7 @@ from base64 import b64encode
 from unittest.case import TestCase
 
 from eventsourcing.cipher import AESCipher
-from eventsourcing.utils import Environment
+from eventsourcing.common import Environment
 
 
 class TestAESCipher(TestCase):

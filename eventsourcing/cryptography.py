@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from eventsourcing.persistence.common import AbstractCipher
 
 if TYPE_CHECKING:
-    from eventsourcing.utils import Environment
+    from eventsourcing.common import Environment
 
 
 class AESCipher(AbstractCipher):

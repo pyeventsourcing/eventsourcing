@@ -4,6 +4,7 @@ from concurrent.futures.thread import ThreadPoolExecutor
 from typing import TYPE_CHECKING, override
 from uuid import uuid4
 
+from eventsourcing.common import Environment
 from eventsourcing.dataclasses import Transcoder
 from eventsourcing.persistence.streams import (
     AbstractAggregateRecorder,
@@ -27,7 +28,7 @@ from eventsourcing.tests.persistence import (
     TrackingRecorderTestCase,
 )
 from eventsourcing.timestamp import datetime_now_with_tzinfo
-from eventsourcing.utils import Environment, get_topic
+from eventsourcing.utils import get_topic
 
 if TYPE_CHECKING:
     from eventsourcing.persistence.common import AbstractTrackingRecorder

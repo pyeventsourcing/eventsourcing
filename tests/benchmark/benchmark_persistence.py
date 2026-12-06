@@ -5,12 +5,13 @@ from uuid import uuid4
 
 import pytest
 
+from eventsourcing.common import Environment
 from eventsourcing.decorator import event, triggers
 from eventsourcing.persistence.streams import InfrastructureFactory, StoredEvent
 from eventsourcing.postgres.streams import PostgresApplicationRecorder
 from eventsourcing.pydantic import Aggregate, AggregatesApplication
 from eventsourcing.tests.postgres_utils import drop_tables
-from eventsourcing.utils import Environment, clear_topic_cache
+from eventsourcing.utils import clear_topic_cache
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

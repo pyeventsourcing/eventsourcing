@@ -3,6 +3,7 @@ from unittest.case import TestCase
 from uuid import uuid4
 
 from eventsourcing.cipher import AESCipher
+from eventsourcing.common import Environment
 from eventsourcing.compressor import ZlibCompressor
 from eventsourcing.dataclasses import Decision
 from eventsourcing.dataclasses.legacy import (
@@ -18,7 +19,7 @@ from eventsourcing.errors import (
 )
 from eventsourcing.persistence.streams import StreamEventMapper
 from eventsourcing.tests.bank_account_with_dataclasses import BankAccountWithDataclasses
-from eventsourcing.utils import Environment, get_topic
+from eventsourcing.utils import get_topic
 
 
 class TestDataclassMapper(TestCase):

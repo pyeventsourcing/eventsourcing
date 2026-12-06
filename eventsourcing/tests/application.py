@@ -10,7 +10,10 @@ from unittest import TestCase
 from uuid import uuid4
 
 from eventsourcing import dataclasses, pydantic
-from eventsourcing.application import AggregateNotFoundError, AggregatesApplication
+from eventsourcing.application import (
+    AggregateNotFoundError,
+    GenericAggregatesApplication,
+)
 from eventsourcing.dataclasses.legacy import Transcoding
 from eventsourcing.decorator import triggers
 from eventsourcing.domain import GenericAggregate
@@ -190,7 +193,7 @@ class ApplicationTestCase(TestCase):
         }
 
     def test_context_name(self) -> None:
-        self.assertEqual(AggregatesApplication.context_name, "Application")
+        self.assertEqual(GenericAggregatesApplication.context_name, "Application")
 
         class MyAggregatesApplication1(dataclasses.AggregatesApplication):
             pass
@@ -202,7 +205,7 @@ class ApplicationTestCase(TestCase):
         my_context_name = "MyBoundedContext"
 
         class MyAggregatesApplication2(
-            AggregatesApplication[AbstractProcessRecorder, dataclasses.Decision]
+            GenericAggregatesApplication[AbstractProcessRecorder, dataclasses.Decision]
         ):
             context_name = my_context_name
 
@@ -232,7 +235,7 @@ class ApplicationTestCase(TestCase):
 
         # Check exceptions.
         with self.assertRaises(InfrastructureFactoryError) as cm:
-            AggregatesApplication(
+            GenericAggregatesApplication(
                 env={"PERSISTENCE_MODULE": "eventsourcing.application"}
             )
         self.assertIn(
@@ -242,7 +245,7 @@ class ApplicationTestCase(TestCase):
         )
 
         with self.assertRaises(InfrastructureFactoryError) as cm:
-            AggregatesApplication(
+            GenericAggregatesApplication(
                 env={"PERSISTENCE_MODULE": "eventsourcing.application:Application"}
             )
         self.assertIn(

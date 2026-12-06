@@ -18,7 +18,9 @@ class WithTranscoder(eventsourcing.application.SupportsTranscoding[Decision]):
 
 class AggregatesApplication(
     WithTranscoder,
-    eventsourcing.application.AggregatesApplication[AbstractProcessRecorder, Decision],
+    eventsourcing.application.GenericAggregatesApplication[
+        AbstractProcessRecorder, Decision
+    ],
 ):
     pass
 
@@ -33,7 +35,7 @@ class AggregatesReadModelPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
 
 
 class DcbApplication(
-    WithTranscoder, eventsourcing.application.DcbApplication[Decision]
+    WithTranscoder, eventsourcing.application.GenericDcbApplication[Decision]
 ):
     pass
 

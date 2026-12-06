@@ -1,8 +1,8 @@
-# Projections & Systems
+# Projections
 
-Event-processing policies, read models and event processors (`eventsourcing.projection`).
+Event-processing policies, and event processors.
 
-## Policies & Event Processors (`eventsourcing.projection`)
+## Policies
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.projection.EventProcessingPolicy
@@ -14,6 +14,10 @@ Event-processing policies, read models and event processors (`eventsourcing.proj
 .. autoclass:: eventsourcing.projection.DcbReadModelPolicy
 
 .. autoclass:: eventsourcing.projection.AggregatesReadModelPolicy
+```
 
+```{eval-rst}
 .. autoclass:: eventsourcing.projection.EventProcessor
 ```
+
+## Event Processors

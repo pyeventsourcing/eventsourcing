@@ -1,5 +1,3 @@
-import re
-from typing import get_origin, TypeAliasType, get_args
 from sphinx import addnodes
 import os
 import sys
@@ -140,7 +138,7 @@ autodoc_default_options = {
     "members": True,
     "member-order": "bysource",
     "show-inheritance": True,
-    "undoc-members": False,
+    "undoc-members": True,
 }
 
 autodoc_member_order = "bysource"

@@ -17,6 +17,7 @@ from typing_extensions import TypeVar
 
 from eventsourcing import dataclasses, msgspec
 from eventsourcing.cipher import AESCipher
+from eventsourcing.common import Environment
 from eventsourcing.compressor import ZlibCompressor
 from eventsourcing.dataclasses.legacy import Transcoding
 from eventsourcing.domain import (
@@ -43,7 +44,7 @@ from eventsourcing.persistence.streams import (
     StreamEventMapper,
 )
 from eventsourcing.timestamp import datetime_now_with_tzinfo
-from eventsourcing.utils import Environment, get_topic
+from eventsourcing.utils import get_topic
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence

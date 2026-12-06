@@ -3,7 +3,7 @@
 A library for event sourcing in Python.
 
 ```{toctree}
-:maxdepth: 3
+:maxdepth: 2
 :caption: Contents
 
 tutorials/index

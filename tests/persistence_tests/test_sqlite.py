@@ -7,6 +7,7 @@ from unittest import TestCase
 from unittest.mock import Mock
 from uuid import uuid4
 
+from eventsourcing.common import Environment
 from eventsourcing.dataclasses import Transcoder
 from eventsourcing.errors import (
     DatabaseError,
@@ -50,7 +51,7 @@ from eventsourcing.tests.persistence import (
     TrackingRecorderTestCase,
     tmpfile_uris,
 )
-from eventsourcing.utils import Environment, get_topic
+from eventsourcing.utils import get_topic
 from tests.persistence_tests.test_connection_pool import TestConnectionPool
 
 

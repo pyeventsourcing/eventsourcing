@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import contextlib
 import queue
 import sys
 from abc import ABC, abstractmethod
@@ -9,14 +8,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from threading import Condition, Event, Lock, Semaphore, Timer
 from time import monotonic, sleep, time
-from types import GenericAlias, ModuleType, TracebackType
+from types import GenericAlias, ModuleType
 from typing import (
     Any,
     Self,
     override,
 )
 
-from eventsourcing.common import WorksWithDecisions
+from eventsourcing.common import ClosingContextManager, Environment, WorksWithDecisions
 from eventsourcing.errors import (
     ConnectionNotFromPoolError,
     ConnectionPoolClosedError,
@@ -26,7 +25,6 @@ from eventsourcing.errors import (
     WaitInterruptedError,
 )
 from eventsourcing.utils import (
-    Environment,
     TopicError,
     resolve_topic,
 )
@@ -205,30 +203,6 @@ class AbstractCipher(ABC):
     @abstractmethod
     def decrypt(self, ciphertext: bytes) -> bytes:
         """Return plaintext for given ciphertext."""
-
-
-class ClosingContextManager(ABC):
-    def __enter__(self) -> Self:
-        return self
-
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc_value: BaseException | None,
-        traceback: TracebackType | None,
-        /,
-    ) -> bool | None:
-        self.close()
-        return None
-
-    @abstractmethod
-    def close(self) -> None:
-        pass
-
-    def __del__(self) -> None:
-        """Calls close()."""
-        with contextlib.suppress(Exception):
-            self.close()
 
 
 class BaseInfrastructureFactory(ClosingContextManager):

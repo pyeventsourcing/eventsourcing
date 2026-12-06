@@ -36,11 +36,13 @@ from eventsourcing.persistence.streams import (
     Notification,
     StoredEvent,
 )
-from eventsourcing.utils import Environment, resolve_topic, strtobool
+from eventsourcing.utils import resolve_topic, strtobool
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from types import TracebackType
+
+    from eventsourcing.common import Environment
 
 SQLITE3_DEFAULT_LOCK_TIMEOUT = 5
 

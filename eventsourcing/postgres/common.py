@@ -37,7 +37,7 @@ from eventsourcing.persistence.common import (
     BaseInfrastructureFactory,
     TrackingInfo,
 )
-from eventsourcing.utils import Environment, resolve_topic, retry, strtobool
+from eventsourcing.utils import resolve_topic, retry, strtobool
 
 logging.getLogger("psycopg.pool").setLevel(logging.ERROR)
 logging.getLogger("psycopg").setLevel(logging.ERROR)
@@ -45,6 +45,8 @@ logging.getLogger("psycopg").setLevel(logging.ERROR)
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
     from types import TracebackType
+
+    from eventsourcing.common import Environment
 
 # Copy of "private" psycopg.errors._NO_TRACEBACK (in case it changes)
 # From psycopg: "Don't show a complete traceback upon raising these exception.

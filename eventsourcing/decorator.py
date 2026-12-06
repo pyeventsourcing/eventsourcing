@@ -546,7 +546,7 @@ class SupportsEventDecorator[TDecision](WorksWithDecisions[TDecision], ABC):
 
         for decorator in func_decorators:
             if decorator.given_event_cls:
-                decision_cls = decorator.given_event_cls
+                decision_cls = cast(type[TDecision], decorator.given_event_cls)
                 cls.check_decision_type(decision_cls)
 
             else:
@@ -565,7 +565,7 @@ class SupportsEventDecorator[TDecision](WorksWithDecisions[TDecision], ABC):
             decorated_func_callers[decorator] = decision_cls
 
             # Remember which decorated func to call.
-            decorated_funcs[(cls, decision_cls)] = decorator.decorated_func
+            decorated_funcs[cls, decision_cls] = decorator.decorated_func
 
             cls.projected_types.append(decision_cls)
 
@@ -608,7 +608,7 @@ class SupportsEventDecorator[TDecision](WorksWithDecisions[TDecision], ABC):
         bases: tuple[Any, ...],
         apply_method: CallableType | None,
         event_topic: str | None = None,
-    ) -> type[MutatorProtocol]:
+    ) -> type[TDecision]:
         # Define annotations for the event class (specs the init method).
         cls_annotations = {}
         if apply_method is not None:
@@ -649,7 +649,7 @@ class SupportsEventDecorator[TDecision](WorksWithDecisions[TDecision], ABC):
 
         # Create the event class object.
         _new_class = new_class(name, bases, exec_body=populate_namespace)
-        return cast(type[MutatorProtocol], _new_class)
+        return cast(type[TDecision], _new_class)
 
     @abstractmethod
     def trigger_decision(

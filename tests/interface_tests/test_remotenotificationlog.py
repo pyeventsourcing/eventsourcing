@@ -160,12 +160,10 @@ class BankAccountsJSONClient:
         self.log = NotificationLogJSONClient(interface)
 
     def open_account(self, full_name: str, email_address: str) -> UUID:
-        body = json.dumps(
-            {
-                "full_name": full_name,
-                "email_address": email_address,
-            }
-        )
+        body = json.dumps({
+            "full_name": full_name,
+            "email_address": email_address,
+        })
         body = self.interface.open_account(body)
         return json.loads(body)["account_id"]
 

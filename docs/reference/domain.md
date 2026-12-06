@@ -1,4 +1,4 @@
-# Domain Modeling
+# Domain Models
 
 Core abstractions for decisions, event envelopes, consistency boundaries, slices, enduring objects, and aggregates (`eventsourcing.domain`).
 
@@ -20,8 +20,13 @@ Core abstractions for decisions, event envelopes, consistency boundaries, slices
 .. autoclass:: eventsourcing.domain.Streamed
 ```
 
+
+## Decorators
+
 ```{eval-rst}
-.. automodule:: eventsourcing.common
+.. autoclass:: eventsourcing.decorator.SupportsEventDecorator
+
+.. autofunction:: eventsourcing.decorator.event
 ```
 
 ## Generic Perspectives
@@ -50,24 +55,4 @@ Core abstractions for decisions, event envelopes, consistency boundaries, slices
 .. autofunction:: eventsourcing.domain.projector
 
 .. autofunction:: eventsourcing.domain.evolve_aggregate
-```
-
-## Decorators
-
-```{eval-rst}
-.. autofunction:: eventsourcing.decorator.event
-
-.. autoclass:: eventsourcing.decorator.SupportsEventDecorator
-```
-
-## Metadata Utilities
-
-```{eval-rst}
-.. autofunction:: eventsourcing.metadata.get_metadata_from_context
-
-.. autofunction:: eventsourcing.metadata.put_metadata_in_context
-
-.. autofunction:: eventsourcing.metadata.set_metadata_in_context
-
-.. autofunction:: eventsourcing.metadata.null_metadata_in_context
 ```

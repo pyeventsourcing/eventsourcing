@@ -14,6 +14,7 @@ from psycopg.sql import SQL, Identifier
 from psycopg_pool import ConnectionPool
 from psycopg_pool.base import AttemptWithBackoff
 
+from eventsourcing.common import Environment
 from eventsourcing.dataclasses import Transcoder
 from eventsourcing.errors import (
     DatabaseError,
@@ -60,7 +61,7 @@ from eventsourcing.tests.postgres_utils import (
     pg_close_all_connections,
 )
 from eventsourcing.timestamp import datetime_now_with_tzinfo
-from eventsourcing.utils import Environment, get_topic
+from eventsourcing.utils import get_topic
 from tests.persistence_tests.test_connection_pool import TestConnectionPool
 
 if TYPE_CHECKING:
