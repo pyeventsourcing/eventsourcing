@@ -17,7 +17,7 @@ from eventsourcing.application import (
 )
 from eventsourcing.common import ClosingContextManager, Environment
 from eventsourcing.errors import EventProcessorStoppedError, WaitInterruptedError
-from eventsourcing.metadata import update_metadata
+from eventsourcing.metadata import set_metadata
 from eventsourcing.persistence.streams import StreamsInfrastructureFactory
 from eventsourcing.types import EnvelopeProtocol
 
@@ -419,7 +419,7 @@ class EventProcessor[
         """Iterates over the subscription and calls process_event()."""
         try:
             for envelope, tracking in subscription:
-                with update_metadata(
+                with set_metadata(
                     policy.metadata_policy(
                         metadata={},
                         envelope=envelope,

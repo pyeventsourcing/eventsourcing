@@ -21,31 +21,19 @@ def get_metadata() -> dict[str, str]:
 
 
 @contextmanager
-def update_metadata(metadata: dict[str, str]) -> Generator[None]:
+def set_metadata(metadata: dict[str, str], *, replace: bool = False) -> Generator[None]:
     """
-    Updates metadata dict in context variable. Use this in your request handlers.
+    Updates or overrides metadata in context variable.
     """
+
     token: contextvars.Token[dict[str, str] | None] | None = None
     try:
-        existing = _ctx_event_metadata.get() or {}
-        merged_metadata = {**existing, **metadata}
-        token = _ctx_event_metadata.set(merged_metadata)
-        yield
-    finally:
-        if token is not None:
-            _ctx_event_metadata.reset(token)
+        if replace:
+            token = _ctx_event_metadata.set(metadata)
         else:
-            pass  # pragma: no cover
-
-
-@contextmanager
-def replace_metadata(metadata: dict[str, str]) -> Generator[None]:
-    """
-    Overrides metadata dict in context variable. Used when mutating perspectives.
-    """
-    token: contextvars.Token[dict[str, str] | None] | None = None
-    try:
-        token = _ctx_event_metadata.set(metadata)
+            existing = _ctx_event_metadata.get() or {}
+            merged_metadata = {**existing, **metadata}
+            token = _ctx_event_metadata.set(merged_metadata)
         yield
     finally:
         if token is not None:

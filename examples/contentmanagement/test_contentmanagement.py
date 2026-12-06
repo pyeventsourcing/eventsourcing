@@ -3,7 +3,7 @@ from __future__ import annotations
 from unittest import TestCase
 from uuid import uuid4
 
-from eventsourcing.metadata import update_metadata
+from eventsourcing.metadata import set_metadata
 from examples.contentmanagement.application import (
     ContentManagement,
     PageNotFoundError,
@@ -27,7 +27,7 @@ class TestContentManagement(TestCase):
 
         # Create a page.
         user_id1 = uuid4()
-        with update_metadata({"user_id": str(user_id1)}):
+        with set_metadata({"user_id": str(user_id1)}):
             app.create_page(title="Welcome", slug="welcome")
 
         # Present page identified by the given slug.
@@ -41,7 +41,7 @@ class TestContentManagement(TestCase):
 
         # Update the title.
         user_id2 = uuid4()
-        with update_metadata({"user_id": str(user_id2)}):
+        with set_metadata({"user_id": str(user_id2)}):
             app.update_title(slug="welcome", title="Welcome Visitors")
 
         # Check the title was updated.
@@ -53,7 +53,7 @@ class TestContentManagement(TestCase):
 
         # Update the slug.
         user_id3 = uuid4()
-        with update_metadata({"user_id": str(user_id3)}):
+        with set_metadata({"user_id": str(user_id3)}):
             app.update_slug(old_slug="welcome", new_slug="welcome-visitors")
 
         # Check the slug was updated.
@@ -69,7 +69,7 @@ class TestContentManagement(TestCase):
 
         # Update the body.
         user_id4 = uuid4()
-        with update_metadata({"user_id": str(user_id4)}):
+        with set_metadata({"user_id": str(user_id4)}):
             app.update_body(slug="welcome-visitors", body="Welcome to my wiki!")
 
         # Check the body was updated.
@@ -91,7 +91,7 @@ class TestContentManagement(TestCase):
 
         # Update the body (should trigger a snapshot).
         user_id5 = uuid4()
-        with update_metadata({"user_id": str(user_id5)}):
+        with set_metadata({"user_id": str(user_id5)}):
             app.update_body(
                 slug="welcome-visitors",
                 body="""
@@ -131,7 +131,7 @@ This is a wiki about...
 
         # Create some more pages.
         user_id6 = uuid4()
-        with update_metadata({"user_id": str(user_id6)}):
+        with set_metadata({"user_id": str(user_id6)}):
             app.create_page("Page 2", "page-2")
             app.create_page("Page 3", "page-3")
             app.create_page("Page 4", "page-4")
@@ -176,7 +176,7 @@ This is a wiki about...
         app.get_page_by_slug(slug="page-3")
         with (
             self.assertRaises(SlugConflictError),
-            update_metadata({"user_id": str(user_id6)}),
+            set_metadata({"user_id": str(user_id6)}),
         ):
             app.update_slug("page-2", "page-3")
 
@@ -188,7 +188,7 @@ This is a wiki about...
         slug = app.repository.get(Slug.create_id("welcome"), Slug)
         self.assertIsNone(slug.page_id)
 
-        with update_metadata({"user_id": str(user_id6)}):
+        with set_metadata({"user_id": str(user_id6)}):
             app.update_slug("welcome-visitors", "welcome")
 
         page = app.get_page_by_slug(slug="welcome")

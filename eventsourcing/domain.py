@@ -27,7 +27,7 @@ from eventsourcing.decorator import (
     get_decorated_func,
 )
 from eventsourcing.errors import ProgrammingError
-from eventsourcing.metadata import get_metadata, replace_metadata
+from eventsourcing.metadata import get_metadata, set_metadata
 from eventsourcing.types import (
     Evolver,
     MutableAggregateProtocol,
@@ -88,7 +88,7 @@ class GenericEnvelope[TDecision]:
     metadata: dict[str, str] = field(default_factory=get_metadata)
 
     def mutate[TState](self, obj: TState | None) -> TState | None:
-        with replace_metadata(self.metadata):
+        with set_metadata(self.metadata, replace=True):
             return cast(MutatorProtocol, self.decision).mutate(obj)
 
 

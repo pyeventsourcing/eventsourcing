@@ -11,7 +11,7 @@ from eventsourcing.cryptography import AESCipher
 from eventsourcing.decorator import event, triggers
 from eventsourcing.domain import Selector
 from eventsourcing.errors import NotFoundError
-from eventsourcing.metadata import get_metadata, update_metadata
+from eventsourcing.metadata import get_metadata, set_metadata
 from eventsourcing.utils import get_topic
 
 
@@ -87,14 +87,14 @@ class TestDcbApplication(TestCase):
             def _(self, a: str) -> None:
                 self.a = a
 
-        metadata = {"user_id": "user-1"}
+        user_metadata = {"user_id": "user-1"}
         obj_id = "obj1"
         # Construct an application, and subscribe to the application.
         with (
             msgspec.DcbApplication() as app,
             app.application_subscription(app.recorder.head()) as subscription,
         ):
-            with update_metadata(metadata):
+            with set_metadata(user_metadata):
                 # Do the 'Create' slice.
                 position = app.do(Create(obj_id=obj_id, a="1"))
             # Do the 'Read' slice.
@@ -163,7 +163,7 @@ class TestDcbRepository(TestCase):
                     raise NotFoundError
                 self.my_obj = my_obj
 
-        metadata = {"user_id": "user-1"}
+        user_metadata = {"user_id": "user-1"}
         with msgspec.DcbApplication() as app:
             # Check get() raises NotFoundError.
             with self.assertRaises(NotFoundError):
@@ -182,7 +182,7 @@ class TestDcbRepository(TestCase):
 
             # Construct an enduring object.
             obj_id = str(uuid4())
-            with update_metadata(metadata):
+            with set_metadata(user_metadata):
                 obj = MyEnduringObject(obj_id=obj_id)
                 obj.update()
 
@@ -214,4 +214,4 @@ class TestDcbRepository(TestCase):
             events = list(app.events.read())
             self.assertEqual(len(events), 2)
             self.assertTrue(events[0].event_id)
-            self.assertEqual(metadata, events[0].metadata)
+            self.assertEqual(set_metadata, events[0].metadata)

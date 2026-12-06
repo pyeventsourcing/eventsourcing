@@ -7,7 +7,7 @@ from eventsourcing.domain import (
 )
 from eventsourcing.metadata import (
     clear_metadata,
-    update_metadata,
+    set_metadata,
 )
 from eventsourcing.persistence.streams import StoredEvent
 from eventsourcing.tests.application import BankAccountsWithPydantic
@@ -16,8 +16,8 @@ from eventsourcing.tests.application import BankAccountsWithPydantic
 class TestEventMetadata(TestCase):
     def test_put_metadata_in_context(self) -> None:
         with (
-            update_metadata({"user_id": "user-1"}),
-            update_metadata({"correlation_id": "cor-1"}),
+            set_metadata({"user_id": "user-1"}),
+            set_metadata({"correlation_id": "cor-1"}),
         ):
             event = Streamed(
                 stream_id=str(uuid4()),
@@ -30,7 +30,7 @@ class TestEventMetadata(TestCase):
     def test_set_metadata_in_context(self) -> None:
         # Use "recorded" metadata.
         with (
-            update_metadata({"user_id": "user-1"}),
+            set_metadata({"user_id": "user-1"}),
             clear_metadata(),
         ):
             event = Streamed(
@@ -43,7 +43,7 @@ class TestEventMetadata(TestCase):
 
         # There is no "recorded" metadata.
         with (
-            update_metadata({"user_id": "user-1"}),
+            set_metadata({"user_id": "user-1"}),
             clear_metadata(),
         ):
             event = Streamed(
@@ -56,11 +56,11 @@ class TestEventMetadata(TestCase):
     def test_application_sets_metadata_when_getting_events(self) -> None:
         app = BankAccountsWithPydantic()
         # Metadata is set when events are triggered.
-        with update_metadata({"user_id": "user-1"}):
+        with set_metadata({"user_id": "user-1"}):
             account_id = app.open_account("Phil", "phil@example.com")
 
         # Recorded metadata is returned.
-        with update_metadata({"user_id": "user-2"}):
+        with set_metadata({"user_id": "user-2"}):
             events = app.events.get(account_id)
         for event in events:
             self.assertEqual(event.metadata, {"user_id": "user-1"})
@@ -79,7 +79,7 @@ class TestEventMetadata(TestCase):
             legacy_stored_events.append(legacy_stored_event)
         app.recorder.insert_events(legacy_stored_events)
 
-        with update_metadata({"user_id": "user-2"}):
+        with set_metadata({"user_id": "user-2"}):
             events = app.events.get(new_id)
         for event in events:
             self.assertEqual(event.metadata, {})
