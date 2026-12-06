@@ -2,7 +2,7 @@ from decimal import Decimal
 from unittest.case import TestCase
 
 from eventsourcing.domain import Streamed
-from eventsourcing.persistence.streams import EventStore, StreamEventMapper
+from eventsourcing.persistence.streams import EventStore, StreamedDecisionMapper
 from eventsourcing.pydantic.immutable import Decision
 from eventsourcing.pydantic.transcoder import Transcoder
 from eventsourcing.sqlite import SQLiteAggregateRecorder, SQLiteDatastore
@@ -28,7 +28,7 @@ class TestEventStore(TestCase):
         # Construct event store.
         recorder = SQLiteAggregateRecorder(SQLiteDatastore(":memory:"))
         event_store = EventStore[Decision](
-            mapper=StreamEventMapper(Transcoder()),
+            mapper=StreamedDecisionMapper(Transcoder()),
             recorder=recorder,
         )
         recorder.create_table()

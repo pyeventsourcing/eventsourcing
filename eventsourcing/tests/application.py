@@ -21,7 +21,7 @@ from eventsourcing.errors import InfrastructureFactoryError, IntegrityError
 from eventsourcing.persistence.streams import (
     AbstractProcessRecorder,
     InfrastructureFactory,
-    StreamEventMapper,
+    StreamedDecisionMapper,
 )
 from eventsourcing.tests.bank_account_with_pydantic import (
     BankAccountWithPydantic,
@@ -188,7 +188,7 @@ class ApplicationTestCase(TestCase):
     @override
     def setUp(self) -> None:
         self.env: dict[str, str] = {
-            "MAPPER_TOPIC": get_topic(StreamEventMapper),
+            "MAPPER_TOPIC": get_topic(StreamedDecisionMapper),
             "TRANSCODER_TOPIC": get_topic(pydantic.Transcoder),
         }
 

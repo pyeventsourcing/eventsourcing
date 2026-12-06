@@ -9,7 +9,7 @@ from eventsourcing.persistence.streams import (
     AbstractApplicationRecorder,
     EventStore,
     InfrastructureFactory,
-    StreamEventMapper,
+    StreamedDecisionMapper,
 )
 from eventsourcing.utils import get_topic
 
@@ -59,16 +59,16 @@ class TestInfrastructureFactory(TestCase):
         )
 
         factory = InfrastructureFactory.construct(env)
-        mapper: StreamEventMapper[Any] = factory.mapper()
+        mapper: StreamedDecisionMapper[Any] = factory.mapper()
 
-        self.assertIsInstance(mapper, StreamEventMapper)
+        self.assertIsInstance(mapper, StreamedDecisionMapper)
         self.assertIsInstance(mapper.transcoder, LegacyJSONTranscoder)
 
         # MYAPP_MAPPER_TOPIC set to MyMapper.
         env = Environment(
             env={
                 "MYAPP_" + InfrastructureFactory.MAPPER_TOPIC: get_topic(
-                    StreamEventMapper
+                    StreamedDecisionMapper
                 ),
                 "MYAPP_" + InfrastructureFactory.TRANSCODER_TOPIC: get_topic(
                     LegacyJSONTranscoder
@@ -77,7 +77,7 @@ class TestInfrastructureFactory(TestCase):
         )
         factory = InfrastructureFactory.construct(environment=Environment("MyApp", env))
         mapper = factory.mapper()
-        self.assertIsInstance(mapper, StreamEventMapper)
+        self.assertIsInstance(mapper, StreamedDecisionMapper)
         self.assertIsInstance(mapper.transcoder, LegacyJSONTranscoder)
 
     def test_construct_event_store(self) -> None:
@@ -85,7 +85,7 @@ class TestInfrastructureFactory(TestCase):
             InfrastructureFactory.construct(
                 Environment(
                     env={
-                        "MAPPER_TOPIC": get_topic(StreamEventMapper),
+                        "MAPPER_TOPIC": get_topic(StreamedDecisionMapper),
                         "TRANSCODER_TOPIC": get_topic(LegacyJSONTranscoder),
                     }
                 )
@@ -93,10 +93,10 @@ class TestInfrastructureFactory(TestCase):
         )
         event_store: EventStore[Decision] = factory.event_store()
         self.assertIsInstance(event_store, EventStore)
-        self.assertIsInstance(event_store.mapper, StreamEventMapper)
+        self.assertIsInstance(event_store.mapper, StreamedDecisionMapper)
         self.assertIsInstance(event_store.recorder, AbstractApplicationRecorder)
 
-        my_mapper: StreamEventMapper[Decision] = factory.mapper()
+        my_mapper: StreamedDecisionMapper[Decision] = factory.mapper()
         event_store = factory.event_store(mapper=my_mapper)
         self.assertEqual(id(event_store.mapper), id(my_mapper))
 

@@ -540,9 +540,9 @@ To use this module, you will need to install `Pydantic <https://pypi.org/project
         metadata={},
     )
 
-    dcb_event = mapper.to_dcb_event(student_joined_course)
+    dcb_event = mapper.to_storage(student_joined_course)
 
-    copy = mapper.to_domain_event(dcb_event)
+    copy = mapper.to_domain(dcb_event)
 
     assert copy == student_joined_course
 
@@ -579,9 +579,9 @@ To use this module, you will need to install the `Python msgspec package <https:
         metadata={},
     )
 
-    dcb_event = mapper.to_dcb_event(student_joined_course)
+    dcb_event = mapper.to_storage(student_joined_course)
 
-    copy = mapper.to_domain_event(dcb_event)
+    copy = mapper.to_domain(dcb_event)
 
     assert copy == student_joined_course
 
@@ -615,9 +615,9 @@ Please note, support for custom types is relatively limited. If you need stronge
         metadata={},
     )
 
-    dcb_event = mapper.to_dcb_event(student_joined_course)
+    dcb_event = mapper.to_storage(student_joined_course)
 
-    copy = mapper.to_domain_event(dcb_event)
+    copy = mapper.to_domain(dcb_event)
 
     assert copy == student_joined_course
 

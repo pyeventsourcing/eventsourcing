@@ -41,8 +41,8 @@
 #             timestamp=datetime_now_with_tzinfo(),
 #             a=1,
 #         )
-#         stored = self.mapper.to_stored_event(domain_event)
-#         copy = self.mapper.to_domain_event(stored)
+#         stored = self.mapper.to_storage(domain_event)
+#         copy = self.mapper.to_domain(stored)
 #         assert isinstance(copy, DomainEventUuidID), type(copy)
 #         self.assertEqual(copy.stream_id, domain_event.stream_id)
 #         self.assertEqual(copy.stream_position, domain_event.stream_position)
@@ -75,8 +75,8 @@
 #             timestamp=datetime_now_with_tzinfo(),
 #             a=1,
 #         )
-#         stored = self.mapper.to_stored_event(domain_event)
-#         copy = self.mapper.to_domain_event(stored)
+#         stored = self.mapper.to_storage(domain_event)
+#         copy = self.mapper.to_domain(stored)
 #         assert isinstance(copy, DomainEventStrID)
 #         self.assertEqual(copy.stream_id, domain_event.stream_id)
 #         self.assertEqual(copy.stream_position, domain_event.stream_position)

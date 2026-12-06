@@ -8,7 +8,7 @@ import pytest
 
 from eventsourcing import dataclasses, msgspec, pydantic
 from eventsourcing.domain import Streamed
-from eventsourcing.persistence.streams import StreamEventMapper
+from eventsourcing.persistence.streams import StreamedDecisionMapper
 
 if TYPE_CHECKING:
     from pytest_benchmark.fixture import BenchmarkFixture
@@ -34,10 +34,10 @@ def test_encode_with_dataclasstranscoder(benchmark: BenchmarkFixture) -> None:
     )
 
     transcoder = dataclasses.Transcoder()
-    mapper = StreamEventMapper[dataclasses.Decision](transcoder=transcoder)
+    mapper = StreamedDecisionMapper[dataclasses.Decision](transcoder=transcoder)
 
     def func() -> None:
-        mapper.to_stored_event(obj)
+        mapper.to_storage(obj)
 
     benchmark(func)
 
@@ -62,12 +62,12 @@ def test_decode_with_jsontranscoder(benchmark: BenchmarkFixture) -> None:
     )
 
     transcoder = dataclasses.Transcoder()
-    mapper = StreamEventMapper[dataclasses.Decision](transcoder=transcoder)
+    mapper = StreamedDecisionMapper[dataclasses.Decision](transcoder=transcoder)
 
-    stored_event = mapper.to_stored_event(obj)
+    stored_event = mapper.to_storage(obj)
 
     def func() -> None:
-        mapper.to_domain_event(stored_event)
+        mapper.to_domain(stored_event)
 
     benchmark(func)
 
@@ -91,10 +91,10 @@ def test_encode_with_pydantic(benchmark: BenchmarkFixture) -> None:
         ),
     )
 
-    mapper = StreamEventMapper[pydantic.Decision](transcoder=pydantic.Transcoder())
+    mapper = StreamedDecisionMapper[pydantic.Decision](transcoder=pydantic.Transcoder())
 
     def func() -> None:
-        mapper.to_stored_event(obj)
+        mapper.to_storage(obj)
 
     benchmark(func)
 
@@ -118,12 +118,12 @@ def test_decode_with_pydantic(benchmark: BenchmarkFixture) -> None:
         ),
     )
 
-    mapper = StreamEventMapper[pydantic.Decision](transcoder=pydantic.Transcoder())
+    mapper = StreamedDecisionMapper[pydantic.Decision](transcoder=pydantic.Transcoder())
 
-    stored_event = mapper.to_stored_event(obj)
+    stored_event = mapper.to_storage(obj)
 
     def func() -> None:
-        mapper.to_domain_event(stored_event)
+        mapper.to_domain(stored_event)
 
     benchmark(func)
 
@@ -147,10 +147,10 @@ def test_encode_with_msgspec(benchmark: BenchmarkFixture) -> None:
         ),
     )
 
-    mapper = StreamEventMapper[msgspec.Decision](transcoder=msgspec.Transcoder())
+    mapper = StreamedDecisionMapper[msgspec.Decision](transcoder=msgspec.Transcoder())
 
     def func() -> None:
-        mapper.to_stored_event(obj)
+        mapper.to_storage(obj)
 
     benchmark(func)
 
@@ -174,11 +174,11 @@ def test_decode_with_msgspec(benchmark: BenchmarkFixture) -> None:
         ),
     )
 
-    mapper = StreamEventMapper[msgspec.Decision](transcoder=msgspec.Transcoder())
+    mapper = StreamedDecisionMapper[msgspec.Decision](transcoder=msgspec.Transcoder())
 
-    stored_event = mapper.to_stored_event(obj)
+    stored_event = mapper.to_storage(obj)
 
     def func() -> None:
-        mapper.to_domain_event(stored_event)
+        mapper.to_domain(stored_event)
 
     benchmark(func)

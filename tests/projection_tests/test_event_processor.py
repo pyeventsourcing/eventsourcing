@@ -12,7 +12,7 @@ from uuid import uuid4
 from eventsourcing.errors import EventProcessorStoppedError
 from eventsourcing.msgspec import AggregatesApplication, Transcoder
 from eventsourcing.persistence.common import AbstractTrackingRecorder
-from eventsourcing.persistence.streams import StreamEventMapper
+from eventsourcing.persistence.streams import StreamedDecisionMapper
 from eventsourcing.projection import (
     EventProcessor,
     TrackingReadModelPolicy,
@@ -38,7 +38,7 @@ if TYPE_CHECKING:
 
 class TestEventProcessor(TestCase):
     env: ClassVar[dict[str, str]] = {
-        "MAPPER_TOPIC": get_topic(StreamEventMapper),
+        "MAPPER_TOPIC": get_topic(StreamedDecisionMapper),
         "TRANSCODER_TOPIC": get_topic(Transcoder),
         "PERSISTENCE_MODULE": "eventsourcing.popo",
     }

@@ -28,20 +28,20 @@ from eventsourcing.errors import IntegrityError, WaitInterruptedError
 from eventsourcing.persistence.common import (
     AbstractCipher,
     AbstractCompressor,
+    AbstractMapper,
     AbstractTrackingRecorder,
     AbstractTranscoder,
     TrackingInfo,
 )
-from eventsourcing.persistence.dcb import TaggedEventMapper
+from eventsourcing.persistence.dcb import TaggedDecisionMapper
 from eventsourcing.persistence.streams import (
     AbstractAggregateRecorder,
     AbstractApplicationRecorder,
-    AbstractMapper,
     AbstractProcessRecorder,
     InfrastructureFactory,
     Notification,
     StoredEvent,
-    StreamEventMapper,
+    StreamedDecisionMapper,
 )
 from eventsourcing.timestamp import datetime_now_with_tzinfo
 from eventsourcing.utils import get_topic
@@ -1230,7 +1230,7 @@ class InfrastructureFactoryTestCase[TFactory: InfrastructureFactory[Any]](
         self.assertIsNone(mapper.cipher)
         self.assertIsNone(mapper.compressor)
 
-        class MapperSubclass(StreamEventMapper[dataclasses.Decision]):
+        class MapperSubclass(StreamedDecisionMapper[dataclasses.Decision]):
             pass
 
         mapper = self.factory.mapper(
@@ -1307,8 +1307,8 @@ class InfrastructureFactoryTestCase[TFactory: InfrastructureFactory[Any]](
             stream_position=1,
             decision=dataclasses.Decision(),
         )
-        stored_event = mapper1.to_stored_event(domain_event)
-        copy = mapper1.to_domain_event(stored_event)
+        stored_event = mapper1.to_storage(domain_event)
+        copy = mapper1.to_domain(stored_event)
         self.assertEqual(domain_event.stream_id, copy.stream_id)
 
         self.env.name = "App2"
@@ -1318,7 +1318,7 @@ class InfrastructureFactoryTestCase[TFactory: InfrastructureFactory[Any]](
         # This should fail because the infrastructure factory
         # should read different cipher keys from the environment.
         with self.assertRaises(ValueError):
-            mapper2.to_domain_event(stored_event)
+            mapper2.to_domain(stored_event)
 
     def test_is_snapshotting_enabled(self) -> None:
         self.assertFalse(self.factory.is_snapshotting_enabled())
@@ -1776,12 +1776,12 @@ class TaggedEventMapperTestCase[TDecision](TestCase, ABC):
         )
 
         mapper = self.construct_mapper()
-        dcb_event = mapper.to_dcb_event(event)
+        dcb_event = mapper.to_storage(event)
         self.assertEqual(dcb_event.tags, event.tags)
         self.assertEqual(dcb_event.event_id, event.event_id)
         self.assertEqual(dcb_event.metadata, event.metadata)
 
-        copy = mapper.to_tagged_event(dcb_event)
+        copy = mapper.to_domain(dcb_event)
         self.assertEqual(type(copy), Tagged)
         self.assertEqual(copy.tags, event.tags)
         self.assertEqual(copy.decision, event.decision)
@@ -1791,12 +1791,12 @@ class TaggedEventMapperTestCase[TDecision](TestCase, ABC):
         # With compressor
         zlib_compressor = ZlibCompressor()
         mapper = self.construct_mapper(compressor=zlib_compressor)
-        dcb_event = mapper.to_dcb_event(event)
+        dcb_event = mapper.to_storage(event)
         self.assertEqual(dcb_event.tags, event.tags)
         self.assertEqual(dcb_event.event_id, event.event_id)
         self.assertEqual(dcb_event.metadata, event.metadata)
 
-        copy = mapper.to_tagged_event(dcb_event)
+        copy = mapper.to_domain(dcb_event)
         self.assertEqual(type(copy), Tagged)
         self.assertEqual(copy.tags, event.tags)
         self.assertEqual(copy.decision, event.decision)
@@ -1808,12 +1808,12 @@ class TaggedEventMapperTestCase[TDecision](TestCase, ABC):
             Environment("", {"CIPHER_KEY": AESCipher.create_key(32)})
         )
         mapper = self.construct_mapper(cipher=aes_cipher)
-        dcb_event = mapper.to_dcb_event(event)
+        dcb_event = mapper.to_storage(event)
         self.assertEqual(dcb_event.tags, event.tags)
         self.assertEqual(dcb_event.event_id, event.event_id)
         self.assertEqual(dcb_event.metadata, event.metadata)
 
-        copy = mapper.to_tagged_event(dcb_event)
+        copy = mapper.to_domain(dcb_event)
         self.assertEqual(type(copy), Tagged)
         self.assertEqual(copy.tags, event.tags)
         self.assertEqual(copy.decision, event.decision)
@@ -1822,12 +1822,12 @@ class TaggedEventMapperTestCase[TDecision](TestCase, ABC):
 
         # With compressor and cipher
         mapper = self.construct_mapper(compressor=zlib_compressor, cipher=aes_cipher)
-        dcb_event = mapper.to_dcb_event(event)
+        dcb_event = mapper.to_storage(event)
         self.assertEqual(dcb_event.tags, event.tags)
         self.assertEqual(dcb_event.event_id, event.event_id)
         self.assertEqual(dcb_event.metadata, event.metadata)
 
-        copy = mapper.to_tagged_event(dcb_event)
+        copy = mapper.to_domain(dcb_event)
         self.assertEqual(type(copy), Tagged)
         self.assertEqual(copy.tags, event.tags)
         self.assertEqual(copy.decision, event.decision)
@@ -1842,8 +1842,8 @@ class TaggedEventMapperTestCase[TDecision](TestCase, ABC):
         self,
         compressor: AbstractCompressor | None = None,
         cipher: AbstractCipher | None = None,
-    ) -> TaggedEventMapper[Any]:
-        return TaggedEventMapper(
+    ) -> TaggedDecisionMapper[Any]:
+        return TaggedDecisionMapper(
             transcoder=self.transcoder_class(),
             compressor=compressor,
             cipher=cipher,
@@ -1861,13 +1861,13 @@ class StreamEventMapperTestCase[TDecision](TestCase, ABC):
         )
 
         mapper = self.construct_mapper()
-        stored_event = mapper.to_stored_event(event)
+        stored_event = mapper.to_storage(event)
         self.assertEqual(stored_event.stream_id, event.stream_id)
         self.assertEqual(stored_event.stream_position, event.stream_position)
         self.assertEqual(stored_event.event_id, event.event_id)
         self.assertEqual(stored_event.metadata, event.metadata)
 
-        copy = mapper.to_domain_event(stored_event)
+        copy = mapper.to_domain(stored_event)
         self.assertEqual(type(copy), Streamed)
         self.assertEqual(copy.stream_id, event.stream_id)
         self.assertEqual(copy.stream_position, event.stream_position)
@@ -1878,13 +1878,13 @@ class StreamEventMapperTestCase[TDecision](TestCase, ABC):
         # With compressor
         zlib_compressor = ZlibCompressor()
         mapper = self.construct_mapper(compressor=zlib_compressor)
-        stored_event = mapper.to_stored_event(event)
+        stored_event = mapper.to_storage(event)
         self.assertEqual(stored_event.stream_id, event.stream_id)
         self.assertEqual(stored_event.stream_position, event.stream_position)
         self.assertEqual(stored_event.event_id, event.event_id)
         self.assertEqual(stored_event.metadata, event.metadata)
 
-        copy = mapper.to_domain_event(stored_event)
+        copy = mapper.to_domain(stored_event)
         self.assertEqual(type(copy), Streamed)
         self.assertEqual(copy.stream_id, event.stream_id)
         self.assertEqual(copy.stream_position, event.stream_position)
@@ -1897,13 +1897,13 @@ class StreamEventMapperTestCase[TDecision](TestCase, ABC):
             Environment("", {"CIPHER_KEY": AESCipher.create_key(32)})
         )
         mapper = self.construct_mapper(cipher=aes_cipher)
-        stored_event = mapper.to_stored_event(event)
+        stored_event = mapper.to_storage(event)
         self.assertEqual(stored_event.stream_id, event.stream_id)
         self.assertEqual(stored_event.stream_position, event.stream_position)
         self.assertEqual(stored_event.event_id, event.event_id)
         self.assertEqual(stored_event.metadata, event.metadata)
 
-        copy = mapper.to_domain_event(stored_event)
+        copy = mapper.to_domain(stored_event)
         self.assertEqual(type(copy), Streamed)
         self.assertEqual(copy.stream_id, event.stream_id)
         self.assertEqual(copy.stream_position, event.stream_position)
@@ -1913,13 +1913,13 @@ class StreamEventMapperTestCase[TDecision](TestCase, ABC):
 
         # With compressor and cipher
         mapper = self.construct_mapper(compressor=zlib_compressor, cipher=aes_cipher)
-        stored_event = mapper.to_stored_event(event)
+        stored_event = mapper.to_storage(event)
         self.assertEqual(stored_event.stream_id, event.stream_id)
         self.assertEqual(stored_event.stream_position, event.stream_position)
         self.assertEqual(stored_event.event_id, event.event_id)
         self.assertEqual(stored_event.metadata, event.metadata)
 
-        copy = mapper.to_domain_event(stored_event)
+        copy = mapper.to_domain(stored_event)
         self.assertEqual(type(copy), Streamed)
         self.assertEqual(copy.stream_id, event.stream_id)
         self.assertEqual(copy.stream_position, event.stream_position)
@@ -1935,8 +1935,8 @@ class StreamEventMapperTestCase[TDecision](TestCase, ABC):
         self,
         compressor: AbstractCompressor | None = None,
         cipher: AbstractCipher | None = None,
-    ) -> StreamEventMapper[Any]:
-        return StreamEventMapper(
+    ) -> StreamedDecisionMapper[Any]:
+        return StreamedDecisionMapper(
             transcoder=self.transcoder_class(),
             compressor=compressor,
             cipher=cipher,

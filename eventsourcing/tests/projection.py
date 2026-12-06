@@ -466,7 +466,7 @@ class AggregatesToAggregatesTestCase(TestCase):
                 limit=10,
                 inclusive_of_start=False,
             ):
-                domain_event = p.downstream.app.mapper.to_domain_event(notification)
+                domain_event = p.downstream.app.mapper.to_domain(notification)
                 self.assertEqual(
                     domain_event.metadata["correlation_id"],
                     domain_event.metadata["causation_id"],
@@ -478,7 +478,7 @@ class AggregatesToAggregatesTestCase(TestCase):
                 limit=10,
                 inclusive_of_start=False,
             ):
-                domain_event = p.downstream.app.mapper.to_domain_event(notification)
+                domain_event = p.downstream.app.mapper.to_domain(notification)
                 self.assertIn(domain_event.metadata["causation_id"], original_events)
                 causal_event = original_events[domain_event.metadata["causation_id"]]
                 self.assertEqual(

@@ -12,7 +12,7 @@ from eventsourcing.application import (
     LRUCache,
     Repository,
 )
-from eventsourcing.persistence.streams import EventStore, StreamEventMapper
+from eventsourcing.persistence.streams import EventStore, StreamedDecisionMapper
 from eventsourcing.popo import POPOAggregateRecorder
 from eventsourcing.pydantic import Decision, Transcoder
 from eventsourcing.sqlite import SQLiteAggregateRecorder, SQLiteDatastore
@@ -31,7 +31,7 @@ class TestRepository(TestCase):
     def test_get(self) -> None:
         repository = Repository[Decision](
             EventStore(
-                mapper=StreamEventMapper(transcoder=Transcoder()),
+                mapper=StreamedDecisionMapper(transcoder=Transcoder()),
                 recorder=POPOAggregateRecorder(),
             )
         )
@@ -49,13 +49,13 @@ class TestRepository(TestCase):
         event_recorder = SQLiteAggregateRecorder(SQLiteDatastore(":memory:"))
         event_recorder.create_table()
         event_store = EventStore[Decision](
-            mapper=StreamEventMapper(transcoder=(Transcoder())),
+            mapper=StreamedDecisionMapper(transcoder=(Transcoder())),
             recorder=event_recorder,
         )
         snapshot_recorder = SQLiteAggregateRecorder(SQLiteDatastore(":memory:"))
         snapshot_recorder.create_table()
         snapshot_store = EventStore[Decision](
-            mapper=StreamEventMapper(transcoder=(Transcoder())),
+            mapper=StreamedDecisionMapper(transcoder=(Transcoder())),
             recorder=snapshot_recorder,
         )
         repository = Repository(event_store, snapshot_store=snapshot_store)
@@ -143,7 +143,7 @@ class TestRepository(TestCase):
         event_recorder = SQLiteAggregateRecorder(SQLiteDatastore(":memory:"))
         event_recorder.create_table()
         event_store = EventStore[Decision](
-            mapper=StreamEventMapper(transcoder=(Transcoder())),
+            mapper=StreamedDecisionMapper(transcoder=(Transcoder())),
             recorder=event_recorder,
         )
         repository = Repository(event_store)
@@ -231,13 +231,13 @@ class TestRepository(TestCase):
         event_recorder = SQLiteAggregateRecorder(SQLiteDatastore(":memory:"))
         event_recorder.create_table()
         event_store = EventStore[Decision](
-            mapper=StreamEventMapper(transcoder=transcoder),
+            mapper=StreamedDecisionMapper(transcoder=transcoder),
             recorder=event_recorder,
         )
         snapshot_recorder = SQLiteAggregateRecorder(SQLiteDatastore(":memory:"))
         snapshot_recorder.create_table()
         snapshot_store = EventStore[Decision](
-            mapper=StreamEventMapper(transcoder=transcoder),
+            mapper=StreamedDecisionMapper(transcoder=transcoder),
             recorder=snapshot_recorder,
         )
         repository = Repository[Decision](event_store, snapshot_store=snapshot_store)
@@ -342,7 +342,7 @@ class TestRepository(TestCase):
         event_recorder = SQLiteAggregateRecorder(SQLiteDatastore(":memory:"))
         event_recorder.create_table()
         event_store = EventStore[Decision](
-            mapper=StreamEventMapper(transcoder=transcoder),
+            mapper=StreamedDecisionMapper(transcoder=transcoder),
             recorder=event_recorder,
         )
 
@@ -374,7 +374,7 @@ class TestRepository(TestCase):
         event_recorder = SQLiteAggregateRecorder(SQLiteDatastore(":memory:"))
         event_recorder.create_table()
         event_store = EventStore[Decision](
-            mapper=StreamEventMapper(transcoder=transcoder),
+            mapper=StreamedDecisionMapper(transcoder=transcoder),
             recorder=event_recorder,
         )
         repository = Repository(event_store, cache_maxsize=2)
@@ -429,7 +429,7 @@ class TestRepository(TestCase):
         event_recorder = SQLiteAggregateRecorder(SQLiteDatastore(":memory:"))
         event_recorder.create_table()
         event_store = EventStore[Decision](
-            mapper=StreamEventMapper(transcoder=transcoder),
+            mapper=StreamedDecisionMapper(transcoder=transcoder),
             recorder=event_recorder,
         )
         repository = Repository(
@@ -458,7 +458,7 @@ class TestRepository(TestCase):
         event_recorder = SQLiteAggregateRecorder(SQLiteDatastore(":memory:"))
         event_recorder.create_table()
         event_store = EventStore[Decision](
-            mapper=StreamEventMapper(transcoder=transcoder),
+            mapper=StreamedDecisionMapper(transcoder=transcoder),
             recorder=event_recorder,
         )
         repository = Repository(
@@ -485,7 +485,7 @@ class TestRepository(TestCase):
     def test_fastforward_lock(self) -> None:
         repository = Repository[Decision](
             EventStore(
-                mapper=StreamEventMapper(transcoder=Transcoder()),
+                mapper=StreamedDecisionMapper(transcoder=Transcoder()),
                 recorder=POPOAggregateRecorder(),
             ),
             cache_maxsize=2,

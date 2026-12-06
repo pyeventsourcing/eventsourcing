@@ -10,6 +10,7 @@ from eventsourcing.domain import Tagged
 from eventsourcing.errors import MapperDeserialisationError, ProgrammingError
 from eventsourcing.metadata import null_metadata_in_context
 from eventsourcing.persistence.common import (
+    AbstractMapper,
     AbstractTrackingRecorder,
     BaseInfrastructureFactory,
     Queue,
@@ -208,7 +209,9 @@ class AbstractDcbSubscription[TDcbRecorder: AbstractDcbRecorder](
         """Returns the next sequenced event in the sequence."""
 
 
-class TaggedEventMapper[TDecision]:
+class TaggedDecisionMapper[TDecision](
+    AbstractMapper[Tagged[TDecision], TDecision, DcbEvent]
+):
     def __init__(
         self,
         transcoder: AbstractTranscoder[TDecision],
@@ -219,44 +222,44 @@ class TaggedEventMapper[TDecision]:
         self.compressor = compressor
         self.cipher = cipher
 
-    def to_dcb_event(self, event: TaggedProtocol[TDecision]) -> DcbEvent:
-        data = self.transcoder.encode(event.decision)
+    def to_storage(self, envelope: Tagged[TDecision]) -> DcbEvent:
+        data = self.transcoder.encode(envelope.decision)
         if self.compressor:
             data = self.compressor.compress(data)
         if self.cipher:
             data = self.cipher.encrypt(data)
         return DcbEvent(
-            type=get_topic(type(event.decision)),
+            type=get_topic(type(envelope.decision)),
             data=data,
-            tags=event.tags,
-            event_id=event.event_id,
-            metadata=event.metadata,
+            tags=envelope.tags,
+            event_id=envelope.event_id,
+            metadata=envelope.metadata,
         )
 
-    def to_tagged_event(self, event: DcbEvent) -> Tagged[TDecision]:
-        data = event.data
+    def to_domain(self, serialized: DcbEvent) -> Tagged[TDecision]:
+        data = serialized.data
         if self.cipher:
             data = self.cipher.decrypt(data)
         if self.compressor:
             data = self.compressor.decompress(data)
         return Tagged(
-            tags=event.tags,
-            decision=self.transcoder.decode(data, resolve_topic(event.type)),
-            event_id=event.event_id,
-            metadata=event.metadata,
+            tags=serialized.tags,
+            decision=self.transcoder.decode(data, resolve_topic(serialized.type)),
+            event_id=serialized.event_id,
+            metadata=serialized.metadata,
         )
 
 
 class DcbEventStore[TDecision]:
     def __init__(
-        self, mapper: TaggedEventMapper[TDecision], recorder: AbstractDcbRecorder
+        self, mapper: TaggedDecisionMapper[TDecision], recorder: AbstractDcbRecorder
     ):
         self.mapper = mapper
         self.recorder = recorder
 
     def append(
         self,
-        events: Sequence[TaggedProtocol[TDecision]],
+        events: Sequence[Tagged[TDecision]],
         cb: (
             SelectorProtocol[TDecision] | Sequence[SelectorProtocol[TDecision]] | None
         ) = None,
@@ -272,7 +275,7 @@ class DcbEventStore[TDecision]:
             )
         )
         return self.recorder.append(
-            events=[self.mapper.to_dcb_event(e) for e in events],
+            events=[self.mapper.to_storage(e) for e in events],
             condition=condition,
             tracking=tracking,
         )
@@ -316,7 +319,7 @@ class DcbEventStoreReadResponse[TDecision](Iterator[TaggedProtocol[TDecision]]):
     def __init__(
         self,
         dcb_read_response: AbstractDcbReadResponse,
-        mapper: TaggedEventMapper[TDecision],
+        mapper: TaggedDecisionMapper[TDecision],
     ):
         self._dcb_read_response = dcb_read_response
         self._mapper = mapper
@@ -330,7 +333,7 @@ class DcbEventStoreReadResponse[TDecision](Iterator[TaggedProtocol[TDecision]]):
         sequenced = self._dcb_read_response.__next__()
         with null_metadata_in_context():
             try:
-                return self._mapper.to_tagged_event(sequenced.event)
+                return self._mapper.to_domain(sequenced.event)
             except Exception as e:
                 msg = (
                     f"Failed to deserialise sequenced event"

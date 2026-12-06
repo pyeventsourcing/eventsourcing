@@ -51,7 +51,7 @@ msgspec = ["msgspec>=0.21.1"]
 umadb = ["eventsourcing-umadb>=0.5.0b7"]
 
 [tool.poetry.dependencies]
-#eventsourcing-umadb = {path = "../eventsourcing-umadb", develop = true}
+eventsourcing-umadb = {path = "../eventsourcing-umadb", develop = true}
 
 [project.urls]
 homepage = "https://github.com/pyeventsourcing/eventsourcing"

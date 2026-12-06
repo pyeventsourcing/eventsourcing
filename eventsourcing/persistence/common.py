@@ -24,6 +24,7 @@ from eventsourcing.errors import (
     ProgrammingError,
     WaitInterruptedError,
 )
+from eventsourcing.types import EnvelopeProtocol
 from eventsourcing.utils import (
     TopicError,
     resolve_topic,
@@ -813,3 +814,30 @@ class AbstractTrackingRecorder(Recorder, ABC):
             sleep_interval_ms = min(
                 sleep_interval_ms * 2, remaining * 1000, max_sleep_interval_ms
             )
+
+
+class AbstractMapper[TEnvelope: EnvelopeProtocol[Any], TDecision, TSerialized](
+    WorksWithDecisions[TDecision], ABC
+):
+    """
+    Abstract base class for converting between domain event
+    objects and :class:`StoredEvent` objects.
+    """
+
+    def __init__(
+        self,
+        transcoder: AbstractTranscoder[TDecision],
+        compressor: AbstractCompressor | None = None,
+        cipher: AbstractCipher | None = None,
+    ):
+        self.transcoder = transcoder
+        self.compressor = compressor
+        self.cipher = cipher
+
+    @abstractmethod
+    def to_storage(self, envelope: TEnvelope) -> TSerialized:
+        """Converts the given domain event to a :class:`StoredEvent` object."""
+
+    @abstractmethod
+    def to_domain(self, serialized: TSerialized) -> TEnvelope:
+        """Converts the given :class:`StoredEvent` to a domain event object."""

@@ -17,7 +17,7 @@ from eventsourcing.errors import (
     MapperDeserialisationError,
     TranscodingNotRegisteredError,
 )
-from eventsourcing.persistence.streams import StreamEventMapper
+from eventsourcing.persistence.streams import StreamedDecisionMapper
 from eventsourcing.tests.bank_account_with_dataclasses import BankAccountWithDataclasses
 from eventsourcing.utils import get_topic
 
@@ -48,13 +48,13 @@ class TestDataclassMapper(TestCase):
         )
 
         # Construct mapper with transcoder.
-        mapper = StreamEventMapper[Decision](transcoder=transcoder)
+        mapper = StreamedDecisionMapper[Decision](transcoder=transcoder)
 
         # Map to stored event.
-        stored_event = mapper.to_stored_event(domain_event)
+        stored_event = mapper.to_storage(domain_event)
 
         # Map to domain event.
-        copy = mapper.to_domain_event(stored_event)
+        copy = mapper.to_domain(stored_event)
 
         # Check decrypted copy has correct values.
         assert isinstance(copy.decision, BankAccountWithDataclasses.TransactionAppended)
@@ -66,14 +66,14 @@ class TestDataclassMapper(TestCase):
         self.assertEqual(copy, domain_event)
 
         # Construct mapper with less capable transcoder.
-        mapper = StreamEventMapper(
+        mapper = StreamedDecisionMapper(
             transcoder=LegacyJSONTranscoder(),
             cipher=cipher,
         )
 
         # Check mapper raises MapperDeserialisationError.
         with self.assertRaises(MapperDeserialisationError) as cm:
-            mapper.to_domain_event(stored_event)
+            mapper.to_domain(stored_event)
 
         # Check the error has useful information about the event.
         self.assertIn(get_topic(type(domain_event.decision)), str(cm.exception))
@@ -82,16 +82,16 @@ class TestDataclassMapper(TestCase):
 
         # Check mapper raises TranscodingNotRegisteredError.
         with self.assertRaises(TranscodingNotRegisteredError):
-            mapper.to_stored_event(domain_event)
+            mapper.to_storage(domain_event)
 
         # Construct mapper with cipher.
-        mapper = StreamEventMapper(transcoder=transcoder, cipher=cipher)
+        mapper = StreamedDecisionMapper(transcoder=transcoder, cipher=cipher)
 
         # Map to stored event.
-        stored_event = mapper.to_stored_event(domain_event)
+        stored_event = mapper.to_storage(domain_event)
 
         # Map to domain event.
-        copy = mapper.to_domain_event(stored_event)
+        copy = mapper.to_domain(stored_event)
 
         # Check values are not visible.
         self.assertNotIn("Alice", str(stored_event.state))
@@ -103,17 +103,17 @@ class TestDataclassMapper(TestCase):
         self.assertEqual(len(stored_event.state), 80)
 
         # Construct mapper with cipher and compressor.
-        mapper = StreamEventMapper(
+        mapper = StreamedDecisionMapper(
             transcoder=transcoder,
             cipher=cipher,
             compressor=compressor,
         )
 
         # Map to stored event.
-        stored_event = mapper.to_stored_event(domain_event)
+        stored_event = mapper.to_storage(domain_event)
 
         # Map to domain event.
-        copy = mapper.to_domain_event(stored_event)
+        copy = mapper.to_domain(stored_event)
 
         # Check decompressed copy has correct values.
         self.assertEqual(copy.stream_id, domain_event.stream_id)

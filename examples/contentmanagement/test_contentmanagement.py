@@ -125,7 +125,7 @@ This is a wiki about...
         # Check all the Page events have the correct user IDs.
         user_ids = iter([user_id1, user_id2, user_id3, user_id4, user_id5])
         for notification in app.notification_log.select(start=None, limit=10):
-            domain_event = app.mapper.to_domain_event(notification)
+            domain_event = app.mapper.to_domain(notification)
             if isinstance(domain_event, Page.Event):
                 self.assertEqual(domain_event.get_user_id(), next(user_ids))
 

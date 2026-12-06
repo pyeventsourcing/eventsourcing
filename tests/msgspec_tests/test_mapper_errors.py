@@ -20,10 +20,10 @@
 #             stream_position=1,
 #         )
 #
-#         stored = self.mapper.to_stored_event(event)
+#         stored = self.mapper.to_storage(event)
 #
 #         with self.assertRaises(TypeError) as cm:
-#             self.mapper.to_domain_event(stored)
+#             self.mapper.to_domain(stored)
 #
 #         self.assertIn("Failed to decode msgspec struct", str(cm.exception))
 #         self.assertIn("stream_id: ~TAggregateID", str(cm.exception))

@@ -36,7 +36,7 @@ from eventsourcing.persistence.streams import (
     AbstractApplicationRecorder,
     AbstractProcessRecorder,
     StoredEvent,
-    StreamEventMapper,
+    StreamedDecisionMapper,
 )
 from eventsourcing.postgres import (
     PostgresDatastore,
@@ -1380,7 +1380,7 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactory]):
         self.env[PostgresFactory.POSTGRES_PORT] = "5432"
         self.env[PostgresFactory.POSTGRES_USER] = "eventsourcing"
         self.env[PostgresFactory.POSTGRES_PASSWORD] = "eventsourcing"
-        self.env[PostgresFactory.MAPPER_TOPIC] = get_topic(StreamEventMapper)
+        self.env[PostgresFactory.MAPPER_TOPIC] = get_topic(StreamedDecisionMapper)
         self.env[PostgresFactory.TRANSCODER_TOPIC] = get_topic(Transcoder)
         super().setUp()
 

@@ -31,7 +31,7 @@ from eventsourcing.persistence.streams import (
     AbstractProcessRecorder,
     InfrastructureFactory,
     StoredEvent,
-    StreamEventMapper,
+    StreamedDecisionMapper,
 )
 from eventsourcing.sqlite import (
     SQLiteAggregateRecorder,
@@ -485,7 +485,7 @@ class TestSQLiteInfrastructureFactory(InfrastructureFactoryTestCase[SQLiteFactor
         self.env = Environment("TestCase")
         self.env[InfrastructureFactory.PERSISTENCE_MODULE] = SQLiteFactory.__module__
         self.env[SQLiteFactory.SQLITE_DBNAME] = ":memory:"
-        self.env[SQLiteFactory.MAPPER_TOPIC] = get_topic(StreamEventMapper)
+        self.env[SQLiteFactory.MAPPER_TOPIC] = get_topic(StreamedDecisionMapper)
         self.env[SQLiteFactory.TRANSCODER_TOPIC] = get_topic(Transcoder)
         super().setUp()
 

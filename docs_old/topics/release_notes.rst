@@ -82,7 +82,7 @@ Version 9.4.5 (released 14 May 2025)
     * Changed StoredEvent.originator_id to be a union of UUID and str. Also changed various methods that have originator_id as an argument to accept UUID or str.
     * Adjusted POPO recorders to use str to key dict of aggregate sequences internally.
     * Adjusted SQLite recorders (which already store originator IDs as TEXT) to conditionally convert originator IDs to str when inserting events, and to return originator IDs as str rather than always trying to convert to UUID.
-    * Changed Mapper.to_domain_event() to find from the resolved event class the declared type of its originator_id attribute, and then convert originator_id values from StoredEvent objects to UUID if the attribute type is UUID and the value is str.
+    * Changed Mapper.to_domain() to find from the resolved event class the declared type of its originator_id attribute, and then convert originator_id values from StoredEvent objects to UUID if the attribute type is UUID and the value is str.
     * Changed DomainEvent, which definitely uses UUID aggregate IDs, to assert that its originator_id value is a UUID (just like Pydantic and msgspec Struct will do).
     * Deprecated BaseAggregate.create_id() in favour of defining this on a subclass that has a definite type of aggregate ID. Because it's not possible to return an indefinite type of object.
 

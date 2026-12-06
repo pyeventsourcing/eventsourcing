@@ -9,15 +9,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from docutils import nodes
 
-UMADB_LINKS = {
+EXTERNAL_LINKS = {
     "umadb.Client": "https://umadb.io/clients/python.html",
 }
 
 
 def _resolve_external_refs(app, env, node, contnode):
     target = node.get("reftarget", "")
-    if target in UMADB_LINKS:
-        refnode = nodes.reference("", "", internal=False, refuri=UMADB_LINKS[target])
+    if target in EXTERNAL_LINKS:
+        refnode = nodes.reference("", "", internal=False, refuri=EXTERNAL_LINKS[target])
         refnode += contnode
         return refnode
     return None
@@ -114,7 +114,6 @@ extensions = [
     "myst_parser",
     "sphinx.ext.autodoc",
     "sphinx.ext.napoleon",
-    "sphinx_autodoc_typehints",
     "sphinx.ext.intersphinx",
     "sphinx_copybutton",
 ]
@@ -128,12 +127,17 @@ myst_enable_extensions = [
 
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3", None),
+    "psycopg": ("https://www.psycopg.org/psycopg3/docs", None),
+    "pydantic": ("https://docs.pydantic.dev/latest", None),
 }
 
 # -- Autodoc & type hints ----------------------------------------------------
 
-# autodoc_typehints = "description"
-# python_use_unqualified_type_names = True
+autodoc_typehints = "description"
+autodoc_typehints_description_target = "all"
+autodoc_typehints_format = "short"
+python_use_unqualified_type_names = True
+
 autodoc_default_options = {
     "members": True,
     "member-order": "bysource",
@@ -148,11 +152,6 @@ autodoc_type_aliases = {
     "Evolver": "eventsourcing.types.Evolver",
 }
 
-typehints_use_signature = True
-typehints_use_signature_return = True
-typehints_document_rtype = False
-# typehints_fully_qualified = False
-always_use_bars_union = True
 
 toc_object_entries = True
 toc_object_entries_show_parents = "hide"

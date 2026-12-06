@@ -49,7 +49,7 @@ def put_events(events: Events) -> int | None:
 def get_all_events(topics: Sequence[str] = ()) -> Events:
     return tuple(
         map(
-            _Globals.app.mapper.to_domain_event,
+            _Globals.app.mapper.to_domain,
             _Globals.app.recorder.select_notifications(
                 start=None,
                 limit=1000000,

@@ -1,5 +1,13 @@
 # UmaDB
 
+## Datastore
+
+For more information about UmaDB please [visit the website](https://umadb.io/clients/python.html).
+
+```{eval-rst}
+.. autoclass:: umadb.Client
+```
+
 ## Recorders
 
 ```{eval-rst}
@@ -17,5 +25,23 @@
 ```{eval-rst}
 
 .. autoclass:: eventsourcing_umadb.UmaDBFactory
+
+```
+
+## Testing
+
+Unit testing helpers.
+
+```{eval-rst}
+
+.. automodule:: umadb.testing
+
+```
+
+Pytest fixtures.
+
+```{eval-rst}
+
+.. automodule:: umadb.pytest_plugin
 
 ```

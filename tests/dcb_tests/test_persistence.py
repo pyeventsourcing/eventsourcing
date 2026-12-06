@@ -7,7 +7,7 @@ from eventsourcing.msgspec.transcoder import Transcoder
 from eventsourcing.persistence.dcb import (
     DcbEventStore,
     NotFoundError,
-    TaggedEventMapper,
+    TaggedDecisionMapper,
 )
 from eventsourcing.popo import POPODcbRecorder
 
@@ -16,7 +16,7 @@ class TestRepository(TestCase):
     def test_repository(self) -> None:
         repo = DcbRepository[Decision](
             DcbEventStore(
-                mapper=TaggedEventMapper(transcoder=Transcoder()),
+                mapper=TaggedDecisionMapper(transcoder=Transcoder()),
                 recorder=POPODcbRecorder(),
             )
         )
@@ -27,7 +27,7 @@ class TestRepository(TestCase):
 class TestEventStore(TestCase):
     def test_event_store(self) -> None:
         event_store = DcbEventStore[Decision](
-            mapper=TaggedEventMapper(Transcoder()),
+            mapper=TaggedDecisionMapper(Transcoder()),
             recorder=POPODcbRecorder(),
         )
         event_store.read()  # no args

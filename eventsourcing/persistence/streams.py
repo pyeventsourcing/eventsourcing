@@ -6,13 +6,11 @@ from dataclasses import dataclass, field
 from threading import Event, Thread
 from typing import TYPE_CHECKING, Any, Self, get_origin, override
 
-from eventsourcing.common import Environment, WorksWithDecisions
 from eventsourcing.domain import NIL_UUID, Streamed
 from eventsourcing.errors import MapperDeserialisationError, ProgrammingError
 from eventsourcing.metadata import null_metadata_in_context
 from eventsourcing.persistence.common import (
-    AbstractCipher,
-    AbstractCompressor,
+    AbstractMapper,
     AbstractTrackingRecorder,
     AbstractTranscoder,
     BaseInfrastructureFactory,
@@ -20,11 +18,12 @@ from eventsourcing.persistence.common import (
     Recorder,
     ShutDown,
 )
-from eventsourcing.types import EnvelopeProtocol
 from eventsourcing.utils import get_topic, resolve_topic, strtobool
 
 if TYPE_CHECKING:
     from uuid import UUID
+
+    from eventsourcing.common import Environment
 
 
 class AbstractAggregateRecorder(Recorder, ABC):
@@ -132,7 +131,7 @@ class EventStore[TDecision]:
 
     def __init__(
         self,
-        mapper: AbstractMapper[Streamed[TDecision], TDecision],
+        mapper: AbstractMapper[Streamed[TDecision], TDecision, StoredEvent],
         recorder: AbstractAggregateRecorder,
     ):
         self.mapper = mapper
@@ -144,7 +143,7 @@ class EventStore[TDecision]:
         **kwargs: Any,
     ) -> int | None:
         """Stores domain events in aggregate sequence."""
-        stored_events = [self.mapper.to_stored_event(d) for d in domain_events]
+        stored_events = [self.mapper.to_storage(d) for d in domain_events]
         return self.recorder.insert_events(stored_events, **kwargs)
 
     def get(
@@ -159,7 +158,7 @@ class EventStore[TDecision]:
         """Retrieves domain events from aggregate sequence."""
         with null_metadata_in_context():
             return map(
-                self.mapper.to_domain_event,
+                self.mapper.to_domain,
                 self.recorder.select_events(
                     stream_id=stream_id,
                     gt=gt,
@@ -191,8 +190,8 @@ class InfrastructureFactory[TTrackingRecorder: AbstractTrackingRecorder](
     def mapper[TDecision](
         self,
         transcoder: AbstractTranscoder[TDecision] | None = None,
-        mapper_class: type[StreamEventMapper[TDecision]] | None = None,
-    ) -> StreamEventMapper[TDecision]:
+        mapper_class: type[StreamedDecisionMapper[TDecision]] | None = None,
+    ) -> StreamedDecisionMapper[TDecision]:
         """Constructs a mapper."""
         # Resolve MAPPER_TOPIC if no given class.
         if mapper_class is None:
@@ -200,13 +199,13 @@ class InfrastructureFactory[TTrackingRecorder: AbstractTrackingRecorder](
             if mapper_topic:
                 mapper_class = resolve_topic(mapper_topic)
         if mapper_class is None:
-            mapper_class = StreamEventMapper[TDecision]
+            mapper_class = StreamedDecisionMapper[TDecision]
 
         # Check we have a mapper class.
         assert mapper_class is not None
         origin_mapper_class = get_origin(mapper_class) or mapper_class
         assert isinstance(origin_mapper_class, type), mapper_class
-        assert issubclass(origin_mapper_class, StreamEventMapper), mapper_class
+        assert issubclass(origin_mapper_class, StreamedDecisionMapper), mapper_class
 
         # Construct and return a mapper.
         return mapper_class(
@@ -217,7 +216,9 @@ class InfrastructureFactory[TTrackingRecorder: AbstractTrackingRecorder](
 
     def event_store[TDecision](
         self,
-        mapper: AbstractMapper[Streamed[TDecision], TDecision] | None = None,
+        mapper: (
+            AbstractMapper[Streamed[TDecision], TDecision, StoredEvent] | None
+        ) = None,
         recorder: AbstractAggregateRecorder | None = None,
     ) -> EventStore[TDecision]:
         """Constructs an event store."""
@@ -398,74 +399,49 @@ class ListenNotifyApplicationRecorderSubscription[
                 break
 
 
-class AbstractMapper[TEnvelope: EnvelopeProtocol[Any], TDecision](
-    WorksWithDecisions[TDecision], ABC
+class StreamedDecisionMapper[TDecision](
+    AbstractMapper[Streamed[TDecision], TDecision, StoredEvent]
 ):
-    """
-    Abstract base class for converting between domain event
-    objects and :class:`StoredEvent` objects.
-    """
-
-    def __init__(
-        self,
-        transcoder: AbstractTranscoder[TDecision],
-        compressor: AbstractCompressor | None = None,
-        cipher: AbstractCipher | None = None,
-    ):
-        self.transcoder = transcoder
-        self.compressor = compressor
-        self.cipher = cipher
-
-    @abstractmethod
-    def to_stored_event(self, domain_event: TEnvelope) -> StoredEvent:
-        """Converts the given domain event to a :class:`StoredEvent` object."""
-
-    @abstractmethod
-    def to_domain_event(self, stored_event: StoredEvent) -> TEnvelope:
-        """Converts the given :class:`StoredEvent` to a domain event object."""
-
-
-class StreamEventMapper[TDecision](AbstractMapper[Streamed[TDecision], TDecision]):
     @override
-    def to_stored_event(self, domain_event: Streamed[TDecision]) -> StoredEvent:
-        topic = get_topic(type(domain_event.decision))
-        stored_state = self.transcoder.encode(domain_event.decision)
+    def to_storage(self, envelope: Streamed[TDecision]) -> StoredEvent:
+        topic = get_topic(type(envelope.decision))
+        stored_state = self.transcoder.encode(envelope.decision)
         if self.compressor:
             stored_state = self.compressor.compress(stored_state)
         if self.cipher:
             stored_state = self.cipher.encrypt(stored_state)
         return StoredEvent(
-            stream_id=domain_event.stream_id,
-            stream_position=domain_event.stream_position,
+            stream_id=envelope.stream_id,
+            stream_position=envelope.stream_position,
             topic=topic,
             state=stored_state,
-            event_id=domain_event.event_id,
-            metadata=domain_event.metadata,
+            event_id=envelope.event_id,
+            metadata=envelope.metadata,
         )
 
     @override
-    def to_domain_event(self, stored_event: StoredEvent) -> Streamed[TDecision]:
-        stored_state = stored_event.state
+    def to_domain(self, serialized: StoredEvent) -> Streamed[TDecision]:
+        stored_state = serialized.state
         try:
             if self.cipher:
                 stored_state = self.cipher.decrypt(stored_state)
             if self.compressor:
                 stored_state = self.compressor.decompress(stored_state)
-            cls = resolve_topic(stored_event.topic)
+            cls = resolve_topic(serialized.topic)
             decision = self.transcoder.decode(stored_state, cls)
         except Exception as e:
             msg = (
                 f"Failed to deserialise state of stored event with "
-                f"topic '{stored_event.topic}', "
-                f"stream_id '{stored_event.stream_id}' and "
-                f"stream_position {stored_event.stream_position}: {e}"
+                f"topic '{serialized.topic}', "
+                f"stream_id '{serialized.stream_id}' and "
+                f"stream_position {serialized.stream_position}: {e}"
             )
             raise MapperDeserialisationError(msg) from e
         else:
             return Streamed(
                 decision=decision,
-                event_id=stored_event.event_id,
-                metadata=stored_event.metadata,
-                stream_id=stored_event.stream_id,
-                stream_position=stored_event.stream_position,
+                event_id=serialized.event_id,
+                metadata=serialized.metadata,
+                stream_id=serialized.stream_id,
+                stream_position=serialized.stream_position,
             )

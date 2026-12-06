@@ -173,7 +173,7 @@ class TestParkingLot(TestCase):
 
         # Check all domain events in bounded context.
         notifications = app.notification_log.select(start=None, limit=10)
-        domain_events = [app.mapper.to_domain_event(n) for n in notifications]
+        domain_events = [app.mapper.to_domain(n) for n in notifications]
         self.assertEqual(len(domain_events), 4)
 
         vehicle1_id = Vehicle.create_id("123-123")

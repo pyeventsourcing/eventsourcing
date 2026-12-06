@@ -37,6 +37,7 @@ from eventsourcing.errors import (
 )
 from eventsourcing.metadata import null_metadata_in_context
 from eventsourcing.persistence.common import (
+    AbstractMapper,
     AbstractTrackingRecorder,
     AbstractTranscoder,
     TrackingInfo,
@@ -49,17 +50,17 @@ from eventsourcing.persistence.dcb import (
     DcbQuery,
     DcbQueryItem,
     NotFoundError,
-    TaggedEventMapper,
+    TaggedDecisionMapper,
 )
 from eventsourcing.persistence.streams import (
     AbstractApplicationRecorder,
-    AbstractMapper,
     AbstractProcessRecorder,
     ApplicationRecorderSubscription,
     EventStore,
     InfrastructureFactory,
     Notification,
-    StreamEventMapper,
+    StoredEvent,
+    StreamedDecisionMapper,
 )
 from eventsourcing.types import (
     CollectorProtocol,
@@ -729,7 +730,7 @@ class AggregatesApplicationSubscription[TDecision](
     def __init__(
         self,
         subscription: ApplicationRecorderSubscription[AbstractApplicationRecorder],
-        mapper: AbstractMapper[Streamed[TDecision], TDecision],
+        mapper: AbstractMapper[Streamed[TDecision], TDecision, StoredEvent],
         context_name: str,
     ):
         """
@@ -752,7 +753,7 @@ class AggregatesApplicationSubscription[TDecision](
         notification = next(self.subscription)
         tracking = TrackingInfo(self.context_name, notification.id)
         with null_metadata_in_context():
-            domain_event = self.mapper.to_domain_event(notification)
+            domain_event = self.mapper.to_domain(notification)
         return domain_event, tracking
 
     @override
@@ -839,7 +840,7 @@ class GenericAggregatesApplication[
         """
         return InfrastructureFactory.construct(environment)
 
-    def construct_mapper(self) -> StreamEventMapper[TDecision]:
+    def construct_mapper(self) -> StreamedDecisionMapper[TDecision]:
         """Constructs a :class:`~eventsourcing.persistence.Mapper`
         for use by the application.
         """
@@ -1066,7 +1067,7 @@ class DcbApplicationSubscription[
     def __init__(
         self,
         subscription: AbstractDcbSubscription[TRecorder],
-        mapper: TaggedEventMapper[TDecision],
+        mapper: TaggedDecisionMapper[TDecision],
         context_name: str,
     ):
         """
@@ -1090,7 +1091,7 @@ class DcbApplicationSubscription[
         tracking = TrackingInfo(self.context_name, sequenced.position)
         with null_metadata_in_context():
             try:
-                event = self.mapper.to_tagged_event(sequenced.event)
+                event = self.mapper.to_domain(sequenced.event)
             except Exception as e:
                 msg = (
                     f"Failed to deserialise sequenced event"
@@ -1131,7 +1132,7 @@ class GenericDcbApplication[TDecision](
     def __init__(self, *, env: EnvType | None = None, context_name: str | None = None):
         super().__init__(env=env, context_name=context_name)
         transcoder = self.construct_transcoder()
-        self.mapper = TaggedEventMapper[TDecision](
+        self.mapper = TaggedDecisionMapper[TDecision](
             transcoder=transcoder,
             compressor=self.factory.compressor(),
             cipher=self.factory.cipher(),

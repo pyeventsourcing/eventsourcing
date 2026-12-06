@@ -521,7 +521,7 @@ must be constructed with a :ref:`transcoder<Transcoder>` object.
 
     mapper = DataclassMapper(transcoder=transcoder)
 
-The :class:`~eventsourcing.persistence.DataclassMapper` class defines a :func:`~eventsourcing.persistence.DataclassMapper.to_stored_event`
+The :class:`~eventsourcing.persistence.DataclassMapper` class defines a :func:`~eventsourcing.persistence.DataclassMapper.to_storage`
 method, which converts :class:`~eventsourcing.domain.DomainEvent` objects to :class:`~eventsourcing.persistence.StoredEvent`
 objects.
 
@@ -538,17 +538,17 @@ objects.
         obj=obj1,
     )
 
-    stored_event = mapper.to_stored_event(domain_event)
+    stored_event = mapper.to_storage(domain_event)
     assert isinstance(stored_event, StoredEvent)
 
 
-The :class:`~eventsourcing.persistence.DataclassMapper` class defines a :func:`~eventsourcing.persistence.DataclassMapper.to_domain_event`
+The :class:`~eventsourcing.persistence.DataclassMapper` class defines a :func:`~eventsourcing.persistence.DataclassMapper.to_domain`
 method, which converts :class:`~eventsourcing.persistence.StoredEvent` objects to :class:`~eventsourcing.domain.DomainEvent`
 objects.
 
 .. code-block:: python
 
-    assert mapper.to_domain_event(stored_event) == domain_event
+    assert mapper.to_domain(stored_event) == domain_event
 
 
 .. _Compression:
@@ -577,8 +577,8 @@ Python's :mod:`zlib` module.
         compressor=compressor,
     )
 
-    compressed_stored_event = mapper.to_stored_event(domain_event)
-    assert mapper.to_domain_event(compressed_stored_event) == domain_event
+    compressed_stored_event = mapper.to_storage(domain_event)
+    assert mapper.to_domain(compressed_stored_event) == domain_event
 
 The compressed state of a stored event will normally be much
 smaller than the state of a stored event that is not compressed.
@@ -643,9 +643,9 @@ decrypt stored events as that which was used to encrypt stored events.
         cipher=cipher,
     )
 
-    encrypted_stored_event = mapper.to_stored_event(domain_event)
+    encrypted_stored_event = mapper.to_storage(domain_event)
 
-    assert mapper.to_domain_event(encrypted_stored_event) == domain_event
+    assert mapper.to_domain(encrypted_stored_event) == domain_event
 
 
 The state of an encrypted stored event will normally be slightly larger
@@ -672,8 +672,8 @@ Stored events can be both compressed and encrypted.
         compressor=compressor,
     )
 
-    compressed_and_encrypted = mapper.to_stored_event(domain_event)
-    assert mapper.to_domain_event(compressed_and_encrypted) == domain_event
+    compressed_and_encrypted = mapper.to_storage(domain_event)
+    assert mapper.to_domain(compressed_and_encrypted) == domain_event
 
 
 The state of a stored event that is both compressed and encrypted will

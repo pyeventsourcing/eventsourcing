@@ -11,7 +11,7 @@ from eventsourcing.persistence.streams import (
     AbstractApplicationRecorder,
     AbstractProcessRecorder,
     StoredEvent,
-    StreamEventMapper,
+    StreamedDecisionMapper,
 )
 from eventsourcing.popo import (
     POPOAggregateRecorder,
@@ -178,7 +178,7 @@ class TestPOPOInfrastructureFactory(InfrastructureFactoryTestCase[POPOFactory]):
     @override
     def setUp(self) -> None:
         self.env = Environment("TestCase")
-        self.env[POPOFactory.MAPPER_TOPIC] = get_topic(StreamEventMapper)
+        self.env[POPOFactory.MAPPER_TOPIC] = get_topic(StreamedDecisionMapper)
         self.env[POPOFactory.TRANSCODER_TOPIC] = get_topic(Transcoder)
 
         super().setUp()

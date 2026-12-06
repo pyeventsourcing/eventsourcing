@@ -494,17 +494,17 @@ are four notifications in the notification log.
     assert b"play dead" in section.items[3].state
 
 A domain event can be reconstructed from an event notification by calling the
-application's mapper method :func:`~eventsourcing.persistence.Mapper.to_domain_event`.
+application's mapper method :func:`~eventsourcing.persistence.Mapper.to_domain`.
 If the application is configured to encrypt stored events, the event notification
 will also be encrypted, but the mapper will decrypt the event notification.
 
 .. code-block:: python
 
-    domain_event = dog_school.mapper.to_domain_event(section.items[0])
+    domain_event = dog_school.mapper.to_domain(section.items[0])
     assert isinstance(domain_event, Dog.Created)
     assert domain_event.stream_id == dog_id
 
-    domain_event = dog_school.mapper.to_domain_event(section.items[3])
+    domain_event = dog_school.mapper.to_domain(section.items[3])
     assert isinstance(domain_event, Dog.TrickAdded)
     assert domain_event.stream_id == dog_id
     assert domain_event.trick == "play dead"
