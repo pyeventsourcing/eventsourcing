@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, override
 from uuid import UUID
 
+from eventsourcing.common import ClosingContextManager
 from eventsourcing.domain import NIL_UUID
 from eventsourcing.errors import (
     DatabaseError,
@@ -218,7 +219,7 @@ class SQLiteConnectionPool(AbstractConnectionPool[SQLiteConnection]):
         return SQLiteConnection(sqlite_conn=c, max_age=self.max_age)
 
 
-class SQLiteDatastore:
+class SQLiteDatastore(ClosingContextManager):
     def __init__(
         self,
         db_name: str,
@@ -258,11 +259,9 @@ class SQLiteDatastore:
         finally:
             self.pool.put_connection(conn)
 
+    @override
     def close(self) -> None:
         self.pool.close()
-
-    def __del__(self) -> None:
-        self.close()
 
 
 class SQLiteRecorder(Recorder):

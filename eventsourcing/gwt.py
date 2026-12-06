@@ -95,7 +95,7 @@ class When[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:
 
         if isinstance(self.slice, GenericCommandSlice):
             self.slice.execute()
-        self.collected = list(self.slice.collect_new_envelopes())
+        self.collected = self.slice.collect_new_envelopes()
 
     def then(
         self,

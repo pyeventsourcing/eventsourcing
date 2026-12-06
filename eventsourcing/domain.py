@@ -94,7 +94,7 @@ class GenericEnvelope[TDecision]:
 
 @dataclass(kw_only=True, frozen=True)
 class Tagged[TDecision](GenericEnvelope[TDecision]):
-    tags: list[str]
+    tags: Sequence[str]
 
 
 @dataclass(kw_only=True, frozen=True)
@@ -390,7 +390,7 @@ class GenericGroup[
         self.new_envelopes.append(new_event)
 
 
-@dataclass
+@dataclass(frozen=True)
 class Selector:
     types: Sequence[type[AbstractDecision]] = ()
     tags: Sequence[str] = ()

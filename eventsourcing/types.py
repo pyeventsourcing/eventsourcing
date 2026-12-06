@@ -22,7 +22,7 @@ class EnvelopeProtocol[TDecision](Protocol):
 @runtime_checkable
 class TaggedProtocol[TDecision](EnvelopeProtocol[TDecision], Protocol):
     @property
-    def tags(self) -> list[str]: ...
+    def tags(self) -> Sequence[str]: ...
 
 
 @runtime_checkable

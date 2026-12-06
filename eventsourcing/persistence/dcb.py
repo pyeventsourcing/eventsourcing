@@ -16,7 +16,6 @@ from eventsourcing.persistence.common import (
     Queue,
     ShutDown,
 )
-from eventsourcing.types import TaggedProtocol
 from eventsourcing.utils import get_topic, resolve_topic
 
 if TYPE_CHECKING:
@@ -31,7 +30,7 @@ if TYPE_CHECKING:
     )
 
 
-@dataclass
+@dataclass(frozen=True)
 class DcbQueryItem:
     """Single selection criterion within a :class:`DcbQuery`.
 
@@ -39,11 +38,11 @@ class DcbQueryItem:
     AND all tags in ``tags`` are present in the event's ``tags``.
     """
 
-    types: list[str] = field(default_factory=list)
-    tags: list[str] = field(default_factory=list)
+    types: Sequence[str] = field(default_factory=tuple)
+    tags: Sequence[str] = field(default_factory=tuple)
 
 
-@dataclass
+@dataclass(frozen=True)
 class DcbQuery:
     """Filter selecting events across an event store.
 
@@ -51,7 +50,7 @@ class DcbQuery:
     or if ``items`` is empty.
     """
 
-    items: list[DcbQueryItem] = field(default_factory=list)
+    items: Sequence[DcbQueryItem] = field(default_factory=tuple)
 
 
 @dataclass
@@ -68,7 +67,7 @@ class DcbAppendCondition:
     after: int | None = None
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, frozen=True)
 class DcbEvent:
     """Serialised domain event appended or read from a :class:`AbstractDcbRecorder`."""
 
@@ -78,7 +77,7 @@ class DcbEvent:
     data: bytes
     """Serialised event payload."""
 
-    tags: list[str] = field(default_factory=list)
+    tags: Sequence[str] = field(default_factory=tuple)
     """Consistency boundary tags associated with the event."""
 
     event_id: UUID
@@ -309,7 +308,7 @@ class DcbEventStore[TDecision]:
         )
 
 
-class DcbEventStoreReadResponse[TDecision](Iterator[TaggedProtocol[TDecision]]):
+class DcbEventStoreReadResponse[TDecision](Iterator[Tagged[TDecision]]):
     def __init__(
         self,
         dcb_read_response: AbstractDcbReadResponse,
@@ -323,7 +322,7 @@ class DcbEventStoreReadResponse[TDecision](Iterator[TaggedProtocol[TDecision]]):
         return self._dcb_read_response.head
 
     @override
-    def __next__(self) -> TaggedProtocol[TDecision]:
+    def __next__(self) -> Tagged[TDecision]:
         sequenced = self._dcb_read_response.__next__()
         with null_metadata_in_context():
             try:
