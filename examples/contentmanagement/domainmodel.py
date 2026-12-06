@@ -5,7 +5,7 @@ from typing import override
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from eventsourcing.decorator import event
-from eventsourcing.metadata import get_metadata_from_context
+from eventsourcing.metadata import get_metadata
 from eventsourcing.pydantic import Aggregate, Decision
 from examples.contentmanagement.utils import apply_diff, create_diff
 
@@ -20,7 +20,7 @@ class Page(Aggregate):
             obj.modified_by = self.get_user_id()
 
         def get_user_id(self) -> UUID:
-            return UUID(get_metadata_from_context()["user_id"])
+            return UUID(get_metadata()["user_id"])
 
     class Created(Event):
         title: str

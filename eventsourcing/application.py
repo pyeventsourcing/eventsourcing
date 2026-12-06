@@ -35,7 +35,7 @@ from eventsourcing.errors import (
     NotFoundError,
     ProgrammingError,
 )
-from eventsourcing.metadata import null_metadata_in_context
+from eventsourcing.metadata import clear_metadata
 from eventsourcing.persistence.common import (
     AbstractMapper,
     AbstractTrackingRecorder,
@@ -752,7 +752,7 @@ class AggregatesApplicationSubscription[TDecision](
         """
         notification = next(self.subscription)
         tracking = TrackingInfo(self.context_name, notification.id)
-        with null_metadata_in_context():
+        with clear_metadata():
             domain_event = self.mapper.to_domain(notification)
         return domain_event, tracking
 
@@ -1079,7 +1079,7 @@ class DcbApplicationSubscription[TDecision](
         """
         sequenced = next(self.subscription)
         tracking = TrackingInfo(self.context_name, sequenced.position)
-        with null_metadata_in_context():
+        with clear_metadata():
             try:
                 event = self.mapper.to_domain(sequenced.event)
             except Exception as e:

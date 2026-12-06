@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from unittest import TestCase
 
-from eventsourcing.metadata import put_metadata_in_context
+from eventsourcing.metadata import update_metadata
 from examples.aggregate7.application import DogSchool
 
 
@@ -13,7 +13,7 @@ class TestDogSchool(TestCase):
         school = DogSchool()
 
         # Evolve application state.
-        with put_metadata_in_context({"user_id": "user-1"}):
+        with update_metadata({"user_id": "user-1"}):
             dog_id = school.register_dog("Fido")
             school.add_trick(dog_id, "roll over")
             school.add_trick(dog_id, "play dead")

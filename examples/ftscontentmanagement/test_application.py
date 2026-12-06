@@ -4,7 +4,7 @@ from typing import ClassVar, override
 from unittest import TestCase
 from uuid import uuid4
 
-from eventsourcing.metadata import put_metadata_in_context
+from eventsourcing.metadata import update_metadata
 from eventsourcing.tests.postgres_utils import drop_tables
 from eventsourcing.utils import get_topic
 from examples.ftscontentmanagement.application import FtsContentManagement
@@ -22,7 +22,7 @@ class FtsContentManagementTestCase(TestCase):
         # Set user_id context variable.
         user_id = uuid4()
         # Create empty pages.
-        with put_metadata_in_context({"user_id": str(user_id)}):
+        with update_metadata({"user_id": str(user_id)}):
             app.create_page(title="Animals", slug="animals")
             app.create_page(title="Plants", slug="plants")
             app.create_page(title="Minerals", slug="minerals")
@@ -33,7 +33,7 @@ class FtsContentManagementTestCase(TestCase):
         self.assertEqual(0, len(app.search("zinc")))
 
         # Update the pages.
-        with put_metadata_in_context({"user_id": str(user_id)}):
+        with update_metadata({"user_id": str(user_id)}):
             app.update_body(slug="animals", body="cat dog zebra")
             app.update_body(slug="plants", body="bluebell rose jasmine")
             app.update_body(slug="minerals", body="iron zinc calcium")

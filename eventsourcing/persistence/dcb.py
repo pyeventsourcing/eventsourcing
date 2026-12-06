@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, Self, override
 
 from eventsourcing.domain import Selector, Tagged
 from eventsourcing.errors import MapperDeserialisationError, ProgrammingError
-from eventsourcing.metadata import null_metadata_in_context
+from eventsourcing.metadata import clear_metadata
 from eventsourcing.persistence.common import (
     AbstractMapper,
     AbstractTrackingRecorder,
@@ -324,7 +324,7 @@ class DcbEventStoreReadResponse[TDecision](Iterator[Tagged[TDecision]]):
     @override
     def __next__(self) -> Tagged[TDecision]:
         sequenced = self._dcb_read_response.__next__()
-        with null_metadata_in_context():
+        with clear_metadata():
             try:
                 return self._mapper.to_domain(sequenced.event)
             except Exception as e:

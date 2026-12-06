@@ -11,7 +11,7 @@ from eventsourcing.cryptography import AESCipher
 from eventsourcing.decorator import event, triggers
 from eventsourcing.domain import Selector
 from eventsourcing.errors import NotFoundError
-from eventsourcing.metadata import get_metadata_from_context, put_metadata_in_context
+from eventsourcing.metadata import get_metadata, update_metadata
 from eventsourcing.utils import get_topic
 
 
@@ -50,7 +50,7 @@ class TestDcbApplication(TestCase):
 
             @override
             def apply(self, obj: Any) -> None:
-                obj.created_by = get_metadata_from_context()["user_id"]
+                obj.created_by = get_metadata()["user_id"]
 
         class Create(msgspec.CommandSlice):
             def __init__(self, obj_id: str, a: str) -> None:
@@ -94,7 +94,7 @@ class TestDcbApplication(TestCase):
             msgspec.DcbApplication() as app,
             app.application_subscription(app.recorder.head()) as subscription,
         ):
-            with put_metadata_in_context(metadata):
+            with update_metadata(metadata):
                 # Do the 'Create' slice.
                 position = app.do(Create(obj_id=obj_id, a="1"))
             # Do the 'Read' slice.
@@ -139,7 +139,7 @@ class TestDcbRepository(TestCase):
 
             @override
             def apply(self, obj: MyEnduringObject) -> None:
-                obj.created_by = get_metadata_from_context()["user_id"]
+                obj.created_by = get_metadata()["user_id"]
 
         class Updated(msgspec.Decision):
             obj_id: str
@@ -182,7 +182,7 @@ class TestDcbRepository(TestCase):
 
             # Construct an enduring object.
             obj_id = str(uuid4())
-            with put_metadata_in_context(metadata):
+            with update_metadata(metadata):
                 obj = MyEnduringObject(obj_id=obj_id)
                 obj.update()
 

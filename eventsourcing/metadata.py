@@ -12,7 +12,7 @@ _ctx_event_metadata: contextvars.ContextVar[dict[str, str] | None] = (
 )
 
 
-def get_metadata_from_context() -> dict[str, str]:
+def get_metadata() -> dict[str, str]:
     """
     Copies metadata dict from context variable. Used to initialise event attribute.
     """
@@ -21,7 +21,7 @@ def get_metadata_from_context() -> dict[str, str]:
 
 
 @contextmanager
-def put_metadata_in_context(metadata: dict[str, str]) -> Generator[None]:
+def update_metadata(metadata: dict[str, str]) -> Generator[None]:
     """
     Updates metadata dict in context variable. Use this in your request handlers.
     """
@@ -39,13 +39,7 @@ def put_metadata_in_context(metadata: dict[str, str]) -> Generator[None]:
 
 
 @contextmanager
-def metadata(metadata: dict[str, str]) -> Generator[None]:
-    with put_metadata_in_context(metadata):
-        yield
-
-
-@contextmanager
-def set_metadata_in_context(metadata: dict[str, str]) -> Generator[None]:
+def replace_metadata(metadata: dict[str, str]) -> Generator[None]:
     """
     Overrides metadata dict in context variable. Used when mutating perspectives.
     """
@@ -61,7 +55,7 @@ def set_metadata_in_context(metadata: dict[str, str]) -> Generator[None]:
 
 
 @contextmanager
-def null_metadata_in_context() -> Generator[None]:
+def clear_metadata() -> Generator[None]:
     """
     Masks metadata with an empty dict. Used when reconstructing domain events.
     """

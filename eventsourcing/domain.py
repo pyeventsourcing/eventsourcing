@@ -27,7 +27,7 @@ from eventsourcing.decorator import (
     get_decorated_func,
 )
 from eventsourcing.errors import ProgrammingError
-from eventsourcing.metadata import get_metadata_from_context, set_metadata_in_context
+from eventsourcing.metadata import get_metadata, replace_metadata
 from eventsourcing.types import (
     Evolver,
     MutableAggregateProtocol,
@@ -85,10 +85,10 @@ class AbstractDecision(ABC):
 class GenericEnvelope[TDecision]:
     decision: TDecision
     event_id: UUID = field(default_factory=uuid4)
-    metadata: dict[str, str] = field(default_factory=get_metadata_from_context)
+    metadata: dict[str, str] = field(default_factory=get_metadata)
 
     def mutate[TState](self, obj: TState | None) -> TState | None:
-        with set_metadata_in_context(self.metadata):
+        with replace_metadata(self.metadata):
             return cast(MutatorProtocol, self.decision).mutate(obj)
 
 

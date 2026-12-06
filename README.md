@@ -300,7 +300,7 @@ slices, and vice versa.
 from datetime import datetime
 from uuid import UUID
 
-from eventsourcing.metadata import put_metadata_in_context
+from eventsourcing.metadata import update_metadata
 
 
 def test_dog_school(
@@ -318,7 +318,7 @@ def test_dog_school(
 
     # Context attributes become event metadata.
     context_attributes = {"user_id": "user-123"}
-    with put_metadata_in_context(context_attributes):
+    with update_metadata(context_attributes):
         # Evolve application state.
         position, dog_id = app.register_dog('Fido')
         assert position == head + 1

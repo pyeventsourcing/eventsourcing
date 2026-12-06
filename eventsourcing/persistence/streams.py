@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, Self, get_origin, override
 
 from eventsourcing.domain import NIL_UUID, Streamed
 from eventsourcing.errors import MapperDeserialisationError, ProgrammingError
-from eventsourcing.metadata import null_metadata_in_context
+from eventsourcing.metadata import clear_metadata
 from eventsourcing.persistence.common import (
     AbstractMapper,
     AbstractTrackingRecorder,
@@ -156,7 +156,7 @@ class EventStore[TDecision]:
         limit: int | None = None,
     ) -> Iterator[Streamed[TDecision]]:
         """Retrieves domain events from aggregate sequence."""
-        with null_metadata_in_context():
+        with clear_metadata():
             return map(
                 self.mapper.to_domain,
                 self.recorder.select_events(

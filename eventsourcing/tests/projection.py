@@ -8,7 +8,7 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 from eventsourcing.decorator import triggers
 from eventsourcing.domain import GenericEnvelope, GenericPerspective
 from eventsourcing.errors import IntegrityError, NotFoundError
-from eventsourcing.metadata import metadata, put_metadata_in_context
+from eventsourcing.metadata import update_metadata
 from eventsourcing.msgspec import (
     Aggregate,
     AggregatesApplication,
@@ -415,7 +415,7 @@ class AggregatesToAggregatesTestCase(TestCase):
                     "causation_id": str(correlation_id),
                 }
 
-            with metadata(fresh_metadata()):
+            with update_metadata(fresh_metadata()):
                 notification_id = p.upstream.save(
                     StudentAggregate(student_id=str(uuid4()))
                 )
@@ -423,7 +423,7 @@ class AggregatesToAggregatesTestCase(TestCase):
             self.assertEqual(1, p.downstream.get_count(StudentRegistered))
             self.assertEqual(0, p.downstream.get_count(StudentNameChanged))
 
-            with put_metadata_in_context(fresh_metadata()):
+            with update_metadata(fresh_metadata()):
                 notification_id = p.upstream.save(
                     StudentAggregate(student_id=str(uuid4()))
                 )
@@ -431,7 +431,7 @@ class AggregatesToAggregatesTestCase(TestCase):
             self.assertEqual(2, p.downstream.get_count(StudentRegistered))
             self.assertEqual(0, p.downstream.get_count(StudentNameChanged))
 
-            with put_metadata_in_context(fresh_metadata()):
+            with update_metadata(fresh_metadata()):
                 notification_id = p.upstream.save(
                     StudentAggregate(student_id=str(uuid4()))
                 )
@@ -439,7 +439,7 @@ class AggregatesToAggregatesTestCase(TestCase):
             self.assertEqual(3, p.downstream.get_count(StudentRegistered))
             self.assertEqual(0, p.downstream.get_count(StudentNameChanged))
 
-            with put_metadata_in_context(fresh_metadata()):
+            with update_metadata(fresh_metadata()):
                 aggregate = StudentAggregate(student_id=str(uuid4()))
                 aggregate.change_name()
             notification_id = p.upstream.save(aggregate)
@@ -570,28 +570,28 @@ class DcbToDcbReadModelTestCase(TestCase):
                     "causation_id": str(correlation_id),
                 }
 
-            with put_metadata_in_context(fresh_metadata()):
+            with update_metadata(fresh_metadata()):
                 position = upstream.repository.save(StudentEntity())
             processor.wait(position)
 
             self.assertEqual(1, downstream.get_count(StudentRegistered))
             self.assertEqual(0, downstream.get_count(StudentNameChanged))
 
-            with put_metadata_in_context(fresh_metadata()):
+            with update_metadata(fresh_metadata()):
                 position = upstream.repository.save(StudentEntity())
             processor.wait(position)
 
             self.assertEqual(2, downstream.get_count(StudentRegistered))
             self.assertEqual(0, downstream.get_count(StudentNameChanged))
 
-            with put_metadata_in_context(fresh_metadata()):
+            with update_metadata(fresh_metadata()):
                 position = upstream.repository.save(StudentEntity())
             processor.wait(position)
 
             self.assertEqual(3, downstream.get_count(StudentRegistered))
             self.assertEqual(0, downstream.get_count(StudentNameChanged))
 
-            with put_metadata_in_context(fresh_metadata()):
+            with update_metadata(fresh_metadata()):
                 aggregate = StudentEntity()
                 aggregate.change_name()
             position = upstream.repository.save(aggregate)
@@ -653,28 +653,28 @@ class DcbToDcbReadModelTestCase(TestCase):
                     "causation_id": str(correlation_id),
                 }
 
-            with put_metadata_in_context(fresh_metadata()):
+            with update_metadata(fresh_metadata()):
                 position = app.repository.save(StudentEntity())
             p.wait(position)
 
             self.assertEqual(1, policy.get_count(StudentRegistered))
             self.assertEqual(0, policy.get_count(StudentNameChanged))
 
-            with put_metadata_in_context(fresh_metadata()):
+            with update_metadata(fresh_metadata()):
                 position = app.repository.save(StudentEntity())
             p.wait(position)
 
             self.assertEqual(2, policy.get_count(StudentRegistered))
             self.assertEqual(0, policy.get_count(StudentNameChanged))
 
-            with put_metadata_in_context(fresh_metadata()):
+            with update_metadata(fresh_metadata()):
                 position = app.repository.save(StudentEntity())
             p.wait(position)
 
             self.assertEqual(3, policy.get_count(StudentRegistered))
             self.assertEqual(0, policy.get_count(StudentNameChanged))
 
-            with put_metadata_in_context(fresh_metadata()):
+            with update_metadata(fresh_metadata()):
                 aggregate = StudentEntity()
                 aggregate.change_name()
             position = app.repository.save(aggregate)

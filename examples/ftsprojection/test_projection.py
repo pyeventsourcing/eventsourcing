@@ -4,7 +4,7 @@ import unittest
 from typing import ClassVar, override
 from uuid import uuid4
 
-from eventsourcing.metadata import put_metadata_in_context
+from eventsourcing.metadata import update_metadata
 from eventsourcing.postgres import PostgresDatastore
 from eventsourcing.tests.postgres_utils import drop_tables
 from examples.contentmanagement.application import ContentManagement
@@ -56,7 +56,7 @@ class TestFtsProjection(unittest.TestCase):
 
         # Create some content in the write model.
         user_id = uuid4()
-        with put_metadata_in_context({"user_id": str(user_id)}):
+        with update_metadata({"user_id": str(user_id)}):
             write_model.create_page(title="Animals", slug="animals")
             write_model.update_body(slug="animals", body="cat dog zebra")
             write_model.create_page(title="Plants", slug="plants")
@@ -112,7 +112,7 @@ class TestFtsProjection(unittest.TestCase):
         self.assertEqual({"animals", "plants"}, {p.slug for p in pages})
 
         # Create some more content.
-        with put_metadata_in_context({"user_id": str(user_id)}):
+        with update_metadata({"user_id": str(user_id)}):
             write_model.create_page(title="Minerals", slug="minerals")
             notification_id = write_model.update_body(
                 slug="minerals", body="iron zinc calcium"
