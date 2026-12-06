@@ -154,7 +154,7 @@ class EventCountersViewTestCase(TestCase):
         view.wait("upstream", 3)
 
         # Check the wait() method raises a TimeoutError when
-        # we wait for a postion that has not been recorded.
+        # we wait for a position that has not been recorded.
         with self.assertRaises(TimeoutError):
             view.wait("upstream", 4, timeout=0.5)
 

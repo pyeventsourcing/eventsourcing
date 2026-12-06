@@ -1,6 +1,6 @@
 This section describes how to setup PostgreSQL on MacOS so developers can run the test suite:
 
-- install postgresl with homebrew:
+- install postgresql with homebrew:
 
 $ brew install postgresql
 
