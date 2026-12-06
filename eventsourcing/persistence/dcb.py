@@ -116,7 +116,7 @@ class AbstractDcbReadResponse(Iterator[DcbSequencedEvent], ABC):
 
 
 class AbstractDcbRecorder(AbstractTrackingRecorder, ABC):
-    """Abstract interface for Dynamic Consistency Boundary (DCB) event recorders."""
+    """Abstract interface for Dynamic Consistency Boundaries (DCB) event recorders."""
 
     @abstractmethod
     def head(self) -> int | None:

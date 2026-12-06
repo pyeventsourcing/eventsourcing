@@ -1,6 +1,6 @@
 # Dataclasses
 
-The `eventsourcing.dataclasses` module implements decisions with the Python Standard Library.
+The `eventsourcing.dataclasses` module implements modeling with the Python dataclasses.
 
 
 ## Common

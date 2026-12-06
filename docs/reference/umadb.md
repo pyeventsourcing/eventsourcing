@@ -1,6 +1,6 @@
 # UmaDB
 
-The `eventsourcing_umadb` module implements recorders with [UmaDB](https://umadb.io/clients/python.html).
+The `eventsourcing_umadb` module implements storage with [UmaDB](https://umadb.io/clients/python.html).
 
 ## Datastore
 

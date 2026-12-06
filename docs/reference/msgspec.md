@@ -1,6 +1,6 @@
 # Msgspec
 
-The `eventsourcing.msgspec` module implements decisions with [msgspec](https://msgspec.dev/structs).
+The `eventsourcing.msgspec` module implements modeling with [msgspec](https://msgspec.dev/structs).
 
 ## Common
 

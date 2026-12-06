@@ -1,6 +1,6 @@
 # SQLite
 
-The `eventsourcing.sqlite` module implements recorders with [SQLite](https://www.sqlite.org).
+The `eventsourcing.sqlite` module implements storage with [SQLite](https://www.sqlite.org).
 
 
 ## Datastore

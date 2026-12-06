@@ -1,6 +1,6 @@
 # Applications
 
-## Shared Application Primitives
+## Shared Primitives
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.application.BoundedContext

@@ -1,6 +1,6 @@
 # Pydantic
 
-The `eventsourcing.msgspec` module implements decisions with [Pydantic](https://pydantic.dev/docs/validation/latest/get-started/).
+The `eventsourcing.msgspec` module implements modeling with [Pydantic](https://pydantic.dev/docs/validation/latest/get-started/).
 
 ## Common
 

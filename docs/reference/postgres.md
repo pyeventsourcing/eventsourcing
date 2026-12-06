@@ -1,6 +1,6 @@
 # PostgreSQL
 
-The `eventsourcing.postgres` module implements recorders with [PostgreSQL](https://www.postgresql.org).
+The `eventsourcing.postgres` module implements storage with [PostgreSQL](https://www.postgresql.org).
 
 ## Datastore
 ```{eval-rst}

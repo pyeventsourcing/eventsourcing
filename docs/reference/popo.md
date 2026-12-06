@@ -1,6 +1,6 @@
 # In-Memory
 
-The `eventsourcing.popo` module implements recorders with plain-old Python objects.
+The `eventsourcing.popo` module implements storage in memory with plain-old Python objects.
 
 ## Recorders
 ```{eval-rst}

@@ -1,8 +1,6 @@
 # Persistence
 
-## Abstract Base
-
-Storage interfaces.
+## Storage Interfaces
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.persistence.common.ClosingContextManager
