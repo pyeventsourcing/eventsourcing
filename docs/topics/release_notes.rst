@@ -24,6 +24,11 @@ with previous major versions. However the underlying principles are the
 same, and so conversion of code and stored events is very possible.
 
 
+Version 9.5.9 (released 6 Dec 2026)
+-----------------------------------
+
+* Fixed aggregates declared with class annotations on Python 3.14 (@aliasser on GitHub, issue #314, PR #315).
+
 Version 9.5.8 (released 2 Dec 2026)
 -----------------------------------
 
