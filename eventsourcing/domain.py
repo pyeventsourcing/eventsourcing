@@ -212,7 +212,9 @@ def datetime_now_with_tzinfo() -> datetime:
 
 
 def create_utc_datetime_now() -> datetime:
-    """Deprected in favour of :func:`~eventsourcing.domain.datetime_now_with_tzinfo`."""
+    """
+    Deprecated in favour of :func:`~eventsourcing.domain.datetime_now_with_tzinfo`.
+    """
     msg = (
         "'create_utc_datetime_now()' is deprecated, "
         "use 'datetime_now_with_tzinfo()' instead"

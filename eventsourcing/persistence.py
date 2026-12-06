@@ -1227,7 +1227,7 @@ class ConnectionPool(ABC, Generic[TConnection]):
         writing are kept waiting whilst another connection for writing
         is in use.
 
-        If reading and writing are mutually exclusive, requsts for
+        If reading and writing are mutually exclusive, requests for
         connections for writing are kept waiting whilst connections
         for reading are in use, and requests for connections for reading
         are kept waiting whilst a connection for writing is in use.
@@ -1275,7 +1275,7 @@ class ConnectionPool(ABC, Generic[TConnection]):
                     with self._no_readers:
                         self._num_readers += 1
 
-                # Actually try to get a connection withing the time remaining.
+                # Actually try to get a connection within the time remaining.
                 conn = self._get_connection(
                     timeout=self._time_remaining(timeout, started)
                 )
