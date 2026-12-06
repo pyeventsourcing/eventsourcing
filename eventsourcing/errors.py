@@ -5,6 +5,12 @@ class EventSourcingError(Exception):
     """Base exception class."""
 
 
+class NotFoundError(EventSourcingError):
+    """
+    Raised by an application when a projected entity evaluates to `None`.
+    """
+
+
 class TranscodingNotRegisteredError(EventSourcingError, TypeError):
     """Raised when a transcoding isn't registered with LegacyJSONTranscoder."""
 

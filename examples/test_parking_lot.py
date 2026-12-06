@@ -8,11 +8,11 @@ from datetime import datetime, timedelta
 from unittest import TestCase
 from uuid import NAMESPACE_URL, uuid5
 
-from eventsourcing.application import AggregateNotFoundError
 from eventsourcing.decorator import triggers
 from eventsourcing.domain import (
     Streamed,
 )
+from eventsourcing.errors import NotFoundError
 from eventsourcing.pydantic import Aggregate, AggregatesApplication, Decision
 from eventsourcing.timestamp import datetime_now_with_tzinfo
 
@@ -96,7 +96,7 @@ class ParkingLot(AggregatesApplication):
     def book(self, licence_plate: LicencePlate, product: type[Product]) -> None:
         try:
             vehicle = self.get_vehicle(licence_plate)
-        except AggregateNotFoundError:
+        except NotFoundError:
             vehicle = Vehicle(licence_plate_number=licence_plate.number)
         start = datetime_now_with_tzinfo()
         finish = product.calc_finish(start)

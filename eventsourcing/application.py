@@ -3,7 +3,7 @@ from __future__ import annotations
 import contextlib
 from abc import ABC, abstractmethod
 from collections import defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from copy import deepcopy
 from dataclasses import dataclass
 from itertools import chain
@@ -31,8 +31,8 @@ from eventsourcing.domain import (
     evolve_aggregate,
 )
 from eventsourcing.errors import (
-    EventSourcingError,
     MapperDeserialisationError,
+    NotFoundError,
     ProgrammingError,
 )
 from eventsourcing.metadata import null_metadata_in_context
@@ -49,7 +49,6 @@ from eventsourcing.persistence.dcb import (
     DcbInfrastructureFactory,
     DcbQuery,
     DcbQueryItem,
-    NotFoundError,
     TaggedDecisionMapper,
 )
 from eventsourcing.persistence.streams import (
@@ -345,7 +344,7 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
                                     new_events,
                                 )
                                 if _aggregate is None:
-                                    raise AggregateNotFoundError(aggregate_id)
+                                    raise NotFoundError(aggregate_id)
                                 aggregate = _aggregate
                             finally:
                                 fastforward_lock.release()
@@ -410,7 +409,7 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
         # Raise exception if "not found".
         if aggregate is None or getattr(aggregate, "id", NIL_UUID_STR) == NIL_UUID_STR:
             msg = f"Aggregate {aggregate_id!r} version {version!r} not found."
-            raise AggregateNotFoundError(msg)
+            raise NotFoundError(msg)
         # Return the aggregate.
         return aggregate
 
@@ -1046,12 +1045,6 @@ class GenericAggregatesApplication[
         with contextlib.suppress(AttributeError):
             self.closing.set()
             self.factory.close()
-
-
-class AggregateNotFoundError(EventSourcingError):
-    """Raised when an :class:`~eventsourcing.domain.GenericAggregate`
-    object is not found in a :class:`Repository`.
-    """
 
 
 class DcbApplicationSubscription[

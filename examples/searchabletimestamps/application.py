@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast, override
 
-from eventsourcing.application import AggregateNotFoundError
 from eventsourcing.domain import Streamed
+from eventsourcing.errors import NotFoundError
 from examples.cargoshipping.application import BookingApplication
 from examples.cargoshipping.domainmodel import Cargo, CargoEvent
 from examples.searchabletimestamps.persistence import SearchableTimestampsRecorder
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from eventsourcing.pydantic import Decision
 
 
-class CargoNotFoundError(AggregateNotFoundError):
+class CargoNotFoundError(NotFoundError):
     pass
 
 

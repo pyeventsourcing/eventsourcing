@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from eventsourcing.application import AggregateNotFoundError
+from eventsourcing.errors import NotFoundError
 from eventsourcing.pydantic import AggregatesApplication
 from examples.bankaccounts.domainmodel import BankAccount
 
@@ -22,7 +22,7 @@ class BankAccounts(AggregatesApplication):
     def get_account(self, account_id: str) -> BankAccount:
         try:
             return self.repository.get(account_id, BankAccount)
-        except AggregateNotFoundError:
+        except NotFoundError:
             raise AccountNotFoundError(account_id) from None
 
     def get_balance(self, account_id: str) -> Decimal:

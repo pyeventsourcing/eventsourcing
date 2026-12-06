@@ -7,11 +7,11 @@ from unittest.case import TestCase
 from uuid import uuid4
 
 from eventsourcing.application import (
-    AggregateNotFoundError,
     Cache,
     LRUCache,
     Repository,
 )
+from eventsourcing.errors import NotFoundError
 from eventsourcing.persistence.streams import EventStore, StreamedDecisionMapper
 from eventsourcing.popo import POPOAggregateRecorder
 from eventsourcing.pydantic import Decision, Transcoder
@@ -61,7 +61,7 @@ class TestRepository(TestCase):
         repository = Repository(event_store, snapshot_store=snapshot_store)
 
         # Check key error.
-        with self.assertRaises(AggregateNotFoundError):
+        with self.assertRaises(NotFoundError):
             repository.get(str(uuid4()), BankAccountWithPydantic)
 
         # Open an account.
@@ -149,7 +149,7 @@ class TestRepository(TestCase):
         repository = Repository(event_store)
 
         # Check key error.
-        with self.assertRaises(AggregateNotFoundError):
+        with self.assertRaises(NotFoundError):
             repository.get(str(uuid4()), BankAccountWithPydantic)
 
         # Open an account.
@@ -243,7 +243,7 @@ class TestRepository(TestCase):
         repository = Repository[Decision](event_store, snapshot_store=snapshot_store)
 
         # Check key error.
-        with self.assertRaises(AggregateNotFoundError):
+        with self.assertRaises(NotFoundError):
             repository.get(str(uuid4()), BankAccountWithPydantic)
 
         # Open an account.
@@ -354,7 +354,7 @@ class TestRepository(TestCase):
             full_name="Phil", email_address="phil@example.com"
         )
 
-        with self.assertRaises(AggregateNotFoundError):
+        with self.assertRaises(NotFoundError):
             repository.get(account.id, BankAccountWithPydantic)
         event_store.put(account.collect_new_envelopes())
         copy = repository.get(account.id, BankAccountWithPydantic)
@@ -384,7 +384,7 @@ class TestRepository(TestCase):
             full_name="Phil", email_address="phil@example.com"
         )
 
-        with self.assertRaises(AggregateNotFoundError):
+        with self.assertRaises(NotFoundError):
             repository.get(aggregate1.id, BankAccountWithPydantic)
         event_store.put(aggregate1.collect_new_envelopes())
         copy = repository.get(aggregate1.id, BankAccountWithPydantic)
@@ -393,7 +393,7 @@ class TestRepository(TestCase):
         aggregate2 = BankAccountWithPydantic.open(
             full_name="Phil", email_address="phil@example.com"
         )
-        with self.assertRaises(AggregateNotFoundError):
+        with self.assertRaises(NotFoundError):
             repository.get(aggregate2.id, BankAccountWithPydantic)
         event_store.put(aggregate2.collect_new_envelopes())
         copy = repository.get(aggregate2.id, BankAccountWithPydantic)
@@ -402,7 +402,7 @@ class TestRepository(TestCase):
         aggregate3 = BankAccountWithPydantic.open(
             full_name="Phil", email_address="phil@example.com"
         )
-        with self.assertRaises(AggregateNotFoundError):
+        with self.assertRaises(NotFoundError):
             repository.get(aggregate3.id, BankAccountWithPydantic)
         event_store.put(aggregate3.collect_new_envelopes())
         copy = repository.get(aggregate3.id, BankAccountWithPydantic)
@@ -479,7 +479,7 @@ class TestRepository(TestCase):
         def projector(_: Any, __: Any) -> None:
             return None
 
-        with self.assertRaises(AggregateNotFoundError):
+        with self.assertRaises(NotFoundError):
             repository.get(aggregate.id, projector=projector)
 
     def test_fastforward_lock(self) -> None:

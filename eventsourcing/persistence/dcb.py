@@ -336,10 +336,6 @@ class DcbEventStoreReadResponse[TDecision](Iterator[TaggedProtocol[TDecision]]):
                 raise MapperDeserialisationError(msg) from e
 
 
-class NotFoundError(Exception):
-    pass
-
-
 class DcbListenNotifySubscription[TRecorder: AbstractDcbRecorder](
     AbstractDcbSubscription[TRecorder]
 ):

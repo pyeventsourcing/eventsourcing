@@ -3,8 +3,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import TYPE_CHECKING
 
-from eventsourcing.application import AggregateNotFoundError
-from eventsourcing.errors import IntegrityError
+from eventsourcing.errors import IntegrityError, NotFoundError
 from eventsourcing.pydantic import AggregatesApplication
 from eventsourcing.utils import get_topic
 from examples.shopstandard.domain import (
@@ -43,7 +42,7 @@ class Shop(AggregatesApplication):
     def adjust_product_inventory(self, product_id: str, adjustment: int) -> None:
         try:
             product = self.repository.get(product_id, Product)
-        except AggregateNotFoundError:
+        except NotFoundError:
             raise ProductNotFoundInShopError from None
         else:
             product.adjust_inventory(adjustment)
@@ -100,7 +99,7 @@ class Shop(AggregatesApplication):
         for product_id, requested_amount in requested_products.items():
             try:
                 product = self.repository.get(product_id, Product)
-            except AggregateNotFoundError:
+            except NotFoundError:
                 current_inventory = 0
             else:
                 current_inventory = product.inventory
@@ -115,5 +114,5 @@ class Shop(AggregatesApplication):
     def _get_cart(self, cart_id: str) -> Cart:
         try:
             return self.repository.get(cart_id, Cart)
-        except AggregateNotFoundError:
+        except NotFoundError:
             return Cart(cart_id=cart_id)

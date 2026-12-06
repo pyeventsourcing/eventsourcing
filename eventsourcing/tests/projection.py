@@ -5,13 +5,9 @@ from typing import TYPE_CHECKING, Any, ClassVar, assert_never, override
 from unittest import TestCase
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from eventsourcing.application import (
-    AggregateNotFoundError,
-    ProcessingEvent,
-)
 from eventsourcing.decorator import triggers
 from eventsourcing.domain import GenericEnvelope, GenericPerspective
-from eventsourcing.errors import IntegrityError
+from eventsourcing.errors import IntegrityError, NotFoundError
 from eventsourcing.metadata import metadata, put_metadata_in_context
 from eventsourcing.msgspec import (
     Aggregate,
@@ -22,24 +18,16 @@ from eventsourcing.msgspec import (
     Decision,
     EnduringObject,
 )
-from eventsourcing.persistence.common import (
-    AbstractTrackingRecorder,
-    TrackingInfo,
-)
-from eventsourcing.persistence.dcb import NotFoundError
-from eventsourcing.projection import (
-    TrackingReadModelPolicy,
-)
+from eventsourcing.persistence.common import AbstractTrackingRecorder, TrackingInfo
+from eventsourcing.projection import TrackingReadModelPolicy
 from eventsourcing.types import EnvelopeProtocol
 from eventsourcing.utils import get_topic
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from eventsourcing.types import (
-        StreamedProtocol,
-        TaggedProtocol,
-    )
+    from eventsourcing.application import ProcessingEvent
+    from eventsourcing.types import StreamedProtocol, TaggedProtocol
 
 
 class StudentAnalyticsReadModel(AbstractTrackingRecorder):
@@ -395,7 +383,7 @@ class EventCountingAggregatesReadModel(
             try:
                 counter_id = CounterAggregate.create_id(topic)
                 counter = self.app.repository.get(counter_id, CounterAggregate)
-            except AggregateNotFoundError:
+            except NotFoundError:
                 counter = CounterAggregate(name=topic)
             counter.increment()
             processing_event.collect_new_envelopes(counter)
@@ -405,7 +393,7 @@ class EventCountingAggregatesReadModel(
         counter_id = CounterAggregate.create_id(topic)
         try:
             counter = self.app.repository.get(counter_id, CounterAggregate)
-        except AggregateNotFoundError:
+        except NotFoundError:
             return 0
         return counter.count
 

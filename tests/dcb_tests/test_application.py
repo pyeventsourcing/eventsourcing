@@ -10,8 +10,8 @@ from eventsourcing.compressor import ZlibCompressor
 from eventsourcing.cryptography import AESCipher
 from eventsourcing.decorator import event, triggers
 from eventsourcing.domain import Selector
+from eventsourcing.errors import NotFoundError
 from eventsourcing.metadata import get_metadata_from_context, put_metadata_in_context
-from eventsourcing.persistence.dcb import NotFoundError
 from eventsourcing.utils import get_topic
 
 

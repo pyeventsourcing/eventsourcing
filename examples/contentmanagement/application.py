@@ -3,10 +3,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 from uuid import NAMESPACE_URL, uuid5
 
-from eventsourcing.application import (
-    AggregateNotFoundError,
-)
 from eventsourcing.domain import EventSourcedLog
+from eventsourcing.errors import NotFoundError
 from eventsourcing.pydantic import AggregatesApplication
 from examples.contentmanagement.domainmodel import Page, PageLogged, Slug
 
@@ -64,7 +62,7 @@ class ContentManagement(AggregatesApplication):
         old_slug_aggregate.update_page(None)
         try:
             new_slug_aggregate = self._get_slug(new_slug)
-        except AggregateNotFoundError:
+        except NotFoundError:
             new_slug_aggregate = Slug(name=new_slug, page_id=page.id)
         else:
             if new_slug_aggregate.page_id is None:
@@ -81,7 +79,7 @@ class ContentManagement(AggregatesApplication):
     def _get_page_by_slug(self, slug: str) -> Page:
         try:
             index = self._get_slug(slug)
-        except AggregateNotFoundError:
+        except NotFoundError:
             raise PageNotFoundError(slug) from None
         if index.page_id is None:
             raise PageNotFoundError(slug)

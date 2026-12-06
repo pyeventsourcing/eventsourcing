@@ -2,11 +2,11 @@ from unittest import TestCase
 
 from eventsourcing.application import DcbRepository
 from eventsourcing.domain import GenericEnduringObject, Tagged
+from eventsourcing.errors import NotFoundError
 from eventsourcing.msgspec.immutable import Decision
 from eventsourcing.msgspec.transcoder import Transcoder
 from eventsourcing.persistence.dcb import (
     DcbEventStore,
-    NotFoundError,
     TaggedDecisionMapper,
 )
 from eventsourcing.popo import POPODcbRecorder

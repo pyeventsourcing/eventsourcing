@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import override
 
-from eventsourcing.application import AggregateNotFoundError
+from eventsourcing.errors import NotFoundError
 from eventsourcing.msgspec import AggregatesApplication
 from examples.dcb_enrolment.domainmodel import Course, Student
 from examples.dcb_enrolment.interface import (
@@ -44,11 +44,11 @@ class EnrolmentWithAggregates(AggregatesApplication, EnrolmentInterface):
     def get_student(self, student_id: str) -> Student:
         try:
             return self.repository.get(student_id, Student)
-        except AggregateNotFoundError:
+        except NotFoundError:
             raise StudentNotFoundError from None
 
     def get_course(self, course_id: str) -> Course:
         try:
             return self.repository.get(course_id, Course)
-        except AggregateNotFoundError:
+        except NotFoundError:
             raise CourseNotFoundError from None

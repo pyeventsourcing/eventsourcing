@@ -11,13 +11,16 @@ from uuid import uuid4
 
 from eventsourcing import dataclasses, pydantic
 from eventsourcing.application import (
-    AggregateNotFoundError,
     GenericAggregatesApplication,
 )
 from eventsourcing.dataclasses.legacy import Transcoding
 from eventsourcing.decorator import triggers
 from eventsourcing.domain import GenericAggregate
-from eventsourcing.errors import InfrastructureFactoryError, IntegrityError
+from eventsourcing.errors import (
+    InfrastructureFactoryError,
+    IntegrityError,
+    NotFoundError,
+)
 from eventsourcing.persistence.streams import (
     AbstractProcessRecorder,
     InfrastructureFactory,
@@ -158,7 +161,7 @@ class BankAccountsWithPydantic(pydantic.AggregatesApplication):
     def get_account(self, account_id: str) -> BankAccountWithPydantic:
         try:
             aggregate = self.repository.get(account_id, BankAccountWithPydantic)
-        except AggregateNotFoundError:
+        except NotFoundError:
             raise self.AccountNotFoundError(account_id) from None
         else:
             assert isinstance(aggregate, BankAccountWithPydantic)
