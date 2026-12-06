@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from eventsourcing.utils import EnvType
 
 
-class EventProcessingPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
+class AbstractEventProcessingPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
     ClosingContextManager, ABC
 ):
     topics: ClassVar[Sequence[str]] = ()
@@ -66,9 +66,9 @@ class EventProcessingPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
 
 
 class ReadModelPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any], TReadModel](
-    EventProcessingPolicy[TUpstreamEnvelope], ABC
+    AbstractEventProcessingPolicy[TUpstreamEnvelope], ABC
 ):
-    read_model_name: ClassVar[str] = ""
+    default_context_name: ClassVar[str] = ""
     """
     Name of policy, used to pick prefixed environment
     variables and in some cases define database table names.
@@ -76,8 +76,8 @@ class ReadModelPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any], TReadModel](
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
-        if "read_model_name" not in cls.__dict__:
-            cls.read_model_name = cls.__name__
+        if "default_context_name" not in cls.__dict__:
+            cls.default_context_name = cls.__name__
 
     def __init__(
         self,
@@ -112,7 +112,7 @@ class TrackingReadModelPolicy[
         # Construct an infrastructure factory for constructing the read model.
         factory = InfrastructureFactory[TReadModel].construct(
             environment=Environment.with_os_environ(
-                name=name or cls.read_model_name,
+                name=name or cls.default_context_name,
                 env=env,
             )
         )
@@ -176,7 +176,7 @@ class DcbReadModelPolicy[
         # Construct the application (has its own infrastructure factory).
         read_model = cls.application_class(
             env=env,
-            context_name=context_name or cls.read_model_name,
+            context_name=context_name or cls.default_context_name,
         )
         try:
             # Construct the policy.
@@ -254,7 +254,7 @@ class AggregatesReadModelPolicy[
         # Construct the application (has its own infrastructure factory).
         read_model = cls.application_class(
             env=env,
-            context_name=context_name or cls.read_model_name,
+            context_name=context_name or cls.default_context_name,
         )
         try:
             # Construct the policy.
@@ -333,7 +333,7 @@ class EventProcessor[
         self,
         *,
         upstream: TUpstream,
-        policy: EventProcessingPolicy[Any],
+        policy: AbstractEventProcessingPolicy[Any],
         downstream: TDownstream,
         tracking_recorder: AbstractTrackingRecorder,
         topics: Sequence[str],
@@ -412,7 +412,7 @@ class EventProcessor[
     @staticmethod
     def _event_processing_loop(
         subscription: AbstractApplicationSubscription[EnvelopeProtocol[Any]],
-        policy: EventProcessingPolicy[Any],
+        policy: AbstractEventProcessingPolicy[Any],
         has_been_stopped: threading.Event,
         event_processor: weakref.ReferenceType[Any],
     ) -> None:

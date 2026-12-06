@@ -5,7 +5,7 @@ Event-processing policies, and event processors.
 ## Policies
 
 ```{eval-rst}
-.. autoclass:: eventsourcing.projection.EventProcessingPolicy
+.. autoclass:: eventsourcing.projection.AbstractEventProcessingPolicy
 
 .. autoclass:: eventsourcing.projection.ReadModelPolicy
 

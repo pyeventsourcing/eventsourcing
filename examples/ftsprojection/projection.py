@@ -38,7 +38,7 @@ class AbstractFtsTrackingRecorder(AbstractFtsRecorder, AbstractTrackingRecorder,
 class FtsPolicy(
     TrackingReadModelPolicy[Streamed[Decision], AbstractFtsTrackingRecorder]
 ):
-    read_model_name = "FtsProjection"
+    default_context_name = "FtsProjection"
 
     @override
     def process_event(

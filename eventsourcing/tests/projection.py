@@ -186,7 +186,7 @@ class StudentEntity(EnduringObject):
 class StudentAnalyticsReadModelPolicy(
     TrackingReadModelPolicy[GenericEnvelope[Decision], StudentAnalyticsReadModel]
 ):
-    read_model_name = "eventcounters"
+    default_context_name = "eventcounters"
     topics: ClassVar[Sequence[str]] = (
         get_topic(StudentRegistered),
         get_topic(StudentNameChanged),
@@ -518,7 +518,7 @@ type UpstreamTypes = (
 
 
 class EventCountingDcbReadModel(DcbReadModelPolicy[EnvelopeProtocol[UpstreamTypes]]):
-    read_model_name: ClassVar[str] = "counters"
+    default_context_name: ClassVar[str] = "counters"
 
     def policy(
         self, envelope: EnvelopeProtocol[UpstreamTypes]

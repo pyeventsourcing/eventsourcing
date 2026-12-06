@@ -189,7 +189,8 @@ class TestAggregatesToReadModelWithPostgres(
             AggregatesApplication(env=self.env) as write_model,
             InfrastructureFactory[StudentAnalyticsReadModel].construct(
                 environment=Environment(
-                    name=StudentAnalyticsReadModelPolicy.read_model_name, env=self.env
+                    name=StudentAnalyticsReadModelPolicy.default_context_name,
+                    env=self.env,
                 )
             ) as factory,
         ):
@@ -246,7 +247,7 @@ class TestAggregatesToReadModelWithPostgres(
             factory: InfrastructureFactory[PostgresTrackingRecorder] = (
                 InfrastructureFactory.construct(
                     environment=Environment(
-                        name=StudentAnalyticsReadModelPolicy.read_model_name,
+                        name=StudentAnalyticsReadModelPolicy.default_context_name,
                         env=self.env,
                     )
                 )
@@ -284,7 +285,7 @@ class TestDcbToReadModelWithPostgres(DcbToReadModelTestCase):
             "POSTGRES_PORT": "5432",
             "POSTGRES_USER": "eventsourcing",
             "POSTGRES_PASSWORD": "eventsourcing",
-            f"{StudentAnalyticsReadModelPolicy.read_model_name.upper()}"
+            f"{StudentAnalyticsReadModelPolicy.default_context_name.upper()}"
             f"_PERSISTENCE_MODULE": "eventsourcing.postgres",
         }
 
