@@ -43,21 +43,6 @@ class CollectorProtocol[TEnvelope: EnvelopeProtocol[Any]](Protocol):
 
 
 @runtime_checkable
-class PerspectiveProtocol[
-    TEnvelope: TaggedProtocol[Any],
-    TDecision,
-](
-    CollectorProtocol[TEnvelope],
-    Protocol,
-):
-    last_known_position: int | None
-
-    def consistency_boundary(
-        self,
-    ) -> Selector | Sequence[Selector]: ...
-
-
-@runtime_checkable
 class MutableAggregateProtocol[
     TEnvelope: StreamedProtocol[Any],
 ](
