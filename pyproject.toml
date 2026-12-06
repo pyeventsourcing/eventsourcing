@@ -4,7 +4,7 @@ build-backend = "poetry.core.masonry.api"
 
 [project]
 name = "eventsourcing"
-version = "10.0.0a12"
+version = "10.0.0a11"
 description = "Event sourcing in Python"
 license = "BSD-3-Clause"
 readme = "README.md"
@@ -48,7 +48,7 @@ cryptography = ["cryptography>=46.0.5"]
 postgres = ["psycopg[pool]>=3.2"]
 pydantic = ["pydantic>=2.13.4"]
 msgspec = ["msgspec>=0.21.1"]
-umadb = ["eventsourcing-umadb>=0.5.0b5"]
+umadb = ["eventsourcing-umadb>=0.5.0b7"]
 
 [tool.poetry.dependencies]
 #eventsourcing-umadb = {path = "../eventsourcing-umadb", develop = true}
