@@ -28,13 +28,13 @@ Add the Python `eventsourcing` package to your project. Run `uv init` to start a
     uv add "eventsourcing[pydantic,postgres,umadb]~=10.0.0a12"
 
 Alternatively, install directly into a Python virtual environment from the [Python Package Index](https://pypi.org/project/eventsourcing/10.0.0a12/).
-We recommended installing version 10 with the optional extras `pydantic`, `postgres`, `umadb`.
+We recommend installing version 10 with the optional extras `pydantic`, `postgres`, `umadb`.
 
 * `pydantic` - modeling events with [Pydantic](https://pydantic.dev/docs/validation/latest/get-started).
 * `postgres` - storing events in [PostgreSQL](https://www.postgresql.org).
 * `umadb` - storing events in [UmaDB](https://umadb.io).
 
-You can start the UmaDB server with `uv run umadb`.
+You can start the UmaDB server with `uvx umadb`.
 
 
 ## Introduction
@@ -145,7 +145,7 @@ class DogSchool(DcbApplication):
     def add_trick(self, dog_id: str, trick: str) -> int:
         dog = self.repository.get(dog_id, Dog)
         dog.add_trick(trick)
-        return self.repository.save(dog) or 0
+        return self.repository.save(dog)
 
     def get_dog(self, dog_id: str) -> DogSummary:
         dog = self.repository.get(dog_id, Dog)
@@ -167,7 +167,7 @@ slice can be purely focussed on the needs of the use case it supports. For each 
 we can define its parameters, a consistency boundary, a projection, and an `execute()`
 method or "decider" that triggers a new event.
 
-The `eventsourcing.pydantic.Slice` class works with the `Decision` class and makes it easy
+The `CommandSlice` and `QuerySlice` classes works with the `Decision` class and makes it easy
 to express the four aspects of a slice in a standard and coherent way:
 
 1. Use case parameters are expressed as constructor params.
@@ -245,6 +245,8 @@ class DogView(QuerySlice):
         self.dog_id = dog_id
         self.name = ""
         self.tricks: list[str] = []
+        self.was_registered = False
+
 
     # 2. Consistency boundary expressed with types and tags.
     def consistency_boundary(self) -> Selector:
@@ -271,8 +273,8 @@ class DogView(QuerySlice):
 As we did for the `Dog` object above, let's also define an application class that encapsulates the
 slices and persistence infrastructure, presenting an API that can be used from tests and interfaces.
 
-The `eventsourcing.pydantic.DcbApplication` class also works with the `Slice` class
-and provides a `do()` method especially for vertical slices.
+The `eventsourcing.pydantic.DcbApplication` class also works with `eventsourcing.pydantic.Decision`,
+and provides a `do()` method especially for working with slices.
 
 ```python
 class DogSchoolWithSlices(DcbApplication):
@@ -298,7 +300,6 @@ slices, and vice versa.
 
 ```python
 from datetime import datetime
-from uuid import UUID
 
 from eventsourcing import set_metadata
 
