@@ -1,7 +1,5 @@
 # Modeling Styles: Enduring Objects, Vertical Slices, and Functional Deciders
 
-Because `eventsourcing` v10 separates pure [`Decision`](eventsourcing.pydantic.Decision) objects from persistence envelopes, your event model is independent of how you structure your domain logic.
-
 On top of [`DcbApplication`](eventsourcing.pydantic.DcbApplication), v10 supports three distinct modeling styles:
 
 1. **Enduring objects** — object-oriented, aggregate-like entities
