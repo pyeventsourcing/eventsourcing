@@ -3,13 +3,11 @@
 ## Metadata
 
 ```{eval-rst}
-.. autofunction:: eventsourcing.metadata.get_metadata_from_context
+.. autofunction:: eventsourcing.metadata.get_metadata
 
-.. autofunction:: eventsourcing.metadata.put_metadata_in_context
+.. autofunction:: eventsourcing.metadata.set_metadata
 
-.. autofunction:: eventsourcing.metadata.set_metadata_in_context
-
-.. autofunction:: eventsourcing.metadata.null_metadata_in_context
+.. autofunction:: eventsourcing.metadata.clear_metadata
 ```
 
 ## Topics
