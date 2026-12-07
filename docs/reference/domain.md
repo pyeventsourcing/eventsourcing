@@ -2,13 +2,13 @@
 
 Core abstractions for decisions, event envelopes, consistency boundaries, slices, enduring objects, and aggregates (`eventsourcing.domain`).
 
-## Protocols and Function Types
+## Protocols and function types
 
 ```{eval-rst}
 .. automodule:: eventsourcing.types
 ```
 
-## Generic Envelopes
+## Generic envelopes
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.domain.AbstractDecision
@@ -29,7 +29,7 @@ Core abstractions for decisions, event envelopes, consistency boundaries, slices
 .. autofunction:: eventsourcing.decorator.event
 ```
 
-## Generic Perspectives
+## Generic perspectives
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.domain.Selector
@@ -45,7 +45,7 @@ Core abstractions for decisions, event envelopes, consistency boundaries, slices
 .. autoclass:: eventsourcing.domain.GenericGroup
 ```
 
-## Generic Aggregates
+## Generic aggregates
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.domain.GenericAggregate

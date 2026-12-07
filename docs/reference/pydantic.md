@@ -11,7 +11,7 @@ The `eventsourcing.msgspec` module implements modeling with [Pydantic](https://p
 .. autoclass:: eventsourcing.pydantic.application.WithTranscoder
 ```
 
-## DCB Abstractions
+## DCB abstractions
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.pydantic.CommandSlice

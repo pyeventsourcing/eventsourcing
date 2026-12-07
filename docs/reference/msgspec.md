@@ -11,7 +11,7 @@ The `eventsourcing.msgspec` module implements modeling with [msgspec](https://ms
 .. autoclass:: eventsourcing.msgspec.application.WithTranscoder
 ```
 
-## DCB Abstractions
+## DCB abstractions
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.msgspec.CommandSlice

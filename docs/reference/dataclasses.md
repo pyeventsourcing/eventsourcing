@@ -12,7 +12,7 @@ The `eventsourcing.dataclasses` module implements modeling with the Python datac
 .. autoclass:: eventsourcing.dataclasses.application.WithTranscoder
 ```
 
-## DCB Abstractions
+## DCB abstractions
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.dataclasses.CommandSlice
@@ -35,7 +35,7 @@ The `eventsourcing.dataclasses` module implements modeling with the Python datac
 .. autoclass:: eventsourcing.dataclasses.AggregatesReadModelPolicy
 ```
 
-## Legacy JSON Transcoding
+## Legacy JSON transcoding
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.dataclasses.legacy.LegacyJSONTranscoder

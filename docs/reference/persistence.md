@@ -1,6 +1,6 @@
 # Persistence
 
-## Storage Interfaces
+## Storage interfaces
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.persistence.common.ClosingContextManager
@@ -28,7 +28,7 @@
 .. autoclass:: eventsourcing.persistence.common.BaseInfrastructureFactory
 ```
 
-## DCB Storage
+## DCB storage
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.persistence.dcb.DcbEvent
@@ -58,7 +58,7 @@
 .. autoclass:: eventsourcing.persistence.dcb.DcbInfrastructureFactory
 ```
 
-## Streams Storage
+## Streams storage
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.persistence.streams.StoredEvent

@@ -1,6 +1,6 @@
 # Applications
 
-## Shared Primitives
+## Shared primitives
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.application.BoundedContext
@@ -16,7 +16,7 @@
 .. autoclass:: eventsourcing.application.LRUCache
 ```
 
-## DCB Applications
+## DCB applications
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.application.BasicDcbApplication
@@ -28,7 +28,7 @@
 .. autoclass:: eventsourcing.application.DcbApplicationSubscription
 ```
 
-## Aggregate Applications
+## Aggregate applications
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.application.GenericAggregatesApplication

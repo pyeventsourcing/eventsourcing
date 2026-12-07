@@ -16,8 +16,9 @@ Event-processing policies, and event processors.
 .. autoclass:: eventsourcing.projection.AggregatesReadModelPolicy
 ```
 
+## Event processors
+
 ```{eval-rst}
 .. autoclass:: eventsourcing.projection.EventProcessor
 ```
 
-## Event Processors

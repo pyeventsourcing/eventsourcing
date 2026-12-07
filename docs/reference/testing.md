@@ -1,6 +1,6 @@
 # Testing
 
-## DCB Slices
+## DCB slices
 
 These functions help with writing Given-When-Then tests for DCB vertical slices.
 
@@ -16,7 +16,7 @@ These functions help with writing Given-When-Then tests for DCB vertical slices.
 .. autoclass:: eventsourcing.testing.slices.WhenSlice
 ```
 
-## Functional Decider
+## Functional decider
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.testing.decider.DeciderSpecification

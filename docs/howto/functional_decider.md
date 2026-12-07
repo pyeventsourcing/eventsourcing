@@ -35,7 +35,9 @@ lets Python's `match` statement and static type checkers enforce valid state tra
     :start-at: ShoppingCartError
 ```
 
-## 2. Write `evolve`, and `decide`
+## 2. Decider functions
+
+Write the `initial_state`, `evolve`, `decide` functions.
 
 * **`initial_state()`** returns the starting state before any events exist.
 * **`evolve(state, event)`** is a pure state transition function—no validation or side effects.
@@ -46,9 +48,10 @@ lets Python's `match` statement and static type checkers enforce valid state tra
     :start-at: initial_state
 ```
 
-## 3. Wire into `DcbApplication`
+## 3. Persistence infrastructure
 
-Create a thin [`DcbApplication`](eventsourcing.pydantic.DcbApplication) subclass whose `handle()` method reads matching events from `self.events`, folds them with `evolve()`, invokes `decide()`, and appends the resulting [`Tagged`](eventsourcing.domain.Tagged) envelopes using the same [`Selector`](eventsourcing.domain.Selector) and `after=response.head` for optimistic concurrency:
+Create a thin [`DcbApplication`](eventsourcing.pydantic.DcbApplication) subclass whose `handle()` method reads matching events from a
+database, folds them with `evolve()`, invokes `decide()`, and appends the resulting [`Tagged`](eventsourcing.domain.Tagged) envelopes using the same [`Selector`](eventsourcing.domain.Selector) and `after=response.head` for consistency boundary checks:
 
 ```{eval-rst}
 .. literalinclude:: ../../examples/functional_decider/application.py
@@ -68,7 +71,7 @@ Because `initial_state`, `evolve`, and `decide` are pure functions, you can test
 
 ## 5. Integration tests
 
-We can also test the `ShoppingCarts` application supports the full shopping cart lifecycle with a real database.
+We can also test that the `ShoppingCarts` application supports the full shopping cart lifecycle with a real database.
 
 ```{eval-rst}
 .. literalinclude:: ../../examples/functional_decider/test_shopping_cart.py
