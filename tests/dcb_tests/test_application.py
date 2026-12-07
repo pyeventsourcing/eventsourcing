@@ -163,7 +163,7 @@ class TestDcbRepository(TestCase):
                     raise NotFoundError
                 self.my_obj = my_obj
 
-        user_metadata = {"user_id": "user-1"}
+        metadata = {"user_id": "user-1"}
         with msgspec.DcbApplication() as app:
             # Check get() raises NotFoundError.
             with self.assertRaises(NotFoundError):
@@ -182,7 +182,7 @@ class TestDcbRepository(TestCase):
 
             # Construct an enduring object.
             obj_id = str(uuid4())
-            with set_metadata(user_metadata):
+            with set_metadata(metadata):
                 obj = MyEnduringObject(obj_id=obj_id)
                 obj.update()
 
@@ -214,4 +214,4 @@ class TestDcbRepository(TestCase):
             events = list(app.events.read())
             self.assertEqual(len(events), 2)
             self.assertTrue(events[0].event_id)
-            self.assertEqual(set_metadata, events[0].metadata)
+            self.assertEqual(metadata, events[0].metadata)

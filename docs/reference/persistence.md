@@ -75,7 +75,7 @@
 
 .. autoclass:: eventsourcing.persistence.streams.ListenNotifyApplicationRecorderSubscription
 
-.. autoclass:: eventsourcing.persistence.streams.EventStore
+.. autoclass:: eventsourcing.persistence.streams.StreamsEventStore
 
 .. autoclass:: eventsourcing.persistence.streams.StreamedDecisionMapper
 

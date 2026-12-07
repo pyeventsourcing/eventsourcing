@@ -42,7 +42,7 @@ from eventsourcing.utils import (
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Sequence
 
-    from eventsourcing.persistence.streams import EventStore
+    from eventsourcing.persistence.streams import StreamsEventStore
 
 NIL_UUID = UUID("00000000-0000-0000-0000-000000000000")
 NIL_UUID_STR = str(NIL_UUID)
@@ -531,7 +531,7 @@ class EventSourcedLog[TDecision, SDecision]:
 
     def __init__(
         self,
-        event_store: EventStore[TDecision],
+        event_store: StreamsEventStore[TDecision],
         stream_id: str,
         event_cls: type[SDecision],
     ):

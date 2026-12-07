@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from threading import Event, Thread
 from typing import TYPE_CHECKING, Any, Self, get_origin, override
 
+from eventsourcing.common import WorksWithDecisions
 from eventsourcing.domain import NIL_UUID, Streamed
 from eventsourcing.errors import MapperDeserialisationError, ProgrammingError
 from eventsourcing.metadata import clear_metadata
@@ -126,7 +127,7 @@ class AbstractProcessRecorder(
     pass
 
 
-class EventStore[TDecision]:
+class StreamsEventStore[TDecision](WorksWithDecisions[TDecision]):
     """Stores and retrieves domain events."""
 
     def __init__(
@@ -220,9 +221,9 @@ class StreamsInfrastructureFactory[TTrackingRecorder: AbstractTrackingRecorder](
             AbstractMapper[Streamed[TDecision], TDecision, StoredEvent] | None
         ) = None,
         recorder: AbstractAggregateRecorder | None = None,
-    ) -> EventStore[TDecision]:
+    ) -> StreamsEventStore[TDecision]:
         """Constructs an event store."""
-        return EventStore(
+        return StreamsEventStore(
             mapper=mapper or self.mapper(),
             recorder=recorder or self.application_recorder(),
         )

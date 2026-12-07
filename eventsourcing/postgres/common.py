@@ -4,7 +4,7 @@ import contextlib
 import logging
 from asyncio import CancelledError
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any, Generic, Self, cast, override
+from typing import TYPE_CHECKING, Any, Generic, cast, override
 
 import psycopg
 import psycopg_pool
@@ -21,6 +21,7 @@ from psycopg_pool.abc import (
     KwargsParam,
 )
 
+from eventsourcing.common import ClosingContextManager
 from eventsourcing.errors import (
     DatabaseError,
     DataError,
@@ -44,7 +45,6 @@ logging.getLogger("psycopg").setLevel(logging.ERROR)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
-    from types import TracebackType
 
     from eventsourcing.common import Environment
 
@@ -111,7 +111,7 @@ class ConnectionPool(psycopg_pool.ConnectionPool[CT], Generic[CT]):  # noqa: UP0
         return super()._connect(timeout=timeout)
 
 
-class PostgresDatastore:
+class PostgresDatastore(ClosingContextManager):
     def __init__(  # noqa: PLR0913
         self,
         dbname: str,
@@ -257,20 +257,6 @@ class PostgresDatastore:
     def close(self) -> None:
         with contextlib.suppress(AttributeError):
             self.pool.close()
-
-    def __enter__(self) -> Self:
-        return self
-
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc_val: BaseException | None,
-        exc_tb: TracebackType | None,
-    ) -> None:
-        self.close()
-
-    def __del__(self) -> None:
-        self.close()
 
 
 class PostgresRecorder:

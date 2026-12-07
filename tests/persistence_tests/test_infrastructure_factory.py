@@ -7,8 +7,8 @@ from eventsourcing.dataclasses.legacy import LegacyJSONTranscoder
 from eventsourcing.errors import InfrastructureFactoryError, ProgrammingError
 from eventsourcing.persistence.streams import (
     AbstractApplicationRecorder,
-    EventStore,
     StreamedDecisionMapper,
+    StreamsEventStore,
     StreamsInfrastructureFactory,
 )
 from eventsourcing.utils import get_topic
@@ -101,8 +101,8 @@ class TestInfrastructureFactory(TestCase):
                 )
             )
         )
-        event_store: EventStore[Decision] = factory.event_store()
-        self.assertIsInstance(event_store, EventStore)
+        event_store: StreamsEventStore[Decision] = factory.event_store()
+        self.assertIsInstance(event_store, StreamsEventStore)
         self.assertIsInstance(event_store.mapper, StreamedDecisionMapper)
         self.assertIsInstance(event_store.recorder, AbstractApplicationRecorder)
 

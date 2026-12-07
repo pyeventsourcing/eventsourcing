@@ -13,7 +13,7 @@ from eventsourcing.dataclasses.legacy import (
 )
 from eventsourcing.decorator import triggers
 from eventsourcing.domain import EventSourcedLog, GenericAggregate
-from eventsourcing.persistence.streams import EventStore, StreamedDecisionMapper
+from eventsourcing.persistence.streams import StreamedDecisionMapper, StreamsEventStore
 from eventsourcing.popo import POPOAggregateRecorder
 
 if TYPE_CHECKING:
@@ -32,7 +32,7 @@ class TestEventSourcedLog(TestCase):
         transcoder.register(DatetimeAsISO())
 
         event_recorder = POPOAggregateRecorder()
-        event_store = EventStore[Decision](
+        event_store = StreamsEventStore[Decision](
             mapper=StreamedDecisionMapper(transcoder=transcoder),
             recorder=event_recorder,
         )
@@ -150,7 +150,7 @@ class TestEventSourcedLog(TestCase):
         transcoder.register(DatetimeAsISO())
 
         event_recorder = POPOAggregateRecorder()
-        event_store = EventStore[Decision](
+        event_store = StreamsEventStore[Decision](
             mapper=StreamedDecisionMapper(transcoder=transcoder),
             recorder=event_recorder,
         )

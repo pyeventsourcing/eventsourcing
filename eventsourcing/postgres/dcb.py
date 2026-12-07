@@ -815,7 +815,7 @@ class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
             self.datastore.psycopg_python_types[DB_TYPE_NAME_DCB_EVENT_TT](
                 type=e.type,
                 data=e.data,
-                tags=e.tags,
+                tags=list(e.tags),
                 event_id=e.event_id,
                 metadata=Jsonb(e.metadata),
             )

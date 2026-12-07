@@ -33,17 +33,17 @@ class TestDcbObjects(TestCase):
     def test_query_item(self) -> None:
         # Can have zero tags and zero items.
         item = DcbQueryItem()
-        self.assertEqual([], item.types)
-        self.assertEqual([], item.tags)
+        self.assertEqual((), item.types)
+        self.assertEqual((), item.tags)
 
         # Can have more than zero types.
         item = DcbQueryItem(types=["EventType1", "EventType2"])
         self.assertEqual(["EventType1", "EventType2"], item.types)
-        self.assertEqual([], item.tags)
+        self.assertEqual((), item.tags)
 
         # Can have more than zero tags.
         item = DcbQueryItem(tags=["tag1", "tag2"])
-        self.assertEqual([], item.types)
+        self.assertEqual((), item.types)
         self.assertEqual(["tag1", "tag2"], item.tags)
 
     def test_query(self) -> None:
@@ -73,7 +73,7 @@ class TestDcbObjects(TestCase):
         event = DcbEvent(type="EventType1", data=b"data", event_id=uuid, metadata={})
         self.assertEqual("EventType1", event.type)
         self.assertEqual(b"data", event.data)
-        self.assertEqual([], event.tags)
+        self.assertEqual((), event.tags)
         self.assertEqual(uuid, event.event_id)
         self.assertEqual({}, event.metadata)
 

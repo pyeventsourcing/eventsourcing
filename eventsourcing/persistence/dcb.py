@@ -6,6 +6,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Self, override
 
+from eventsourcing.common import WorksWithDecisions
 from eventsourcing.domain import Selector, Tagged
 from eventsourcing.errors import MapperDeserialisationError, ProgrammingError
 from eventsourcing.metadata import clear_metadata
@@ -53,7 +54,7 @@ class DcbQuery:
     items: Sequence[DcbQueryItem] = field(default_factory=tuple)
 
 
-@dataclass
+@dataclass(frozen=True)
 class DcbAppendCondition:
     """Optimistic concurrency guard for :meth:`AbstractDcbRecorder.append`.
 
@@ -87,7 +88,7 @@ class DcbEvent:
     """Arbitrary key-value metadata stored alongside the event."""
 
 
-@dataclass
+@dataclass(frozen=True)
 class DcbSequencedEvent:
     """Recorded :class:`DcbEvent` paired with its assigned store ``position``."""
 
@@ -249,7 +250,7 @@ class TaggedDecisionMapper[TDecision](
         )
 
 
-class DcbEventStore[TDecision]:
+class DcbEventStore[TDecision](WorksWithDecisions[TDecision]):
     def __init__(
         self, mapper: TaggedDecisionMapper[TDecision], recorder: AbstractDcbRecorder
     ):

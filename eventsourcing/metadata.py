@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Mapping
 
 _ctx_event_metadata: contextvars.ContextVar[dict[str, str] | None] = (
     contextvars.ContextVar("ctx_event_metadata", default=None)
@@ -21,7 +21,9 @@ def get_metadata() -> dict[str, str]:
 
 
 @contextmanager
-def set_metadata(metadata: dict[str, str], *, replace: bool = False) -> Generator[None]:
+def set_metadata(
+    metadata: Mapping[str, str], *, replace: bool = False
+) -> Generator[None]:
     """
     Updates or overrides metadata in context variable.
     """
@@ -29,7 +31,7 @@ def set_metadata(metadata: dict[str, str], *, replace: bool = False) -> Generato
     token: contextvars.Token[dict[str, str] | None] | None = None
     try:
         if replace:
-            token = _ctx_event_metadata.set(metadata)
+            token = _ctx_event_metadata.set(dict(metadata))
         else:
             existing = _ctx_event_metadata.get() or {}
             merged_metadata = {**existing, **metadata}

@@ -107,7 +107,7 @@ class TrackingReadModelPolicy[
         cls,
         read_model_class: type[TReadModel],
         env: EnvType | None = None,
-        context_name: str = "",
+        context_name: str | None = None,
     ) -> Self:
         # Construct an infrastructure factory for constructing the read model.
         factory = StreamsInfrastructureFactory[TReadModel].construct(
@@ -170,7 +170,7 @@ class DcbReadModelPolicy[
     def construct(
         cls,
         env: EnvType | None = None,
-        context_name: str = "",
+        context_name: str | None = None,
     ) -> Self:
         assert cls.application_class, "Please set 'application_class'"
         # Construct the application (has its own infrastructure factory).
@@ -248,7 +248,7 @@ class AggregatesReadModelPolicy[
     def construct(
         cls,
         env: EnvType | None = None,
-        context_name: str = "",
+        context_name: str | None = None,
     ) -> Self:
         assert cls.application_class, "Please set 'application_class'"
         # Construct the application (has its own infrastructure factory).

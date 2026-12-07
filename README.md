@@ -93,7 +93,7 @@ adding tricks, and reconstructing current state from the history of events.
 
 ```python
 
-from eventsourcing.decorator import event
+from eventsourcing import event
 from eventsourcing.pydantic import EnduringObject
 
 
@@ -180,7 +180,7 @@ In this example, the three use cases are implemented as `RegisterDog`, `AddTrick
 ```python
 from uuid import uuid4
 
-from eventsourcing.domain import Selector
+from eventsourcing import Selector
 from eventsourcing.pydantic import CommandSlice, QuerySlice
 
 
@@ -300,7 +300,7 @@ slices, and vice versa.
 from datetime import datetime
 from uuid import UUID
 
-from eventsourcing.metadata import set_metadata
+from eventsourcing import set_metadata
 
 
 def test_dog_school(
