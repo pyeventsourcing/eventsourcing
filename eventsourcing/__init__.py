@@ -6,9 +6,9 @@ from eventsourcing.errors import (
     IntegrityError,
     NotFoundError,
 )
-from eventsourcing.gwt import given, when
 from eventsourcing.metadata import get_metadata, set_metadata
 from eventsourcing.projection import TrackingReadModelPolicy
+from eventsourcing.testing.slices import given, when
 
 __all__ = [
     "EventSourcingError",

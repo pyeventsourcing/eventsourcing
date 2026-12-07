@@ -1,21 +1,27 @@
 # Testing
 
-## Given-When-Then
+## DCB Slices
+
+These functions help with writing Given-When-Then tests for DCB vertical slices.
 
 ```{eval-rst}
-.. autofunction:: eventsourcing.gwt.given
+.. autofunction:: eventsourcing.testing.slices.given
 
-.. autofunction:: eventsourcing.gwt.when
+.. autofunction:: eventsourcing.testing.slices.when
 
-.. autoclass:: eventsourcing.gwt.Given
+.. autoclass:: eventsourcing.testing.slices.Given
 
-.. autoclass:: eventsourcing.gwt.When
+.. autoclass:: eventsourcing.testing.slices.When
 
-.. autoclass:: eventsourcing.gwt.WhenSlice
+.. autoclass:: eventsourcing.testing.slices.WhenSlice
+```
 
-.. autoclass:: eventsourcing.gwt.Then
+## Functional Decider
 
-.. autofunction:: eventsourcing.gwt.selector_matches
+```{eval-rst}
+.. autoclass:: eventsourcing.testing.decider.DeciderSpecification
 
-.. autofunction:: eventsourcing.gwt.boundary_matches
+.. autoclass:: eventsourcing.testing.decider.Given
+
+.. autoclass:: eventsourcing.testing.decider.When
 ```

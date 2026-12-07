@@ -4,7 +4,7 @@ from unittest import TestCase
 from eventsourcing.dataclasses import CommandSlice, Decision, QuerySlice
 from eventsourcing.decorator import triggers
 from eventsourcing.domain import Selector, Tagged
-from eventsourcing.gwt import given, when
+from eventsourcing.testing.slices import given, when
 
 
 class TestGivenWhenThen(TestCase):

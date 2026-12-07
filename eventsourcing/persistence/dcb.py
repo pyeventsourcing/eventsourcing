@@ -282,12 +282,14 @@ class DcbEventStore[TDecision](WorksWithDecisions[TDecision]):
         self,
         cb: Selector | Sequence[Selector] | None = None,
         *,
+        backwards: bool = False,
         after: int | None = None,
         limit: int | None = None,
     ) -> DcbEventStoreReadResponse[TDecision]:
         query = self._cb_to_dcb_query(cb)
         read_response = self.recorder.read(
             query=query,
+            backwards=backwards,
             after=after,
             limit=limit,
         )

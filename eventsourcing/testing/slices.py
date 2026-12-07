@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
-def selector_matches[TDecision](
+def _selector_matches[TDecision](
     selector: Selector,
     event: TaggedProtocol[TDecision],
 ) -> bool:
@@ -34,7 +34,7 @@ def selector_matches[TDecision](
     return type_matches and tag_matches
 
 
-def boundary_matches[TDecision](
+def _boundary_matches[TDecision](
     boundary: Selector | Sequence[Selector],
     event: TaggedProtocol[TDecision],
 ) -> bool:
@@ -46,62 +46,7 @@ def boundary_matches[TDecision](
 
     selectors = [boundary] if isinstance(boundary, Selector) else boundary
 
-    return any(selector_matches(selector, event) for selector in selectors)
-
-
-class Then[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any], TDecision]:
-    def __init__(
-        self,
-        expected: Sequence[TaggedProtocol[TDecision]],
-        collected: Sequence[TaggedProtocol[TDecision]],
-        slice_: TSlice,
-    ):
-        self.expected = list(expected)
-        self.collected = list(collected)
-        self.slice = slice_
-        assert len(self.collected) == len(
-            self.expected
-        ), f"Expected {len(self.expected)} events, got {len(self.collected)}"
-        for i, (actual, exp) in enumerate(
-            zip(self.collected, self.expected, strict=True)
-        ):
-            assert actual.decision == exp.decision, (
-                f"Event {i} decision mismatch: "
-                f"expected {exp.decision}, got {actual.decision}"
-            )
-            assert (
-                actual.tags == exp.tags
-            ), f"Event {i} tags mismatch: expected {exp.tags}, got {actual.tags}"
-
-
-class When[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:
-    def __init__(
-        self,
-        given_events: Sequence[Any],
-        slice_: TSlice,
-    ):
-        self.given_events = list(given_events)
-        self.slice = slice_
-        boundary = self.slice.consistency_boundary()
-
-        for event in self.given_events:
-            if not boundary_matches(boundary, event):
-                msg = f"Consistency boundary wouldn't have selected: {event}"
-                raise AssertionError(msg)
-
-        for event in self.given_events:
-            assert isinstance(event, MutatorProtocol)
-            event.mutate(self.slice)
-
-        if isinstance(self.slice, GenericCommandSlice):
-            self.slice.execute()
-        self.collected = self.slice.collect_new_envelopes()
-
-    def then(
-        self,
-        *expected: Any,
-    ) -> TSlice:
-        return Then(expected, self.collected, self.slice).slice
+    return any(_selector_matches(selector, event) for selector in selectors)
 
 
 class Given:
@@ -118,6 +63,48 @@ class Given:
             given_events=self.events,
             slice_=slice_,
         )
+
+
+class When[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:
+    def __init__(
+        self,
+        given_events: Sequence[Any],
+        slice_: TSlice,
+    ):
+        self.given_events = list(given_events)
+        self.slice = slice_
+        boundary = self.slice.consistency_boundary()
+
+        for event in self.given_events:
+            if not _boundary_matches(boundary, event):
+                msg = f"Consistency boundary wouldn't have selected: {event}"
+                raise AssertionError(msg)
+
+        for event in self.given_events:
+            assert isinstance(event, MutatorProtocol)
+            event.mutate(self.slice)
+
+        if isinstance(self.slice, GenericCommandSlice):
+            self.slice.execute()
+        self.collected = self.slice.collect_new_envelopes()
+
+    def then(
+        self,
+        *expected: Any,
+    ) -> TSlice:
+        assert len(self.collected) == len(
+            expected
+        ), f"Expected {len(expected)} events, got {len(self.collected)}"
+        for i, (actual, exp) in enumerate(zip(self.collected, expected, strict=True)):
+            assert actual.decision == exp.decision, (
+                f"Event {i} decision mismatch: "
+                f"expected {exp.decision}, got {actual.decision}"
+            )
+            assert (
+                actual.tags == exp.tags
+            ), f"Event {i} tags mismatch: expected {exp.tags}, got {actual.tags}"
+
+        return self.slice
 
 
 class WhenSlice[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:

@@ -1,0 +1,70 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
+
+
+class DeciderSpecification[TCommand, TEvent, TState]:
+    """Minimal Given-When-Then harness for pure functional deciders."""
+
+    def __init__(
+        self,
+        *,
+        decide: Callable[[TCommand, TState], list[TEvent]],
+        evolve: Callable[[TState, TEvent], TState],
+        initial_state: Callable[[], TState],
+    ) -> None:
+        self.decide = decide
+        self.evolve = evolve
+        self.initial_state = initial_state
+
+    def given(self, *events: TEvent) -> Given[TCommand, TEvent, TState]:
+        """
+        Specifies events that evolve the initial state.
+        """
+        return Given(self, events)
+
+
+class Given[TCommand, TEvent, TState]:
+    def __init__(
+        self,
+        spec: DeciderSpecification[TCommand, TEvent, TState],
+        events: Sequence[TEvent],
+    ) -> None:
+        self._spec = spec
+        self._events = events
+
+    def when(self, command: TCommand) -> When[TCommand, TEvent, TState]:
+        return When(self._spec, self._events, command)
+
+
+class When[TCommand, TEvent, TState]:
+    def __init__(
+        self,
+        spec: DeciderSpecification[TCommand, TEvent, TState],
+        events: Sequence[TEvent],
+        command: TCommand,
+    ) -> None:
+        self._spec = spec
+        self._events = events
+        self._command = command
+
+    def _run(self) -> list[TEvent]:
+        state = self._spec.initial_state()
+        for event in self._events:
+            state = self._spec.evolve(state, event)
+        return self._spec.decide(self._command, state)
+
+    def then(self, *expected: TEvent) -> None:
+        actual = self._run()
+        assert actual == list(expected), f"Expected {list(expected)!r}, got {actual!r}"
+
+    def then_raises(self, exc_type: type[Exception]) -> None:
+        try:
+            self._run()
+        except exc_type:
+            return
+        msg = f"Expected {exc_type.__name__} to be raised"
+        raise AssertionError(msg)
