@@ -2,7 +2,7 @@
 
 On top of [`DcbApplication`](eventsourcing.pydantic.DcbApplication), v10 supports three distinct modeling styles:
 
-1. **Enduring objects** — object-oriented, aggregate-like entities
+1. **Enduring objects** — object-oriented, aggregate-like entities and groups
 2. **Vertical slices** — use-case-focused command and query objects
 3. **Functional deciders** — pure functions (`initial_state`, `evolve`, `decide`) over immutable state unions
 
