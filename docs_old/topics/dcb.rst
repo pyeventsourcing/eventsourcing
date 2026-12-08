@@ -939,7 +939,7 @@ The consistency boundary for a slice can be used both to select events for the s
 and to select conflicting events when appending any new events to an event store.
 
 The example below shows a slice for updating a student's name. The :func:`~eventsourcing.domain.Perspective.consistency_boundary`
-involves decision classes mentioned in the projection by using the :data:`projected_types` attribute, which
+involves decision classes mentioned in the projection by using the :data:`handled_types` attribute, which
 automatically collects all decision classes mentioned in the slice's :func:`@event <eventsourcing.domain.event>` decorators.
 
 .. code-block:: python
@@ -955,7 +955,7 @@ automatically collects all decision classes mentioned in the slice's :func:`@eve
 
         def consistency_boundary(self) -> Selector:
             return Selector(
-                types=self.projected_types,
+                types=self.handled_types,
                 tags=[self.student_id],
             )
 

@@ -44,7 +44,7 @@ class RegisterDog(CommandSlice):
         self.was_registered = False
 
     def consistency_boundary(self) -> Selector:
-        return Selector(types=self.projected_types, tags=[self.dog_id])
+        return Selector(types=self.handled_types, tags=[self.dog_id])
 
     @event(DogRegistered)
     def _(self) -> None:
@@ -67,7 +67,7 @@ class AddTrick(CommandSlice):
         self.was_registered = False
 
     def consistency_boundary(self) -> Selector:
-        return Selector(types=self.projected_types, tags=[self.dog_id])
+        return Selector(types=self.handled_types, tags=[self.dog_id])
 
     @event(DogRegistered)
     def _(self) -> None:
@@ -91,7 +91,7 @@ class DogView(QuerySlice):
         self.tricks: list[str] = []
 
     def consistency_boundary(self) -> Selector:
-        return Selector(types=self.projected_types, tags=[self.dog_id])
+        return Selector(types=self.handled_types, tags=[self.dog_id])
 
     @event(DogRegistered)
     def _(self, name: str) -> None:
@@ -110,7 +110,7 @@ class DogView(QuerySlice):
 Look closely at `AddTrick.consistency_boundary()` compared to `Dog`:
 
 * `AddTrick` only selects `DogRegistered` events for `self.dog_id`—it does **not** need to replay previous `TrickAdded` events just to verify that the dog exists.
-* `DogView` uses `self.projected_types`, a convenience attribute automatically populated with every decision class decorated with `@event` on the slice (`[DogRegistered, TrickAdded]`).
+* `DogView` uses `self.handled_types`, a convenience attribute automatically populated with every decision class decorated with `@event` on the slice (`[DogRegistered, TrickAdded]`).
 
 ## 3. Build the slice-based application
 

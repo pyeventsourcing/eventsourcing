@@ -250,7 +250,7 @@ class DogView(QuerySlice):
 
     # 2. Consistency boundary expressed with types and tags.
     def consistency_boundary(self) -> Selector:
-        return Selector(types=self.projected_types, tags=[self.dog_id])
+        return Selector(types=self.handled_types, tags=[self.dog_id])
 
     # 3. Projection defined using the @event decorator.
     @event(DogRegistered)
