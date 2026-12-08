@@ -44,7 +44,7 @@ class RegisterDog(CommandSlice):
         self.was_registered = False
 
     def consistency_boundary(self) -> Selector:
-        return Selector(types=[DogRegistered], tags=[self.dog_id])
+        return Selector(types=self.projected_types, tags=[self.dog_id])
 
     @event(DogRegistered)
     def _(self) -> None:
@@ -67,7 +67,7 @@ class AddTrick(CommandSlice):
         self.was_registered = False
 
     def consistency_boundary(self) -> Selector:
-        return Selector(types=[DogRegistered], tags=[self.dog_id])
+        return Selector(types=self.projected_types, tags=[self.dog_id])
 
     @event(DogRegistered)
     def _(self) -> None:
