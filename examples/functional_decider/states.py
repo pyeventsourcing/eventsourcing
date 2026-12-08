@@ -17,4 +17,4 @@ class ConfirmedShoppingCart(Immutable):
     items: dict[str, int]
 
 
-type ShoppingCart = (EmptyShoppingCart | OpenedShoppingCart | ConfirmedShoppingCart)
+type ShoppingCart = EmptyShoppingCart | OpenedShoppingCart | ConfirmedShoppingCart
