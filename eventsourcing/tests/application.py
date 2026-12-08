@@ -308,7 +308,7 @@ class ApplicationTestCase(TestCase):
         self.assertEqual(aggregate, app.repository.cache.get(aggregate.id))
 
         # Triggering a subsequent event shouldn't update the cache.
-        aggregate.trigger_decision(self.MyAggregate.Next)
+        aggregate.trigger_event(self.MyAggregate.Next)
         app.save(aggregate)
         self.assertNotEqual(aggregate, app.repository.cache.get(aggregate.id))
         self.assertEqual(
@@ -360,7 +360,7 @@ class ApplicationTestCase(TestCase):
                     original_version = aggregate.version
 
                     # Try to record a new event.
-                    aggregate.trigger_decision(self.MyAggregate.Next)
+                    aggregate.trigger_event(self.MyAggregate.Next)
                     # Give other threads a chance.
                     try:
                         app.save(aggregate)
@@ -463,7 +463,7 @@ class ApplicationTestCase(TestCase):
 
         aggregate2 = self.MyAggregate()
         aggregate2.id = aggregate_id
-        aggregate2.trigger_decision(self.MyAggregate.Next)
+        aggregate2.trigger_event(self.MyAggregate.Next)
 
         # This will replace object in cache.
         app.save(aggregate2)
@@ -474,12 +474,12 @@ class ApplicationTestCase(TestCase):
         self.assertEqual(id(aggregate3.version), id(aggregate3.version))
 
         # This will mess things up because the cache has a stale aggregate.
-        aggregate3.trigger_decision(self.MyAggregate.Next)
-        app.events.put(aggregate3.collect_new_envelopes())
+        aggregate3.trigger_event(self.MyAggregate.Next)
+        app.events.put(aggregate3.collect_events())
 
         # And so using the aggregate to record new events will cause an IntegrityError.
         aggregate4 = app.repository.get(aggregate_id, self.MyAggregate)
-        aggregate4.trigger_decision(self.MyAggregate.Next)
+        aggregate4.trigger_event(self.MyAggregate.Next)
         with self.assertRaises(IntegrityError):
             app.save(aggregate4)
 

@@ -126,7 +126,7 @@ as the :ref:`simple example <Aggregate simple example>` in the domain module doc
             )
 
         def add_trick(self, trick: str) -> None:
-            self.trigger_decision(Dog.TrickAdded, trick=trick)
+            self.trigger_event(Dog.TrickAdded, trick=trick)
 
         class TrickAdded(StreamEvent):
             trick: str
@@ -641,7 +641,7 @@ aggregate classes ``Page`` and ``Index`` are defined in that section.
             body: str
 
         def update_name(self, name: str) -> None:
-            self.trigger_decision(self.NameUpdated, name=name)
+            self.trigger_event(self.NameUpdated, name=name)
 
         class NameUpdated(StreamEvent):
             name: str
@@ -670,7 +670,7 @@ aggregate classes ``Page`` and ``Index`` are defined in that section.
             ref: UUID
 
         def update_ref(self, ref: str) -> None:
-            self.trigger_decision(self.RefUpdated, ref=ref)
+            self.trigger_event(self.RefUpdated, ref=ref)
 
         class RefUpdated(StreamEvent):
             ref: UUID
@@ -836,7 +836,7 @@ discovered. The aggregate IDs are then accessed in pages of a fixed size.
 
         def create_aggregate(self) -> UUID:
             aggregate = Aggregate()
-            log_event = self.aggregate_log.trigger_decision(
+            log_event = self.aggregate_log.trigger_event(
                 aggregate_id=aggregate.id
             )
             self.save(aggregate, log_event)

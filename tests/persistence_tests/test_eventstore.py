@@ -23,7 +23,7 @@ class TestEventStore(TestCase):
         account.append_transaction(Decimal("30.00"))
 
         # Collect pending events.
-        pending = account.collect_new_envelopes()
+        pending = account.collect_events()
 
         # Construct event store.
         recorder = SQLiteAggregateRecorder(SQLiteDatastore(":memory:"))

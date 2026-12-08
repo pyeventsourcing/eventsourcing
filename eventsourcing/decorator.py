@@ -55,7 +55,7 @@ def event[T: DecoratableType](
 
         class MyAggregate(Aggregate):
             def set_name(self, name: str):
-                self.trigger_decision(self.NameChanged, name=name)
+                self.trigger_event(self.NameChanged, name=name)
 
             class NameChanged(Aggregate.Event):
                 name: str
@@ -370,7 +370,7 @@ class BoundCommandMethodDecorator[TDecision]:
             )
             raise KeyError(msg) from e
         filtered_kwargs = filter_kwargs_for_method_params(coerced_kwargs, event_cls)
-        self.obj.trigger_decision(event_cls, **filtered_kwargs)
+        self.obj.trigger_event(event_cls, **filtered_kwargs)
 
 
 def _raise_type_error_if_func_has_variable_params(method: CallableType) -> None:
@@ -528,14 +528,14 @@ def _raise_missing_names_type_error(missing_names: list[str], msg: str) -> None:
 
 
 class SupportsEventDecorator[TDecision](WorksWithDecisions[TDecision], ABC):
-    handled_types: ClassVar[list[type[Any]]]
+    event_types: ClassVar[list[type[Any]]]
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
 
         topic_prefix = construct_topic(cls) + "."
 
-        cls.handled_types = []
+        cls.event_types = []
 
         # Find the event decorators on this class.
         func_decorators = [
@@ -567,7 +567,7 @@ class SupportsEventDecorator[TDecision](WorksWithDecisions[TDecision], ABC):
             # Remember which decorated func to call.
             decorated_funcs[cls, decision_cls] = decorator.decorated_func
 
-            cls.handled_types.append(decision_cls)
+            cls.event_types.append(decision_cls)
 
         # Support @property on @event.
         for attr_name, attr_value in tuple(cls.__dict__.items()):
@@ -652,7 +652,7 @@ class SupportsEventDecorator[TDecision](WorksWithDecisions[TDecision], ABC):
         return cast(type[TDecision], _new_class)
 
     @abstractmethod
-    def trigger_decision(
+    def trigger_event(
         self,
         decision_cls: Any,
         tags: Sequence[str] = (),

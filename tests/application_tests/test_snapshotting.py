@@ -34,7 +34,7 @@ class TestSnapshotting(TestCase):
         recorder.create_table()
 
         # Clear pending events.
-        account.collect_new_envelopes()
+        account.collect_events()
 
         # Take and store snapshot.
         snapshot_store.put([BankAccountWithPydantic.Snapshot.take(account)])

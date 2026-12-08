@@ -42,7 +42,7 @@ class CountTrick(CommandSlice):
         return Selector(types=[TrickCounted], tags=[LEADERBOARD_TAG])
 
     def execute(self) -> None:
-        self.trigger_decision(
+        self.trigger_event(
             TrickCounted,
             [LEADERBOARD_TAG],
             trick=self.trick,

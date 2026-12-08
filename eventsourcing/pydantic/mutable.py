@@ -39,7 +39,7 @@ class MutableAggregateSnapshot(Decision):
     def take(cls, aggregate: Aggregate) -> Streamed[Decision]:
         type_of_snapshot_state = get_type_hints(cls)["state"]
         aggregate_state = dict(aggregate.__dict__)
-        aggregate_state.pop("new_envelopes")
+        aggregate_state.pop("new_events")
         aggregate_id = aggregate_state.pop("id")
         aggregate_version = aggregate_state.pop("version")
         snapshot_state = type_of_snapshot_state(**aggregate_state)

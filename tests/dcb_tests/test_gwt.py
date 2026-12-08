@@ -23,7 +23,7 @@ class TestGivenWhenThen(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_decision(MyDecision)
+                self.trigger_event(MyDecision)
                 self.executed = True
 
         # 1. Given an event that matches the boundary
@@ -78,7 +78,7 @@ class TestGivenWhenThen(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_decision(MyDecision)
+                self.trigger_event(MyDecision)
 
         when = given(Tagged(decision=MyDecision(), tags=[])).when(MySlice())
 
@@ -96,8 +96,8 @@ class TestGivenWhenThen(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_decision(MyDecision)
-                self.trigger_decision(MyDecision)
+                self.trigger_event(MyDecision)
+                self.trigger_event(MyDecision)
 
         event = Tagged(decision=MyDecision(), tags=[])
         when = given(event).when(MySlice())
@@ -177,7 +177,7 @@ class TestGivenWhenThen(TestCase):
             @override
             def execute(self) -> None:
                 if self.total > 10:
-                    self.trigger_decision(MyDecision, obj_id=self.obj_id, value=100)
+                    self.trigger_event(MyDecision, obj_id=self.obj_id, value=100)
 
         obj_id = "123"
         event1 = Tagged(decision=MyDecision(obj_id=obj_id, value=5), tags=[obj_id])
@@ -226,7 +226,7 @@ class TestGivenWhenThen(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_decision(MyDecision, ["tag1"])
+                self.trigger_event(MyDecision, ["tag1"])
 
         when = given(Tagged(decision=MyDecision(), tags=[])).when(MySlice())
 
@@ -265,7 +265,7 @@ class TestWhenGivenThen(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_decision(MyDecision)
+                self.trigger_event(MyDecision)
                 self.executed = True
 
         obj_id = "123"
@@ -333,7 +333,7 @@ class TestWhenGivenThen(TestCase):
             @override
             def execute(self) -> None:
                 if self.total > 10:
-                    self.trigger_decision(MyDecision, obj_id=self.obj_id, value=100)
+                    self.trigger_event(MyDecision, obj_id=self.obj_id, value=100)
 
         obj_id = "123"
         event1 = Tagged(decision=MyDecision(obj_id=obj_id, value=5), tags=[obj_id])
@@ -356,7 +356,7 @@ class TestWhenGivenThen(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_decision(MyDecision)
+                self.trigger_event(MyDecision)
 
         result = when(MySlice()).given(Tagged(decision=MyDecision(), tags=[]))
 

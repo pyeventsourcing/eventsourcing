@@ -208,12 +208,12 @@ class GenericPerspective[
     ABC,
 ):
     last_known_position: int | None
-    new_envelopes: list[Tagged[TDecision]]
+    new_events: list[Tagged[TDecision]]
 
     def __new__(cls, *_: Any, **__: Any) -> Self:
         self = super().__new__(cls)
         self.last_known_position = None
-        self.new_envelopes = []
+        self.new_events = []
         return self
 
     @abstractmethod
@@ -222,7 +222,7 @@ class GenericPerspective[
     ) -> Sequence[Selector] | Selector:
         raise NotImplementedError  # pragma: no cover
 
-    def trigger_decision[**P](
+    def trigger_event[**P](
         self,
         decision_cls: Callable[P, TDecision],
         tags: Sequence[str] = (),
@@ -239,16 +239,16 @@ class GenericPerspective[
             decision=decision_cls(*args, **kwargs),
         )
         envelope.mutate(self)
-        self.new_envelopes.append(envelope)
+        self.new_events.append(envelope)
 
-    def collect_new_envelopes(
+    def collect_events(
         self,
     ) -> Sequence[Tagged[TDecision]]:
         """
         Drains list of triggered events.
         """
-        collected, self.new_envelopes = (
-            self.new_envelopes,
+        collected, self.new_events = (
+            self.new_events,
             list[Tagged[TDecision]](),
         )
         return collected
@@ -298,7 +298,7 @@ class GenericEnduringObject[
         return Selector(tags=[self.id])
 
     @override
-    def trigger_decision[**P](
+    def trigger_event[**P](
         self,
         decision_cls: Callable[P, TDecision],
         tags: Sequence[str] = (),
@@ -308,7 +308,7 @@ class GenericEnduringObject[
     ) -> None:
         if self.continuity_id_name not in kwargs:
             kwargs[self.continuity_id_name] = self.id
-        super().trigger_decision(decision_cls, [self.id, *tags], *args, **kwargs)
+        super().trigger_event(decision_cls, [self.id, *tags], *args, **kwargs)
 
 
 class GenericGroup[
@@ -371,7 +371,7 @@ class GenericGroup[
         return [o.consistency_boundary() for o in self._enduring_objects]
 
     @override
-    def trigger_decision[**P](
+    def trigger_event[**P](
         self,
         decision_cls: Callable[P, TDecision],
         tags: Sequence[str] = (),
@@ -387,7 +387,7 @@ class GenericGroup[
         )
         for o in objs:
             new_event.mutate(o)
-        self.new_envelopes.append(new_event)
+        self.new_events.append(new_event)
 
 
 @dataclass(frozen=True)
@@ -424,23 +424,23 @@ class GenericAggregate[
     id: str
     version: int
     INITIAL_VERSION = 1
-    new_envelopes: list[Streamed[TDecision]]
+    new_events: list[Streamed[TDecision]]
 
     def __new__(cls, *_: Any, **__: Any) -> Self:
         self = super().__new__(cls)
-        self.new_envelopes = []
+        self.new_events = []
         self.id = NIL_UUID_STR
         self.version = cls.INITIAL_VERSION - 1
         return self
 
-    def collect_new_envelopes(
+    def collect_events(
         self,
     ) -> Sequence[Streamed[TDecision]]:
         """
         Drains list of new envelopes.
         """
-        collected, self.new_envelopes = (
-            self.new_envelopes,
+        collected, self.new_events = (
+            self.new_events,
             list[Streamed[TDecision]](),
         )
         return collected
@@ -462,7 +462,7 @@ class GenericAggregate[
         return obj
 
     @override
-    def trigger_decision[**P](
+    def trigger_event[**P](
         self,
         decision_cls: Callable[P, TDecision],
         *args: P.args,
@@ -482,7 +482,7 @@ class GenericAggregate[
         #     "
         # )
         envelope.mutate(self)
-        self.new_envelopes.append(envelope)
+        self.new_events.append(envelope)
 
     def __eq__(self, other: object) -> bool:
         return type(self) is type(other) and self.__dict__ == other.__dict__
@@ -541,19 +541,19 @@ class EventSourcedLog[TDecision, SDecision]:
         self.stream_id = stream_id
         self.event_cls = event_cls
 
-    def trigger_decision(
+    def trigger_event(
         self,
         next_stream_position: int | None = None,
         **kwargs: Any,
     ) -> Streamed[TDecision]:
         """Constructs and returns a new log event."""
-        return self._trigger_decision(
+        return self._trigger_event(
             logged_cls=self.event_cls,
             next_stream_position=next_stream_position,
             **kwargs,
         )
 
-    def _trigger_decision(
+    def _trigger_event(
         self,
         logged_cls: type[SDecision],
         next_stream_position: int | None = None,

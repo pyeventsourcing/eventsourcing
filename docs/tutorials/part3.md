@@ -19,7 +19,7 @@ Each vertical slice focuses on a single use case and expresses up to four things
 1. **Parameters** in `__init__()`
 2. **Consistency boundary** in `consistency_boundary()`, returning one or more `Selector` objects specifying which event types and tags matter to this use case
 3. **Projection** using `@event` methods to build only the minimal state needed for this use case
-4. **Decision logic** in `execute()` (for `CommandSlice` only) that checks invariants and calls `self.trigger_decision(...)`
+4. **Decision logic** in `execute()` (for `CommandSlice` only) that checks invariants and calls `self.trigger_event(...)`
 
 `QuerySlice` omits `execute()` because queries only read and project state.
 
@@ -44,7 +44,7 @@ class RegisterDog(CommandSlice):
         self.was_registered = False
 
     def consistency_boundary(self) -> Selector:
-        return Selector(types=self.handled_types, tags=[self.dog_id])
+        return Selector(types=self.event_types, tags=[self.dog_id])
 
     @event(DogRegistered)
     def _(self) -> None:
@@ -52,7 +52,7 @@ class RegisterDog(CommandSlice):
 
     def execute(self) -> None:
         assert not self.was_registered
-        self.trigger_decision(
+        self.trigger_event(
             DogRegistered,
             [self.dog_id],
             dog_id=self.dog_id,
@@ -67,7 +67,7 @@ class AddTrick(CommandSlice):
         self.was_registered = False
 
     def consistency_boundary(self) -> Selector:
-        return Selector(types=self.handled_types, tags=[self.dog_id])
+        return Selector(types=self.event_types, tags=[self.dog_id])
 
     @event(DogRegistered)
     def _(self) -> None:
@@ -75,7 +75,7 @@ class AddTrick(CommandSlice):
 
     def execute(self) -> None:
         assert self.was_registered
-        self.trigger_decision(
+        self.trigger_event(
             TrickAdded,
             [self.dog_id],
             dog_id=self.dog_id,
@@ -91,7 +91,7 @@ class DogView(QuerySlice):
         self.tricks: list[str] = []
 
     def consistency_boundary(self) -> Selector:
-        return Selector(types=self.handled_types, tags=[self.dog_id])
+        return Selector(types=self.event_types, tags=[self.dog_id])
 
     @event(DogRegistered)
     def _(self, name: str) -> None:
@@ -110,7 +110,7 @@ class DogView(QuerySlice):
 Look closely at `AddTrick.consistency_boundary()` compared to `Dog`:
 
 * `AddTrick` only selects `DogRegistered` events for `self.dog_id`—it does **not** need to replay previous `TrickAdded` events just to verify that the dog exists.
-* `DogView` uses `self.handled_types`, a convenience attribute automatically populated with every decision class decorated with `@event` on the slice (`[DogRegistered, TrickAdded]`).
+* `DogView` uses `self.event_types`, a convenience attribute automatically populated with every decision class decorated with `@event` on the slice (`[DogRegistered, TrickAdded]`).
 
 ## 3. Build the slice-based application
 

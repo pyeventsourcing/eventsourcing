@@ -40,7 +40,7 @@ class TestRepository(TestCase):
             full_name="Phil",
             email_address="phil@example.com",
         )
-        repository.event_store.put(aggregate.collect_new_envelopes())
+        repository.event_store.put(aggregate.collect_events())
 
         copy = repository.get(aggregate.id, BankAccountWithPydantic)
         self.assertEqual(copy, aggregate)
@@ -76,7 +76,7 @@ class TestRepository(TestCase):
         account.append_transaction(Decimal("30.00"))
 
         # Collect pending events.
-        pending = account.collect_new_envelopes()
+        pending = account.collect_events()
 
         # Store pending events.
         event_store.put(pending)
@@ -98,7 +98,7 @@ class TestRepository(TestCase):
 
         # Credit the account.
         account.append_transaction(Decimal("10.00"))
-        event_store.put(account.collect_new_envelopes())
+        event_store.put(account.collect_events())
 
         # Check copy has correct attribute values.
         copy3 = repository.get(account.id, BankAccountWithPydantic)
@@ -164,7 +164,7 @@ class TestRepository(TestCase):
         account.append_transaction(Decimal("30.00"))
 
         # Collect pending events.
-        pending = account.collect_new_envelopes()
+        pending = account.collect_events()
 
         # Store pending events.
         event_store.put(pending)
@@ -177,7 +177,7 @@ class TestRepository(TestCase):
 
         # Credit the account.
         account.append_transaction(Decimal("10.00"))
-        event_store.put(account.collect_new_envelopes())
+        event_store.put(account.collect_events())
 
         # Check copy has correct attribute values.
         copy2 = repository.get(account.id, BankAccountWithPydantic)
@@ -258,7 +258,7 @@ class TestRepository(TestCase):
         account.append_transaction(Decimal("30.00"))
 
         # Collect pending events.
-        pending = account.collect_new_envelopes()
+        pending = account.collect_events()
 
         # Store pending events.
         event_store.put(pending)
@@ -283,7 +283,7 @@ class TestRepository(TestCase):
 
         # Credit the account.
         account.append_transaction(Decimal("10.00"))
-        event_store.put(account.collect_new_envelopes())
+        event_store.put(account.collect_events())
 
         # Check copy has correct attribute values.
         copy3 = repository.get(account.id, projector=bank_account_projector)
@@ -330,7 +330,7 @@ class TestRepository(TestCase):
     #     )
     #
     #     aggregate = Aggregate()
-    #     event_store.put(aggregate.collect_new_envelopes())
+    #     event_store.put(aggregate.collect_events())
     #
     #     repository = Repository(event_store)
     #     self.assertTrue(aggregate.id in repository)
@@ -356,7 +356,7 @@ class TestRepository(TestCase):
 
         with self.assertRaises(NotFoundError):
             repository.get(account.id, BankAccountWithPydantic)
-        event_store.put(account.collect_new_envelopes())
+        event_store.put(account.collect_events())
         copy = repository.get(account.id, BankAccountWithPydantic)
         self.assertEqual(copy, account)
 
@@ -364,7 +364,7 @@ class TestRepository(TestCase):
         self.assertEqual(1, reconstructed1.version)
 
         account.append_transaction(Decimal("10.00"))
-        event_store.put(account.collect_new_envelopes())
+        event_store.put(account.collect_events())
         reconstructed2 = repository.get(account.id, BankAccountWithPydantic)
         self.assertEqual(2, reconstructed2.version)
 
@@ -386,7 +386,7 @@ class TestRepository(TestCase):
 
         with self.assertRaises(NotFoundError):
             repository.get(aggregate1.id, BankAccountWithPydantic)
-        event_store.put(aggregate1.collect_new_envelopes())
+        event_store.put(aggregate1.collect_events())
         copy = repository.get(aggregate1.id, BankAccountWithPydantic)
         self.assertEqual(copy, aggregate1)
 
@@ -395,7 +395,7 @@ class TestRepository(TestCase):
         )
         with self.assertRaises(NotFoundError):
             repository.get(aggregate2.id, BankAccountWithPydantic)
-        event_store.put(aggregate2.collect_new_envelopes())
+        event_store.put(aggregate2.collect_events())
         copy = repository.get(aggregate2.id, BankAccountWithPydantic)
         self.assertEqual(copy, aggregate2)
 
@@ -404,7 +404,7 @@ class TestRepository(TestCase):
         )
         with self.assertRaises(NotFoundError):
             repository.get(aggregate3.id, BankAccountWithPydantic)
-        event_store.put(aggregate3.collect_new_envelopes())
+        event_store.put(aggregate3.collect_events())
         copy = repository.get(aggregate3.id, BankAccountWithPydantic)
         self.assertEqual(copy, aggregate3)
 
@@ -419,7 +419,7 @@ class TestRepository(TestCase):
         self.assertEqual(1, reconstructed3.version)
 
         aggregate1.append_transaction(Decimal("10.00"))
-        event_store.put(aggregate1.collect_new_envelopes())
+        event_store.put(aggregate1.collect_events())
         reconstructed4 = repository.get(aggregate1.id, BankAccountWithPydantic)
         self.assertEqual(2, reconstructed4.version)
 
@@ -441,12 +441,12 @@ class TestRepository(TestCase):
         aggregate = BankAccountWithPydantic.open(
             full_name="Phil", email_address="phil@example.com"
         )
-        event_store.put(aggregate.collect_new_envelopes())
+        event_store.put(aggregate.collect_events())
         reconstructed1 = repository.get(aggregate.id, BankAccountWithPydantic)
         self.assertEqual(1, reconstructed1.version)
 
         aggregate.append_transaction(Decimal("10.00"))
-        event_store.put(aggregate.collect_new_envelopes())
+        event_store.put(aggregate.collect_events())
         reconstructed2 = repository.get(aggregate.id, BankAccountWithPydantic)
         self.assertEqual(1, reconstructed2.version)
 
@@ -469,12 +469,12 @@ class TestRepository(TestCase):
         aggregate = BankAccountWithPydantic.open(
             full_name="Phil", email_address="phil@example.com"
         )
-        event_store.put(aggregate.collect_new_envelopes())
+        event_store.put(aggregate.collect_events())
         reconstructed = repository.get(aggregate.id, BankAccountWithPydantic)
         self.assertEqual(1, reconstructed.version)
 
         aggregate.append_transaction(Decimal("10.00"))
-        event_store.put(aggregate.collect_new_envelopes())
+        event_store.put(aggregate.collect_events())
 
         def projector(_: Any, __: Any) -> None:
             return None

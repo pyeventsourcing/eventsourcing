@@ -65,7 +65,7 @@ class TestDcbApplication(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_decision(
+                self.trigger_event(
                     Created,
                     [self.obj_id],
                     a=self.a,
@@ -151,7 +151,7 @@ class TestDcbRepository(TestCase):
                 self.created_by = ""
 
             def update(self) -> None:
-                self.trigger_decision(
+                self.trigger_event(
                     Updated,
                     [self.id, "something-else"],
                     obj_id=self.id,

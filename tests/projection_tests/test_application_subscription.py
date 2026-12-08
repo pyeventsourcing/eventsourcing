@@ -81,7 +81,7 @@ class TestApplicationSubscription(TestCase):
         class FilteredEvent(Decision):
             pass
 
-        aggregate.trigger_decision(FilteredEvent)
+        aggregate.trigger_event(FilteredEvent)
         app.save(aggregate)
 
         subscription = AggregatesApplicationSubscription(

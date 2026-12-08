@@ -415,7 +415,7 @@
 #                 state["c"] = []
 #
 #         def set_d(self, value: Decimal) -> None:
-#             self.trigger_decision(self.DUpdated, d=value)
+#             self.trigger_event(self.DUpdated, d=value)
 #
 #         class DUpdated(StreamEvent):
 #             d: Decimal

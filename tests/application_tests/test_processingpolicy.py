@@ -26,7 +26,7 @@ def policy(
                 subject="Your New Account",
                 message=f"Dear {full_name}",
             )
-            processing_event.collect_new_envelopes(notification)
+            processing_event.collect_events(notification)
 
 
 class TestProcessingPolicy(TestCase):
@@ -36,7 +36,7 @@ class TestProcessingPolicy(TestCase):
             full_name="Alice",
             email_address="alice@example.com",
         )
-        events = account.collect_new_envelopes()
+        events = account.collect_events()
         created_event = events[0]
 
         processing_event = ProcessingEvent[Decision](

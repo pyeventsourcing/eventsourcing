@@ -463,7 +463,7 @@ currently support application subscriptions.
         assert runner.projection.get_count(Aggregate.Event) == 0
 
         aggregate = Aggregate()
-        aggregate.trigger_decision(Aggregate.Event)
+        aggregate.trigger_event(Aggregate.Event)
         recordings = runner.app.save(aggregate)
         runner.wait(recordings[-1].notification.id)
         assert runner.projection.get_count(Aggregate.Created) == 4

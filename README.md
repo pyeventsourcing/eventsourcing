@@ -203,7 +203,7 @@ class RegisterDog(CommandSlice):
     # 4. Decider implemented with command-pattern execute() method.
     def execute(self) -> None:
         assert not self.was_registered
-        self.trigger_decision(
+        self.trigger_event(
             DogRegistered,
             [self.dog_id],
             dog_id=self.dog_id,
@@ -231,7 +231,7 @@ class AddTrick(CommandSlice):
     # 4. Decider implemented with command-pattern execute() method.
     def execute(self) -> None:
         assert self.was_registered
-        self.trigger_decision(
+        self.trigger_event(
             TrickAdded,
             [self.dog_id],
             dog_id=self.dog_id,
@@ -250,7 +250,7 @@ class DogView(QuerySlice):
 
     # 2. Consistency boundary expressed with types and tags.
     def consistency_boundary(self) -> Selector:
-        return Selector(types=self.handled_types, tags=[self.dog_id])
+        return Selector(types=self.event_types, tags=[self.dog_id])
 
     # 3. Projection defined using the @event decorator.
     @event(DogRegistered)

@@ -147,7 +147,7 @@ class StudentAggregate(Aggregate):
         pass
 
     @override
-    def trigger_decision[**P](
+    def trigger_event[**P](
         self,
         decision_cls: Callable[P, Decision],
         *args: P.args,
@@ -155,7 +155,7 @@ class StudentAggregate(Aggregate):
     ) -> None:
         if "student_id" not in kwargs:
             kwargs["student_id"] = self.id
-        super().trigger_decision(decision_cls, *args, **kwargs)
+        super().trigger_event(decision_cls, *args, **kwargs)
 
 
 # Define a perspective.
@@ -255,7 +255,7 @@ class AggregatesToReadModelTestCase[TReadModel: StudentAnalyticsReadModel](
         ):
             # Write some events.
             aggregate = StudentAggregate(student_id=str(uuid4()))
-            aggregate.trigger_decision(SpannerThrown, student_id=aggregate.id)
+            aggregate.trigger_event(SpannerThrown, student_id=aggregate.id)
             notification_id = p.upstream.save(aggregate)
 
             # Projection runner terminates with projection error.
@@ -295,7 +295,7 @@ class DcbToReadModelTestCase(TestCase, ABC):
             student = StudentEntity()
             student.change_name()
             student.change_name()
-            self.assertEqual(3, len(student.new_envelopes))
+            self.assertEqual(3, len(student.new_events))
             position = p.upstream.repository.save(student)
 
             # Wait for the events to be processed.
@@ -326,7 +326,7 @@ class DcbToReadModelTestCase(TestCase, ABC):
             # Write some events.
             student = StudentEntity()
             student.change_name()
-            student.trigger_decision(SpannerThrown, student_id=student.id)
+            student.trigger_event(SpannerThrown, student_id=student.id)
             position = p.upstream.repository.save(student)
 
             # Runner terminates with projection error.
@@ -386,7 +386,7 @@ class EventCountingAggregatesReadModel(
             except NotFoundError:
                 counter = CounterAggregate(name=topic)
             counter.increment()
-            processing_event.collect_new_envelopes(counter)
+            processing_event.collect_events(counter)
 
     def get_count(self, domain_event_class: type[Any]) -> int:
         topic = get_topic(domain_event_class)

@@ -30,7 +30,7 @@ It has a :class:`~examples.aggregate4.baseclasses.Aggregate.Snapshot` class, whi
 has a :func:`~examples.aggregate4.baseclasses.Aggregate.Snapshot.take` method that
 can create a snapshot of an aggregate object.
 
-It has a :func:`~examples.aggregate4.baseclasses.Aggregate.trigger_decision` method, which
+It has a :func:`~examples.aggregate4.baseclasses.Aggregate.trigger_event` method, which
 constructs new domain event objects, applies them to the aggregate, and appends them to an
 internal list of "pending" events".
 

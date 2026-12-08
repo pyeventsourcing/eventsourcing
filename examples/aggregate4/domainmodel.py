@@ -40,7 +40,7 @@ class Dog(Aggregate):
         return dog
 
     def add_trick(self, trick: str) -> None:
-        self.trigger_decision(self.TrickAdded, trick=trick)
+        self.trigger_event(self.TrickAdded, trick=trick)
 
     @override
     def apply_event(self, envelope: Streamed[Decision]) -> None:

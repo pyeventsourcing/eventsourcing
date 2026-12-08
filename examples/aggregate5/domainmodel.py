@@ -25,9 +25,7 @@ class Dog(Immutable):
     class TrickAdded(Decision):
         trick: str
 
-    def trigger_decision(
-        self, cls: type[Decision], **kwargs: Any
-    ) -> Streamed[Decision]:
+    def trigger_event(self, cls: type[Decision], **kwargs: Any) -> Streamed[Decision]:
         return Streamed(
             decision=cls(**kwargs),
             stream_id=self.id,
@@ -47,7 +45,7 @@ class Dog(Immutable):
         return dog, event
 
     def add_trick(self, trick: str) -> tuple[Dog, Streamed[Decision]]:
-        event = self.trigger_decision(Dog.TrickAdded, trick=trick)
+        event = self.trigger_event(Dog.TrickAdded, trick=trick)
         dog = Dog.mutate(event, self)
         return dog, event
 

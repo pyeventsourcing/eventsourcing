@@ -54,7 +54,7 @@ class Aggregate(WorksWithDecisions[Decision]):
                 stream_position=aggregate.version,
             )
 
-    def trigger_decision(
+    def trigger_event(
         self,
         event_class: type[Decision],
         **kwargs: Any,
@@ -71,7 +71,7 @@ class Aggregate(WorksWithDecisions[Decision]):
     def append_event(self, *events: Streamed[Decision]) -> None:
         self._pending_events.extend(events)
 
-    def collect_new_envelopes(self) -> list[Streamed[Decision]]:
+    def collect_events(self) -> list[Streamed[Decision]]:
         events, self._pending_events = (
             self._pending_events,
             list[Streamed[Decision]](),

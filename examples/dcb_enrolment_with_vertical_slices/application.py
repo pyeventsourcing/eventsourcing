@@ -79,7 +79,7 @@ class RegisterStudent(CommandSlice):
 
     @override
     def execute(self) -> None:
-        self.trigger_decision(
+        self.trigger_event(
             StudentRegistered,
             [self.student_id],
             student_id=self.student_id,
@@ -107,7 +107,7 @@ class UpdateStudentName(CommandSlice):
     @override
     def execute(self) -> None:
         assert self.student_was_registered
-        self.trigger_decision(
+        self.trigger_event(
             StudentNameUpdated,
             [self.student_id],
             student_id=self.student_id,
@@ -135,7 +135,7 @@ class UpdateMaxCourses(CommandSlice):
     @override
     def execute(self) -> None:
         assert self.student_was_registered
-        self.trigger_decision(
+        self.trigger_event(
             StudentMaxCoursesUpdated,
             [self.student_id],
             student_id=self.student_id,
@@ -155,7 +155,7 @@ class RegisterCourse(CommandSlice):
 
     @override
     def execute(self) -> None:
-        self.trigger_decision(
+        self.trigger_event(
             CourseRegistered,
             [self.course_id],
             course_id=self.course_id,
@@ -183,7 +183,7 @@ class UpdateCourseName(CommandSlice):
     @override
     def execute(self) -> None:
         assert self.course_was_registered
-        self.trigger_decision(
+        self.trigger_event(
             CourseNameUpdated,
             [self.course_id],
             course_id=self.course_id,
@@ -210,7 +210,7 @@ class UpdatePlaces(CommandSlice):
     @override
     def execute(self) -> None:
         assert self.course_was_registered
-        self.trigger_decision(
+        self.trigger_event(
             CoursePlacesUpdated,
             [self.course_id],
             course_id=self.course_id,
@@ -296,7 +296,7 @@ class StudentJoinsCourse(CommandSlice):
             raise TooManyCoursesError(self.student_id)
         if self.student_id in self.students_on_course:
             raise AlreadyJoinedError((self.student_id, self.course_id))
-        self.trigger_decision(
+        self.trigger_event(
             StudentJoinedCourse,
             [self.student_id, self.course_id],
             student_id=self.student_id,
@@ -356,7 +356,7 @@ class StudentLeavesCourse(CommandSlice):
             raise StudentNotFoundError
         if self.student_id not in self.students_on_course:
             raise NotAlreadyJoinedError
-        self.trigger_decision(
+        self.trigger_event(
             StudentLeftCourse,
             [self.student_id, self.course_id],
             student_id=self.student_id,

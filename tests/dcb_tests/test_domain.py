@@ -45,7 +45,7 @@ class TestEnduringObject(TestCase):
         my_obj = Obj(obj_id="blah")
         self.assertEqual(my_obj.id, "blah")
 
-        pending = my_obj.collect_new_envelopes()
+        pending = my_obj.collect_events()
         self.assertEqual(len(pending), 1)
         event = pending[0]
         self.assertIsInstance(event, Tagged)
@@ -83,7 +83,7 @@ class TestEnduringObject(TestCase):
         my_obj.set_a(a="a")
         self.assertEqual(my_obj.a, "a")
 
-        pending = my_obj.collect_new_envelopes()
+        pending = my_obj.collect_events()
         self.assertEqual(len(pending), 2)
         event = pending[1]
         self.assertIsInstance(event, Tagged)
@@ -152,7 +152,7 @@ class TestGroup(TestCase):
                 self.obj2 = obj2
 
             def update_both(self, a: str) -> None:
-                self.trigger_decision(BothUpdated, a=a)
+                self.trigger_event(BothUpdated, a=a)
 
         obj1 = Obj1(obj1_id="obj1", a="1")
         obj2 = Obj2(obj2_id="obj1", a="2")
@@ -161,9 +161,9 @@ class TestGroup(TestCase):
         self.assertEqual("3", group.obj1.a)
         self.assertEqual("3", group.obj2.a)
 
-        new1 = obj1.collect_new_envelopes()
-        new2 = obj2.collect_new_envelopes()
-        new_both = group.collect_new_envelopes()
+        new1 = obj1.collect_events()
+        new2 = obj2.collect_events()
+        new_both = group.collect_events()
 
         copy1: Obj1 | None = Obj1.__new__(Obj1)
         for event in list(new1) + list(new_both):
@@ -203,7 +203,7 @@ class TestSlice(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_decision(
+                self.trigger_event(
                     Created,
                     [self.obj_id],
                     a=self.a,
@@ -231,7 +231,7 @@ class TestSlice(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_decision(
+                self.trigger_event(
                     Updated,
                     [self.obj_id],
                     a=self.new_a,
@@ -240,7 +240,7 @@ class TestSlice(TestCase):
         obj_id = "obj1"
         create = Create(obj_id=obj_id, a="1")
         create.execute()
-        new = create.collect_new_envelopes()
+        new = create.collect_events()
 
         update = Update(obj_id=obj_id, a="2")
         for event in new:
@@ -253,7 +253,7 @@ class TestSlice(TestCase):
         self.assertEqual("2", update.a)
         self.assertEqual("2", update.new_a)
 
-        new = update.collect_new_envelopes()
+        new = update.collect_events()
 
         for event in new:
             event.mutate(update)
@@ -308,7 +308,7 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_decision(
+                self.trigger_event(
                     MyObject.Updated,
                     [self.my_object_id],
                     my_object_id=self.my_object_id,
@@ -321,7 +321,7 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
         self.assertEqual(obj.a, "1")
         obj.set_a(a="2")
         self.assertEqual(obj.a, "2")
-        new = list(obj.collect_new_envelopes())
+        new = list(obj.collect_events())
 
         # Construct a slice and update "a".
         update = Update(obj.id, a="3")
@@ -329,7 +329,7 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
             event.mutate(update)
         update.execute()
         self.assertEqual("3", update.a)
-        new.extend(update.collect_new_envelopes())
+        new.extend(update.collect_events())
 
         # Reconstruct enduring object from all new events.
         copy1: MyObject | None = MyObject.__new__(MyObject)
@@ -354,7 +354,7 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
 
             @override
             def execute(self) -> None:
-                self.trigger_decision(
+                self.trigger_event(
                     MyObject.Created,
                     [self.obj_id],
                     my_object_id=self.obj_id,
@@ -363,7 +363,7 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
 
         create = Create(obj_id="obj:123", a="1")
         create.execute()
-        new = list(create.collect_new_envelopes())
+        new = list(create.collect_events())
 
         copy2: MyObject | None = MyObject.__new__(MyObject)
         for event in new:

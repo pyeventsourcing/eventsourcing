@@ -47,7 +47,7 @@ class TestApplicationWithAutomaticSnapshotting(TestCase):
         # # Check another type of aggregate is not snapshotted.
         # aggregate = Aggregate()
         # for _ in range(10):
-        #     aggregate.trigger_decision(Aggregate.Event)
+        #     aggregate.trigger_event(Aggregate.Event)
         # app.save(aggregate)
         #
         # # Check snapshots have not been taken at regular intervals.
