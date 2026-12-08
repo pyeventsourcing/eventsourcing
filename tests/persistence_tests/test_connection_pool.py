@@ -345,7 +345,7 @@ class TestConnectionPool(TestCase):
         self.assertEqual(curs.fetchall(), self.expected_result_from_select_1)
 
     def test_max_age(self) -> None:
-        pool = self.create_pool(max_age=0.2)
+        pool = self.create_pool(max_age=0.5)
 
         # Timer fires after conn returned to pool.
         conn1 = pool.get_connection()
