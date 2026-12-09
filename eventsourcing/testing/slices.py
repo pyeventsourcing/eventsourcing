@@ -7,6 +7,7 @@ from eventsourcing.domain import (
     GenericCommandSlice,
     GenericQuerySlice,
     Selector,
+    mark_slice_executed,
 )
 from eventsourcing.types import (
     MutatorProtocol,
@@ -82,6 +83,7 @@ class When[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:
                 raise AssertionError(msg)
 
     def _run(self) -> Sequence[Any]:
+        mark_slice_executed(self.slice)
         for event in self.given_events:
             assert isinstance(event, MutatorProtocol)
             event.mutate(self.slice)

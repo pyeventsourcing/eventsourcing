@@ -29,6 +29,7 @@ from eventsourcing.domain import (
     Streamed,
     Tagged,
     evolve_aggregate,
+    mark_slice_executed,
 )
 from eventsourcing.errors import (
     MapperDeserialisationError,
@@ -1153,6 +1154,7 @@ class GenericDcbApplication[TDecision](
         For commands: advances and executes slice, saves events, returns
         sequence position. For queries: Advances and return slice.
         """
+        mark_slice_executed(s)
         self.check_decision_type(s.works_with_decision_type)
         if isinstance(s, GenericCommandSlice):
             self.repository.advance(s).execute()

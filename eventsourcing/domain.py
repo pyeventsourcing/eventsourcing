@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import inspect
+import weakref
 from abc import ABC, ABCMeta, abstractmethod
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -396,6 +397,18 @@ class Selector:
     tags: Sequence[str] = ()
 
 
+_executed_slice_ids: set[int] = set()
+
+
+def mark_slice_executed(slice_: object) -> None:
+    slice_id = id(slice_)
+    if slice_id in _executed_slice_ids:
+        msg = f"{type(slice_).__name__} instance has already been executed"
+        raise ProgrammingError(msg)
+    _executed_slice_ids.add(slice_id)
+    weakref.finalize(slice_, _executed_slice_ids.discard, slice_id)
+
+
 class GenericCommandSlice[TDecision](
     GenericPerspective[TDecision],
     SupportsEventDecorator[TDecision],
@@ -411,7 +424,6 @@ class GenericCommandSlice[TDecision](
 class GenericQuerySlice[TDecision](
     GenericPerspective[TDecision],
     SupportsEventDecorator[TDecision],
-    ABC,
 ):
     pass
 
