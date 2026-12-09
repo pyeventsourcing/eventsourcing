@@ -63,9 +63,11 @@ Core decorators, envelopes, metadata helpers, testing helpers, and common except
 | `eventsourcing.application.AggregateNotFoundError` | `eventsourcing.NotFoundError` |
 | `eventsourcing.persistence.IntegrityError` | `eventsourcing.IntegrityError` |
 | `eventsourcing.dcb.domain.Selector` | `eventsourcing.Selector` |
-| *(new in v10)* | `eventsourcing.Streamed`, `eventsourcing.Tagged` |
-| *(new in v10)* | `eventsourcing.get_metadata`, `eventsourcing.set_metadata` |
-| *(new in v10)* | `eventsourcing.projector`, `eventsourcing.given`, `eventsourcing.when` |
+| *(new in v10)* tagged envelopes | `eventsourcing.Tagged` |
+| *(new in v10)* stream envelopes| `eventsourcing.Streamed` |
+| *(new in v10)* infrastructural metadata| `eventsourcing.set_metadata`, `eventsourcing.get_metadata` |
+| *(new in v10)* GWTs for DCB slices| `eventsourcing.given`, `eventsourcing.when` |
+| *(new in v10)* GWTs for decider pattern| `DeciderSpecification` |
 
 ### Modeling and application imports (`eventsourcing.pydantic`)
 
