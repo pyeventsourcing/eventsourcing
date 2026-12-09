@@ -82,15 +82,22 @@ if TYPE_CHECKING:
 
 
 class Cache[KT, VT]:
+    """Unbounded in-memory key-value cache for reconstructed aggregates."""
+
     def __init__(self) -> None:
         self.cache: dict[KT, Any] = {}
 
     def get(self, key: KT, *, evict: bool = False) -> VT:
+        """
+        Returns the cached value for ``key``
+        (optionally evicting it), or raises `KeyError`.
+        """
         if evict:
             return self.cache.pop(key)
         return self.cache[key]
 
     def put(self, key: KT, value: VT | None) -> None:
+        """Stores ``value`` under ``key``."""
         if value is not None:
             self.cache[key] = value
 
@@ -116,6 +123,7 @@ class LRUCache[KT, VT](Cache[KT, VT]):
         self.clear()
 
     def clear(self) -> None:
+        """Removes all entries from the cache."""
         self.root[:] = [
             self.root,
             self.root,
@@ -125,6 +133,10 @@ class LRUCache[KT, VT](Cache[KT, VT]):
 
     @override
     def get(self, key: KT, *, evict: bool = False) -> VT:
+        """
+        Returns the cached value for ``key`` and marks
+        it as most-recently used (or evicts it).
+        """
         with self.lock:
             link = self.cache.get(key)
             if link is not None:
@@ -149,6 +161,10 @@ class LRUCache[KT, VT](Cache[KT, VT]):
 
     @override
     def put(self, key: KT, value: VT | None) -> Any | None:
+        """
+        Inserts or updates ``key``, evicting and returning
+        the least-recently used entry if full.
+        """
         evicted_key = None
         evicted_value = None
         with self.lock:
@@ -197,10 +213,10 @@ class LRUCache[KT, VT](Cache[KT, VT]):
 
 
 class Repository[TDecision](WorksWithDecisions[TDecision]):
-    """Reconstructs aggregates from events in an
-    :class:`~eventsourcing.persistence.EventStore`,
-    possibly using snapshot store to avoid replaying
-    all events.
+    """
+    Reconstructs stream-based aggregates from events in a
+    `~eventsourcing.persistence.streams.StreamsEventStore`, optionally consulting a
+    snapshot store and an in-memory cache.
     """
 
     FASTFORWARD_LOCKS_CACHE_MAXSIZE = 50
@@ -215,12 +231,10 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
         fastforward_skipping: bool = False,
         deepcopy_from_cache: bool = True,
     ):
-        """Initialises repository with given event store (an
-        :class:`~eventsourcing.persistence.EventStore` for aggregate
-        :class:`~eventsourcing.domain.Streamed` objects)
-        and optionally a snapshot store (an
-        :class:`~eventsourcing.persistence.EventStore` for aggregate
-        :class:`~eventsourcing.domain.Snapshot` objects).
+        """
+        Initialises the repository with an ``event_store`` and optional
+        ``snapshot_store``, LRU ``cache_maxsize``, fast-forward controls, and
+        ``deepcopy_from_cache`` protection.
         """
         self.event_store = event_store
         self.snapshot_store = snapshot_store
@@ -298,10 +312,11 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
         fastforward_skipping: bool = False,
         deepcopy_from_cache: bool = True,
     ) -> TState:
-        """Reconstructs an :class:`~eventsourcing.domain.GenericAggregate` for a
-        given ID from stored events, optionally at a particular version.
         """
-
+        Reconstructs and returns the aggregate or projected state for
+        ``aggregate_id`` (optionally up to ``version``), raising
+        `~eventsourcing.errors.NotFoundError` if no events exist.
+        """
         # Need to know what type of thing we are dealing with, either from
         # the `aggregate_cls` or from a custom projector function.
         if aggregate_cls is None and projector is None:
@@ -454,7 +469,7 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
 class Section:
     """Frozen dataclass that represents a section from a :class:`NotificationLog`.
     The :data:`items` attribute contains a list of
-    :class:`~eventsourcing.persistence.Notification` objects.
+    :class:`~eventsourcing.persistence.streams.Notification` objects.
     The :data:`id` attribute is the section ID, two integers
     separated by a comma that described the first and last
     notification ID that are included in the section.
@@ -480,7 +495,7 @@ class NotificationLog(ABC):
     @abstractmethod
     def __getitem__(self, section_id: str) -> Section:
         """Returns a :class:`Section` of
-        :class:`~eventsourcing.persistence.Notification` objects
+        :class:`~eventsourcing.persistence.streams.Notification` objects
         from the notification log.
         """
 
@@ -495,14 +510,14 @@ class NotificationLog(ABC):
         inclusive_of_start: bool = True,
     ) -> Sequence[Notification]:
         """Returns a selection of
-        :class:`~eventsourcing.persistence.Notification` objects
+        :class:`~eventsourcing.persistence.streams.Notification` objects
         from the notification log.
         """
 
 
 class LocalNotificationLog(NotificationLog):
-    """Notification log that presents sections of event notifications
-    retrieved from an :class:`~eventsourcing.persistence.ApplicationRecorder`.
+    """Notification log that presents sections of event notifications retrieved from an
+    :class:`~eventsourcing.persistence.streams.AbstractApplicationRecorder`.
     """
 
     DEFAULT_SECTION_SIZE = 10
@@ -513,7 +528,7 @@ class LocalNotificationLog(NotificationLog):
         section_size: int = DEFAULT_SECTION_SIZE,
     ):
         """Initialises a local notification object with given
-        :class:`~eventsourcing.persistence.ApplicationRecorder`
+        :class:`~eventsourcing.persistence.streams.AbstractApplicationRecorder`
         and an optional section size.
 
         Constructor arguments:
@@ -583,7 +598,7 @@ class LocalNotificationLog(NotificationLog):
         inclusive_of_start: bool = True,
     ) -> Sequence[Notification]:
         """Returns a selection of
-        :class:`~eventsourcing.persistence.Notification` objects
+        :class:`~eventsourcing.persistence.streams.Notification` objects
         from the notification log.
         """
         if limit > self.section_size:
@@ -601,18 +616,21 @@ class LocalNotificationLog(NotificationLog):
 
     @staticmethod
     def format_section_id(first_id: int, last_id: int) -> str:
+        """
+        Formats ``first_id`` and ``last_id`` as a ``"first,last"`` section ID string.
+        """
         return f"{first_id},{last_id}"
 
 
 class ProcessingEvent[TDecision]:
-    """Keeps together a :class:`~eventsourcing.persistence.Tracking`
-    object, which represents the position of a domain event notification
-    in the notification log of a particular application, and the
-    new domain events that result from processing that notification.
+    """
+    Bundles an upstream `~eventsourcing.persistence.common.TrackingInfo` with the
+    downstream domain events produced while processing that notification, so both
+    can be recorded atomically in a single transaction.
     """
 
     def __init__(self, tracking: TrackingInfo | None = None):
-        """Initialises the process event with the given tracking object."""
+        """Initialises a processing event with optional upstream ``tracking`` info."""
         self.tracking = tracking
         self.events = list[Streamed[TDecision]]()
         self.aggregates = dict[str, MutableAggregateProtocol[StreamedProtocol[Any]]]()
@@ -623,7 +641,10 @@ class ProcessingEvent[TDecision]:
         *objs: CollectorProtocol[Streamed[TDecision]] | Streamed[TDecision] | None,
         **kwargs: Any,
     ) -> None:
-        """Collects pending domain events from the given aggregate."""
+        """
+        Collects pending `~eventsourcing.domain.Streamed`
+        events from the given aggregates or envelopes.
+        """
         for obj in objs:
             if obj is None:
                 continue
@@ -643,6 +664,11 @@ class AbstractApplicationSubscription[TEnvelope: EnvelopeProtocol[Any]](
     Iterator[tuple[TEnvelope, TrackingInfo]],
     ABC,
 ):
+    """
+    Context-managed iterator yielding ``(envelope, tracking_info)`` pairs from an
+    application's event sequence, blocking for new events after catching up.
+    """
+
     @override
     def __iter__(self) -> Self:
         return self
@@ -650,11 +676,11 @@ class AbstractApplicationSubscription[TEnvelope: EnvelopeProtocol[Any]](
     @abstractmethod
     @override
     def __next__(self) -> tuple[TEnvelope, TrackingInfo]:
-        pass
+        """Returns the next ``(envelope, tracking_info)`` pair from the subscription."""
 
     @abstractmethod
     def stop(self) -> None:
-        pass
+        """Stops the underlying recorder subscription and unblocks iteration."""
 
     def __enter__(self) -> Self:
         return self
@@ -669,6 +695,11 @@ class AbstractApplicationSubscription[TEnvelope: EnvelopeProtocol[Any]](
 
 
 class BoundedContext(ClosingContextManager):
+    """
+    Base context-managed class for bounded-context applications, resolving runtime
+    configuration into a named `~eventsourcing.common.Environment`.
+    """
+
     default_context_name: ClassVar[str]
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -680,6 +711,10 @@ class BoundedContext(ClosingContextManager):
             raise ProgrammingError(msg)
 
     def __init__(self, *, env: EnvType | None = None, context_name: str | None = None):
+        """
+        Initialises the bounded context with optional
+        ``env`` overrides and ``context_name``.
+        """
         self.environment = self.construct_environment(
             name=context_name or self.default_context_name, env=env
         )
@@ -695,8 +730,17 @@ class BoundedContext(ClosingContextManager):
 
 
 class SupportsTranscoding[TDecision](ABC):
+    """
+    Abstract mixin for applications that construct a decision transcoder.
+    """
+
     @abstractmethod
-    def construct_transcoder(self) -> AbstractTranscoder[TDecision]: ...
+    def construct_transcoder(self) -> AbstractTranscoder[TDecision]:
+        """
+        Constructs and returns the
+        `~eventsourcing.persistence.common.AbstractTranscoder`
+        for this application.
+        """
 
 
 class SupportsApplicationSubscriptions[
@@ -706,14 +750,20 @@ class SupportsApplicationSubscriptions[
     BoundedContext,
     WorksWithDecisions[TDecision],
 ):
+    """
+    Abstract base class for bounded contexts that expose a live event subscription.
+    """
 
     @abstractmethod
     def application_subscription(
         self,
-        gt: int | None = None,
+        after: int | None = None,
         topics: Sequence[str] = (),
     ) -> TApplicationSubscription:
-        pass
+        """
+        Returns a blocking subscription yielding events after
+        ``after``, optionally filtered by ``topics``.
+        """
 
 
 class AggregatesApplicationSubscription[TDecision](
@@ -770,7 +820,14 @@ class GenericAggregatesApplication[TDecision](
         AggregatesApplicationSubscription[TDecision],
     ],
 ):
-    """Base class for event-sourced applications."""
+    """
+    Base class for stream-based event-sourced applications.
+
+    Non-generic base classes are provided by
+    `eventsourcing.pydantic.AggregatesApplication`,
+    `eventsourcing.msgspec.AggregatesApplication`,
+    and `eventsourcing.dataclasses.AggregatesApplication`.
+    """
 
     default_context_name = "Application"
     is_snapshotting_enabled: bool = False
@@ -793,13 +850,13 @@ class GenericAggregatesApplication[TDecision](
         # Set the 'is snapshotting enabled' environment variable.
 
     def __init__(self, *, env: EnvType | None = None, context_name: str | None = None):
-        """Initialises an application with an
-        :class:`~eventsourcing.persistence.InfrastructureFactory`,
-        a :class:`~eventsourcing.persistence.Mapper`,
-        an :class:`~eventsourcing.persistence.ApplicationRecorder`,
-        an :class:`~eventsourcing.persistence.EventStore`,
-        a :class:`~eventsourcing.application.Repository`, and
-        a :class:`~eventsourcing.application.LocalNotificationLog`.
+        """
+        Initialises the application with a
+        `~eventsourcing.persistence.streams.StreamsInfrastructureFactory`,
+        `~eventsourcing.persistence.streams.StreamedDecisionMapper`,
+        `~eventsourcing.persistence.streams.AbstractProcessRecorder`,
+        `~eventsourcing.persistence.streams.StreamsEventStore`,
+        `Repository`, and `LocalNotificationLog`.
         """
         super().__init__(env=env, context_name=context_name)
         self.closing = Event()
@@ -833,14 +890,16 @@ class GenericAggregatesApplication[TDecision](
     def construct_factory(
         self, environment: Environment
     ) -> StreamsInfrastructureFactory[AbstractTrackingRecorder]:
-        """Constructs an :class:`~eventsourcing.persistence.InfrastructureFactory`
+        """
+        Constructs a `~eventsourcing.persistence.streams.StreamsInfrastructureFactory`
         for use by the application.
         """
         return StreamsInfrastructureFactory.construct(environment)
 
     def construct_mapper(self) -> StreamedDecisionMapper[TDecision]:
-        """Constructs a :class:`~eventsourcing.persistence.Mapper`
-        for use by the application.
+        """
+        Constructs a `~eventsourcing.persistence.streams.StreamedDecisionMapper` for use
+        by the application.
         """
         transcoder = self.construct_transcoder()
         transcoder.check_decision_type(self)
@@ -849,21 +908,23 @@ class GenericAggregatesApplication[TDecision](
 
     @override
     def construct_transcoder(self) -> AbstractTranscoder[TDecision]:
-        """Constructs a :class:`~eventsourcing.persistence.common.AbstractTranscoder`
-        for use by the application.
+        """
+        Constructs an `~eventsourcing.persistence.common.AbstractTranscoder` for use
+        by the application.
         """
         return self.factory.transcoder()
 
     def construct_recorder(self) -> AbstractProcessRecorder:
-        """Constructs an :class:`~eventsourcing.persistence.ApplicationRecorder`
+        """
+        Constructs an `~eventsourcing.persistence.streams.AbstractProcessRecorder`
         for use by the application.
         """
         return self.factory.process_recorder()
 
     def construct_event_store(self) -> StreamsEventStore[TDecision]:
-        """Constructs an :class:`~eventsourcing.persistence.EventStore`
-        for use by the application to store and retrieve aggregate
-        :class:`~eventsourcing.domain.Streamed` objects.
+        """
+        Constructs a `~eventsourcing.persistence.streams.StreamsEventStore` to store
+        and retrieve `~eventsourcing.domain.Streamed` aggregate events.
         """
         return self.factory.event_store(
             mapper=self.mapper,
@@ -873,9 +934,9 @@ class GenericAggregatesApplication[TDecision](
     def construct_snapshot_store(
         self,
     ) -> StreamsEventStore[TDecision]:
-        """Constructs an :py:class:`~eventsourcing.persistence.EventStore`
-        for use by the application to store and retrieve aggregate
-        :class:`~eventsourcing.domain.Snapshot` objects.
+        """
+        Constructs a `~eventsourcing.persistence.streams.StreamsEventStore` to store
+        and retrieve `~eventsourcing.domain.Streamed` aggregate snapshot envelopes.
         """
         recorder = self.factory.aggregate_recorder(purpose="snapshots")
         return self.factory.event_store(
@@ -884,7 +945,7 @@ class GenericAggregatesApplication[TDecision](
         )
 
     def construct_repository(self) -> Repository[TDecision]:
-        """Constructs a :py:class:`Repository` for use by the application."""
+        """Constructs a `Repository` for use by the application."""
         cache_maxsize_envvar = self.environment.get(self.AGGREGATE_CACHE_MAXSIZE)
         cache_maxsize = int(cache_maxsize_envvar) if cache_maxsize_envvar else None
         return Repository[TDecision](
@@ -903,7 +964,9 @@ class GenericAggregatesApplication[TDecision](
         )
 
     def construct_notification_log(self) -> LocalNotificationLog:
-        """Constructs a :class:`LocalNotificationLog` for use by the application."""
+        """
+        Constructs a `LocalNotificationLog` for use by the application.
+        """
         return LocalNotificationLog(self.recorder, section_size=self.log_section_size)
 
     def save(
@@ -1029,17 +1092,25 @@ class GenericAggregatesApplication[TDecision](
     @override
     def application_subscription(
         self,
-        gt: int | None = None,
+        after: int | None = None,
         topics: Sequence[str] = (),
     ) -> AggregatesApplicationSubscription[TDecision]:
+        """
+        Subscribes to the application's recorder after notification ID ``after``
+        (optionally filtered by ``topics``) and returns an
+        `AggregatesApplicationSubscription`.
+        """
         return AggregatesApplicationSubscription[TDecision](
-            subscription=self.recorder.subscribe(gt=gt, topics=topics),
+            subscription=self.recorder.subscribe(after=after, topics=topics),
             mapper=self.mapper,
             context_name=self.environment.name,
         )
 
     @override
     def close(self) -> None:
+        """
+        Closes the application's infrastructure factory and releases database resources.
+        """
         with contextlib.suppress(AttributeError):
             self.closing.set()
             self.factory.close()
@@ -1098,15 +1169,27 @@ class DcbApplicationSubscription[TDecision](
 
 
 class BasicDcbApplication(BoundedContext):
+    """
+    Minimal DCB bounded context configuring a `recorder` without
+    opinionated transcoding or repository layers.
+    """
+
     recorder: AbstractDcbRecorder
 
     def __init__(self, *, env: EnvType | None = None, context_name: str | None = None):
+        """
+        Initialises the DCB infrastructure `factory` and `recorder` from ``env`` and
+        ``context_name``.
+        """
         super().__init__(env=env, context_name=context_name)
         self.factory = DcbInfrastructureFactory.construct(self.environment)
         self.recorder = self.factory.dcb_recorder()
 
     @override
     def close(self) -> None:
+        """
+        Closes the DCB infrastructure factory and releases underlying connections.
+        """
         with contextlib.suppress(AttributeError):
             self.factory.close()
 
@@ -1119,11 +1202,27 @@ class GenericDcbApplication[TDecision](
         DcbApplicationSubscription[TDecision],
     ],
 ):
+    """
+    Full-featured Dynamic Consistency Boundaries (DCB) application providing a
+    transcoder-backed `events` store, `repository`, slice executor (`do`), and live
+    `application_subscription`.
+
+    Non-generic base classes are provided by
+    `eventsourcing.pydantic.DcbApplication`,
+    `eventsourcing.msgspec.DcbApplication`,
+    and `eventsourcing.dataclasses.DcbApplication`.
+
+    """
+
     repository: DcbRepository[TDecision]
     events: DcbEventStore[TDecision]
     mapper: TaggedDecisionMapper[TDecision]
 
     def __init__(self, *, env: EnvType | None = None, context_name: str | None = None):
+        """
+        Initialises `mapper`, `events`, and `repository`
+        on top of `BasicDcbApplication`.
+        """
         super().__init__(env=env, context_name=context_name)
         transcoder = self.construct_transcoder()
         self.mapper = TaggedDecisionMapper[TDecision](
@@ -1151,8 +1250,16 @@ class GenericDcbApplication[TDecision](
         self, s: TSlice
     ) -> TSlice | int:
         """
-        For commands: advances and executes slice, saves events, returns
-        sequence position. For queries: Advances and return slice.
+        Executes a single-use DCB vertical slice against the event store.
+
+        For a `~eventsourcing.domain.GenericCommandSlice`, advances the slice across
+        matching historical events, calls
+        `~eventsourcing.domain.GenericCommandSlice.execute`,
+        atomically appends triggered events subject to its consistency boundary, and
+        returns the resulting sequence position. For a
+        `~eventsourcing.domain.GenericQuerySlice`, advances and returns the projected
+        slice. Raises `~eventsourcing.errors.ProgrammingError` if the slice instance
+        has already been executed.
         """
         mark_slice_executed(s)
         self.check_decision_type(s.works_with_decision_type)
@@ -1165,13 +1272,17 @@ class GenericDcbApplication[TDecision](
     @override
     def application_subscription(
         self,
-        gt: int | None = None,
+        after: int | None = None,
         topics: Sequence[str] = (),
     ) -> DcbApplicationSubscription[TDecision]:
+        """
+        Subscribes to the DCB recorder after sequence position ``after`` (optionally
+        filtered by ``topics``) and returns a `DcbApplicationSubscription`.
+        """
         return DcbApplicationSubscription(
             subscription=self.recorder.subscribe(
                 query=DcbQuery(items=[DcbQueryItem(types=list(topics))]),
-                after=gt,
+                after=after,
             ),
             mapper=self.mapper,
             context_name=self.environment.name,
@@ -1179,7 +1290,15 @@ class GenericDcbApplication[TDecision](
 
 
 class DcbRepository[TDecision](WorksWithDecisions[TDecision]):
+    """
+    Repository for saving, reconstructing, and advancing DCB perspectives
+    (`~eventsourcing.domain.GenericEnduringObject`,
+    `~eventsourcing.domain.GenericGroup`, and slices) over a
+    `~eventsourcing.persistence.dcb.DcbEventStore`.
+    """
+
     def __init__(self, event_store: DcbEventStore[TDecision]):
+        """Initialises the DCB repository backed by ``event_store``."""
         self.event_store = event_store
 
     def save(
@@ -1187,6 +1306,13 @@ class DcbRepository[TDecision](WorksWithDecisions[TDecision]):
         p: GenericPerspective[TDecision] | None,
         tracking: TrackingInfo | None = None,
     ) -> int:
+        """
+        Collects pending `~eventsourcing.domain.Tagged` events from ``p`` and appends
+        them to the event store conditional on
+        `~eventsourcing.domain.GenericPerspective.consistency_boundary` and
+        `~eventsourcing.domain.GenericPerspective.last_known_position` (along with
+        optional ``tracking`` info), returning the new sequence position.
+        """
         return self.event_store.append(
             events=() if p is None else p.collect_triggered_events(),
             cb=None if p is None else p.consistency_boundary(),
@@ -1197,6 +1323,11 @@ class DcbRepository[TDecision](WorksWithDecisions[TDecision]):
     def get[TState: GenericEnduringObject[Any]](
         self, enduring_object_id: str, enduring_object_cls: type[TState]
     ) -> TState:
+        """
+        Reconstructs the enduring object of type ``enduring_object_cls`` identified
+        by ``enduring_object_id``, or raises `~eventsourcing.errors.NotFoundError` if
+        no events exist for that ID.
+        """
         cb = [Selector(tags=[enduring_object_id])]
         events = self.event_store.read(*cb)
         new_obj: TState = enduring_object_cls.__new__(enduring_object_cls)
@@ -1219,6 +1350,10 @@ class DcbRepository[TDecision](WorksWithDecisions[TDecision]):
         classes: Sequence[type[GenericEnduringObject[TDecision]]] = (),
         cls: type[GenericEnduringObject[TDecision]] | None = None,
     ) -> list[GenericEnduringObject[TDecision] | None]:
+        """
+        Reconstructs multiple enduring objects for ``ids`` in a single DCB query,
+        returning a `list` aligned with ``ids`` where missing objects are `None`.
+        """
         if len(classes) == 0:
             assert cls is not None
             classes = [cls] * len(ids)
@@ -1248,6 +1383,12 @@ class DcbRepository[TDecision](WorksWithDecisions[TDecision]):
     def get_group[TState: GenericGroup[Any]](
         self, cls: type[TState], *enduring_object_ids: str
     ) -> TState:
+        """
+        Reconstructs a `~eventsourcing.domain.GenericGroup` of type ``cls`` along
+        with its member enduring objects for ``enduring_object_ids`` in a single DCB
+        read, preserving their shared
+        `~eventsourcing.domain.GenericPerspective.last_known_position`.
+        """
         enduring_objects = self.get_many(
             ids=enduring_object_ids,
             classes=cls.classes,
@@ -1264,6 +1405,11 @@ class DcbRepository[TDecision](WorksWithDecisions[TDecision]):
         return group
 
     def advance[TState: GenericPerspective[Any]](self, p: TState) -> TState:
+        """
+        Reads any events matching ``p.consistency_boundary()`` recorded after
+        ``p.last_known_position``, mutates ``p``, updates ``p.last_known_position``
+        to the read head, and returns ``p``.
+        """
         read_response = self.event_store.read(
             cb=p.consistency_boundary(),
             after=p.last_known_position,

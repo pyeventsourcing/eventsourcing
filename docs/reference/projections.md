@@ -1,6 +1,6 @@
 # Projections
 
-Event-processing policies, and event processors.
+Event-processing policies and event processors.
 
 ## Policies
 

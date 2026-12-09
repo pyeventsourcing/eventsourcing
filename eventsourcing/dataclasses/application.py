@@ -10,6 +10,8 @@ from eventsourcing.types import EnvelopeProtocol
 
 
 class WithTranscoder(eventsourcing.application.SupportsTranscoding[Decision]):
+    """Mixin configuring a Python dataclass `Transcoder`."""
+
     @override
     def construct_transcoder(self) -> Transcoder:
         return Transcoder()
@@ -19,7 +21,9 @@ class AggregatesApplication(
     WithTranscoder,
     eventsourcing.application.GenericAggregatesApplication[Decision],
 ):
-    pass
+    """
+    Python dataclass-backed event-sourced application for stream-based aggregates.
+    """
 
 
 class AggregatesReadModelPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
@@ -27,13 +31,19 @@ class AggregatesReadModelPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
         TUpstreamEnvelope, Decision, AggregatesApplication
     ],
 ):
+    """
+    Python dataclass-backed read-model policy for stream-based upstream events.
+    """
+
     application_class = AggregatesApplication
 
 
 class DcbApplication(
     WithTranscoder, eventsourcing.application.GenericDcbApplication[Decision]
 ):
-    pass
+    """
+    Python dataclass-backed Dynamic Consistency Boundaries (DCB) application.
+    """
 
 
 class DcbReadModelPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
@@ -41,4 +51,8 @@ class DcbReadModelPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
         TUpstreamEnvelope, Decision, DcbApplication
     ]
 ):
+    """
+    Python dataclass-backed read-model policy for DCB upstream events.
+    """
+
     application_class = DcbApplication

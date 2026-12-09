@@ -11,26 +11,47 @@ if TYPE_CHECKING:
 
 @runtime_checkable
 class EnvelopeProtocol[TDecision](Protocol):
+    """Structural protocol for persistence envelopes wrapping a domain decision."""
+
     @property
-    def decision(self) -> TDecision: ...
+    def decision(self) -> TDecision:
+        """The wrapped domain decision object."""
+        ...
+
     @property
-    def event_id(self) -> UUID: ...
+    def event_id(self) -> UUID:
+        """Unique identifier for this recorded event."""
+        ...
+
     @property
-    def metadata(self) -> dict[str, str]: ...
+    def metadata(self) -> dict[str, str]:
+        """Key-value metadata dictionary recorded alongside the decision."""
+        ...
 
 
 @runtime_checkable
 class TaggedProtocol[TDecision](EnvelopeProtocol[TDecision], Protocol):
+    """Structural protocol for DCB envelopes carrying consistency-boundary `tags`."""
+
     @property
-    def tags(self) -> Sequence[str]: ...
+    def tags(self) -> Sequence[str]:
+        """Sequence of string tags attached to the event."""
+        ...
 
 
 @runtime_checkable
 class StreamedProtocol[TDecision](EnvelopeProtocol[TDecision], Protocol):
+    """Structural protocol for stream-based envelopes carrying stream coordinates."""
+
     @property
-    def stream_id(self) -> str: ...
+    def stream_id(self) -> str:
+        """Identifier of the aggregate stream."""
+        ...
+
     @property
-    def stream_position(self) -> int: ...
+    def stream_position(self) -> int:
+        """1-based sequential version within the stream."""
+        ...
 
 
 @runtime_checkable
@@ -39,7 +60,7 @@ class CollectorProtocol[TEnvelope: EnvelopeProtocol[Any]](Protocol):
 
     def collect_triggered_events(self) -> Sequence[TEnvelope]:
         """Returns a sequence of events."""
-        raise NotImplementedError  # pragma: no cover
+        ...
 
 
 @runtime_checkable
@@ -49,12 +70,20 @@ class MutableAggregateProtocol[
     CollectorProtocol[TEnvelope],
     Protocol,
 ):
+    """
+    Structural protocol for mutable stream-based aggregates with `id` and `version`.
+    """
+
     id: str
     version: int
 
 
 @runtime_checkable
 class ImmutableAggregateProtocol(Protocol):
+    """
+    Structural protocol for immutable aggregate states exposing `id` and `version`.
+    """
+
     @property
     def id(self) -> str: ...
     @property
@@ -63,14 +92,30 @@ class ImmutableAggregateProtocol(Protocol):
 
 @runtime_checkable
 class MutatorProtocol(Protocol):
-    def mutate[TState](self, obj: TState | None) -> TState | None: ...
+    """
+    Structural protocol for objects (decisions or envelopes) capable of mutating state.
+    """
+
+    def mutate[TState](self, obj: TState | None) -> TState | None:
+        """
+        Evolves ``obj`` (or initialises state from None) and returns the updated state.
+        """
+        ...
 
 
 @runtime_checkable
 class SnapshotProtocol[TDecision](Protocol):
+    """
+    Structural protocol for snapshot classes capable of capturing aggregate state.
+    """
+
     def take(
         self, obj: MutableAggregateProtocol[Any] | ImmutableAggregateProtocol
-    ) -> Streamed[TDecision]: ...
+    ) -> Streamed[TDecision]:
+        """
+        Captures ``obj`` into a `~eventsourcing.domain.Streamed` snapshot envelope.
+        """
+        ...
 
 
 type Evolver[TState, TEvent] = Callable[

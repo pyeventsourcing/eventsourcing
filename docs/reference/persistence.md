@@ -3,8 +3,6 @@
 ## Storage interfaces
 
 ```{eval-rst}
-.. autoclass:: eventsourcing.persistence.common.ClosingContextManager
-
 .. autoclass:: eventsourcing.persistence.common.AbstractCursor
 
 .. autoclass:: eventsourcing.persistence.common.AbstractConnection
@@ -23,7 +21,7 @@
 
 .. autoclass:: eventsourcing.persistence.common.AbstractCipher
 
-.. autoclass:: eventsourcing.persistence.streams.AbstractMapper
+.. autoclass:: eventsourcing.persistence.common.AbstractMapper
 
 .. autoclass:: eventsourcing.persistence.common.BaseInfrastructureFactory
 ```
@@ -52,6 +50,8 @@
 .. autoclass:: eventsourcing.persistence.dcb.DcbListenNotifySubscription
 
 .. autoclass:: eventsourcing.persistence.dcb.DcbEventStore
+
+.. autoclass:: eventsourcing.persistence.dcb.DcbEventStoreReadResponse
 
 .. autoclass:: eventsourcing.persistence.dcb.TaggedDecisionMapper
 

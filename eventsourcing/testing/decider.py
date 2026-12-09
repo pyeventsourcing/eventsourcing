@@ -29,6 +29,8 @@ class DeciderSpecification[TCommand, TEvent, TState]:
 
 
 class Given[TCommand, TEvent, TState]:
+    """Builder holding historical events for a DeciderSpecification."""
+
     def __init__(
         self,
         spec: DeciderSpecification[TCommand, TEvent, TState],
@@ -38,10 +40,13 @@ class Given[TCommand, TEvent, TState]:
         self._events = events
 
     def when(self, command: TCommand) -> When[TCommand, TEvent, TState]:
+        """Supplies ``command`` and returns an executable `When` specification."""
         return When(self._spec, self._events, command)
 
 
 class When[TCommand, TEvent, TState]:
+    """Executable Given-When-Then specification for a pure functional decider."""
+
     def __init__(
         self,
         spec: DeciderSpecification[TCommand, TEvent, TState],
@@ -59,6 +64,10 @@ class When[TCommand, TEvent, TState]:
         return self._spec.decide(self._command, state)
 
     def then(self, *expected: TEvent) -> None:
+        """
+        Folds historical events, invokes ``decide``, and
+        asserts the returned events equal ``expected``.
+        """
         actual = self._run()
         assert actual == list(expected), f"Expected {list(expected)!r}, got {actual!r}"
 
@@ -68,6 +77,10 @@ class When[TCommand, TEvent, TState]:
         *,
         match: str | None = None,
     ) -> None:
+        """
+        Folds historical events, invokes ``decide``, and asserts
+        ``exc_type`` is raised (optionally matching regex ``match``).
+        """
         try:
             self._run()
         except exc_type as e:

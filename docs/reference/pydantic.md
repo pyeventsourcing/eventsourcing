@@ -1,6 +1,6 @@
 # Pydantic
 
-The `eventsourcing.msgspec` module implements modeling with [Pydantic](https://pydantic.dev/docs/validation/latest/get-started/).
+The `eventsourcing.pydantic` module implements modeling with [Pydantic](https://pydantic.dev/docs/validation/latest/get-started/).
 
 ## Events
 
@@ -29,7 +29,6 @@ The `eventsourcing.msgspec` module implements modeling with [Pydantic](https://p
 .. autoclass:: eventsourcing.pydantic.ImmutableAggregateSnapshot
 .. autoclass:: eventsourcing.pydantic.MutableAggregateSnapshot
 .. autoclass:: eventsourcing.pydantic.Aggregate
-.. autoclass:: eventsourcing.pydantic.AggregateState
 .. autoclass:: eventsourcing.pydantic.AggregatesApplication
 .. autoclass:: eventsourcing.pydantic.AggregatesReadModelPolicy
 ```

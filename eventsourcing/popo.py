@@ -38,11 +38,15 @@ if TYPE_CHECKING:
 
 
 class POPORecorder:
+    """Base in-memory recorder using thread-safe plain-old Python objects."""
+
     def __init__(self) -> None:
         self._database_lock = RLock()
 
 
 class POPOAggregateRecorder(POPORecorder, AbstractAggregateRecorder):
+    """Thread-safe in-memory recorder for aggregate event streams."""
+
     def __init__(self) -> None:
         super().__init__()
         self._stored_events: list[StoredEvent] = []
@@ -118,6 +122,10 @@ class POPOAggregateRecorder(POPORecorder, AbstractAggregateRecorder):
 
 
 class POPOApplicationRecorder(POPOAggregateRecorder, AbstractApplicationRecorder):
+    """
+    Thread-safe in-memory recorder for application event streams and notifications.
+    """
+
     def __init__(self) -> None:
         super().__init__()
         self._listeners: set[Event] = set()
@@ -180,9 +188,9 @@ class POPOApplicationRecorder(POPOAggregateRecorder, AbstractApplicationRecorder
 
     @override
     def subscribe(
-        self, gt: int | None = None, topics: Sequence[str] = ()
+        self, after: int | None = None, topics: Sequence[str] = ()
     ) -> POPOApplicationSubscription:
-        return POPOApplicationSubscription(recorder=self, gt=gt, topics=topics)
+        return POPOApplicationSubscription(recorder=self, gt=after, topics=topics)
 
     def listen(self, event: Event) -> None:
         with self._database_lock:
@@ -202,6 +210,8 @@ class POPOApplicationRecorder(POPOAggregateRecorder, AbstractApplicationRecorder
 class POPOApplicationSubscription(
     ListenNotifyApplicationRecorderSubscription[POPOApplicationRecorder]
 ):
+    """In-memory push subscription for a `POPOApplicationRecorder`."""
+
     def __init__(
         self,
         recorder: POPOApplicationRecorder,
@@ -222,6 +232,8 @@ class POPOApplicationSubscription(
 
 
 class POPOTrackingRecorder(POPORecorder, AbstractTrackingRecorder):
+    """Thread-safe in-memory tracking recorder."""
+
     def __init__(self) -> None:
         super().__init__()
         self._max_tracking_ids: dict[str, int | None] = defaultdict(lambda: None)
@@ -253,6 +265,11 @@ class POPOTrackingRecorder(POPORecorder, AbstractTrackingRecorder):
 class POPOProcessRecorder(
     POPOTrackingRecorder, POPOApplicationRecorder, AbstractProcessRecorder
 ):
+    """
+    Thread-safe in-memory recorder combining
+    application events and notification tracking.
+    """
+
     @override
     def _assert_uniqueness(
         self, stored_events: Sequence[StoredEvent], **kwargs: Any
@@ -274,6 +291,8 @@ class POPOProcessRecorder(
 
 
 class POPOFactoryStreams(StreamsInfrastructureFactory[POPOTrackingRecorder]):
+    """Infrastructure factory constructing in-memory stream-based recorders."""
+
     @override
     def aggregate_recorder(self, purpose: str = "events") -> POPOAggregateRecorder:
         return POPOAggregateRecorder()
@@ -319,7 +338,8 @@ class POPOFactoryStreams(StreamsInfrastructureFactory[POPOTrackingRecorder]):
 
 class POPODcbRecorder(AbstractDcbRecorder, POPOTrackingRecorder):
     """
-    Thread-safe in-memory :class:`~eventsourcing.dcb.api.DcbRecorder` implementation.
+    Thread-safe in-memory `~eventsourcing.persistence.dcb.AbstractDcbRecorder`
+    implementation.
     """
 
     def __init__(self) -> None:
@@ -461,6 +481,8 @@ class POPODcbRecorder(AbstractDcbRecorder, POPOTrackingRecorder):
 
 
 class POPODcbSubscription(DcbListenNotifySubscription[POPODcbRecorder]):
+    """In-memory push subscription for a `POPODcbRecorder`."""
+
     def __init__(
         self,
         recorder: POPODcbRecorder,
@@ -477,6 +499,7 @@ class POPODcbSubscription(DcbListenNotifySubscription[POPODcbRecorder]):
 
 
 class POPOFactoryDcb(DcbInfrastructureFactory):
+    """Infrastructure factory constructing in-memory DCB recorders."""
 
     @override
     def dcb_recorder(self) -> POPODcbRecorder:

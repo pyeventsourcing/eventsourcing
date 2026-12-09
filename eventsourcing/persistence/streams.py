@@ -51,9 +51,10 @@ class AbstractAggregateRecorder(Recorder, ABC):
 
 @dataclass(frozen=True, kw_only=True)
 class StoredEvent:
-    """Frozen dataclass that represents :class:`~eventsourcing.domain.DomainEvent`
-    objects, such as aggregate :class:`~eventsourcing.domain.GenericAggregate.Event`
-    objects and :class:`~eventsourcing.domain.Snapshot` objects.
+    """
+    Serialised event record stored at a specific ``stream_id`` and
+    ``stream_position``, including its ``topic``, ``state`` payload, ``event_id``,
+    and ``metadata``.
     """
 
     stream_id: str
@@ -109,7 +110,7 @@ class AbstractApplicationRecorder(AbstractAggregateRecorder):
 
     @abstractmethod
     def subscribe(
-        self, gt: int | None = None, topics: Sequence[str] = ()
+        self, after: int | None = None, topics: Sequence[str] = ()
     ) -> AbstractApplicationRecorderSubscription[AbstractApplicationRecorder]:
         """Returns an iterator of Notification objects representing events from an
         application sequence.
@@ -117,14 +118,18 @@ class AbstractApplicationRecorder(AbstractAggregateRecorder):
         The iterator will block after the last recorded event has been yielded, but
         will then continue yielding newly recorded events when they are recorded.
 
-        Notifications will have IDs greater than the optional `gt` argument.
+        Notifications will have IDs greater than the optional `after` argument.
         """
 
 
 class AbstractProcessRecorder(
     AbstractTrackingRecorder, AbstractApplicationRecorder, ABC
 ):
-    pass
+    """
+    Abstract recorder combining `AbstractApplicationRecorder` and
+    `~eventsourcing.persistence.common.AbstractTrackingRecorder` for
+    atomic event processing.
+    """
 
 
 class StreamsEventStore[TDecision](WorksWithDecisions[TDecision]):
@@ -259,6 +264,11 @@ class AbstractApplicationRecorderSubscription[
 ](
     Iterator[Notification],
 ):
+    """
+    Context-managed iterator yielding `Notification` records from
+    an `AbstractApplicationRecorder`.
+    """
+
     def __init__(
         self,
         recorder: TApplicationRecorder,
@@ -302,6 +312,11 @@ class AbstractApplicationRecorderSubscription[
 class ListenNotifyApplicationRecorderSubscription[
     TApplicationRecorder: AbstractApplicationRecorder
 ](AbstractApplicationRecorderSubscription[TApplicationRecorder]):
+    """
+    Base application recorder subscription combining
+    catch-up reads with push notifications.
+    """
+
     def __init__(
         self,
         recorder: TApplicationRecorder,
@@ -403,8 +418,16 @@ class ListenNotifyApplicationRecorderSubscription[
 class StreamedDecisionMapper[TDecision](
     AbstractMapper[Streamed[TDecision], TDecision, StoredEvent]
 ):
+    """
+    Maps between `~eventsourcing.domain.Streamed` domain envelopes and
+    `StoredEvent` storage records.
+    """
+
     @override
     def to_storage(self, envelope: Streamed[TDecision]) -> StoredEvent:
+        """
+        Serialises a `~eventsourcing.domain.Streamed` envelope into a `StoredEvent`.
+        """
         topic = get_topic(type(envelope.decision))
         stored_state = self.transcoder.encode(envelope.decision)
         if self.compressor:
@@ -422,6 +445,9 @@ class StreamedDecisionMapper[TDecision](
 
     @override
     def to_domain(self, serialized: StoredEvent) -> Streamed[TDecision]:
+        """
+        Deserialises a `StoredEvent` into a `~eventsourcing.domain.Streamed` envelope.
+        """
         stored_state = serialized.state
         try:
             if self.cipher:

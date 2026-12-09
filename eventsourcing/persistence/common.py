@@ -171,15 +171,21 @@ class AbstractTranscoder[TDecision](WorksWithDecisions[TDecision], ABC):
 
     @abstractmethod
     def encode(self, decision: TDecision) -> bytes:
+        """Serialises ``decision`` into `bytes`."""
         raise NotImplementedError  # pragma: no cover
 
     @abstractmethod
     def decode(self, data: bytes, decision_class: type[TDecision]) -> TDecision:
+        """Deserialises ``data`` into an instance of ``decision_class``."""
         raise NotImplementedError  # pragma: no cover
 
 
 class AbstractCompressor(ABC):
-    """Base class for compressors."""
+    """
+    Base class for compressors.
+
+    Concrete implementations are provided by `eventsourcing.compressor.ZlibCompressor`.
+    """
 
     @abstractmethod
     def compress(self, data: bytes) -> bytes:
@@ -191,7 +197,12 @@ class AbstractCompressor(ABC):
 
 
 class AbstractCipher(ABC):
-    """Base class for ciphers."""
+    """
+    Base class for ciphers.
+
+    Concrete implementations are provided by `eventsourcing.cryptography.AESCipher`
+    and `eventsourcing.cipher.AESCipher`.
+    """
 
     @abstractmethod
     def __init__(self, environment: Environment):
@@ -334,8 +345,9 @@ class BaseInfrastructureFactory(ClosingContextManager):
 
 @dataclass(frozen=True)
 class TrackingInfo:
-    """Frozen dataclass representing the position of a domain
-    event :class:`Notification` in an application's sequence.
+    """
+    Frozen dataclass representing the position of an event in an application's
+    sequence.
     """
 
     context_name: str
@@ -346,6 +358,10 @@ Params = Sequence[Any] | Mapping[str, Any]
 
 
 class AbstractCursor(ABC):
+    """
+    Abstract database cursor interface supporting statement execution and row fetching.
+    """
+
     @abstractmethod
     def execute(self, statement: str | bytes, params: Params | None = None) -> None:
         """Executes given statement."""
@@ -360,6 +376,10 @@ class AbstractCursor(ABC):
 
 
 class AbstractConnection[TCursor: AbstractCursor](ABC):
+    """
+    Abstract database connection managing transactions, cursors, and connection age.
+    """
+
     def __init__(self, max_age: float | None = None) -> None:
         self._closed = False
         self._closing = Event()
@@ -379,10 +399,12 @@ class AbstractConnection[TCursor: AbstractCursor](ABC):
 
     @property
     def closed(self) -> bool:
+        """True if the connection has been closed."""
         return self._closed
 
     @property
     def closing(self) -> bool:
+        """True if the connection is scheduled to close when returned to the pool."""
         return self._closing.is_set()
 
     @abstractmethod
@@ -398,6 +420,7 @@ class AbstractConnection[TCursor: AbstractCursor](ABC):
         """Creates new cursor."""
 
     def close(self) -> None:
+        """Closes the underlying database connection."""
         with self._close_lock:
             self._close()
 
@@ -415,6 +438,11 @@ class AbstractConnection[TCursor: AbstractCursor](ABC):
 
 
 class AbstractConnectionPool[TConnection: AbstractConnection[Any]](ABC):
+    """
+    Thread-safe connection pool with optional
+    reader/writer interlocking and connection ageing.
+    """
+
     def __init__(
         self,
         *,
@@ -472,6 +500,7 @@ class AbstractConnectionPool[TConnection: AbstractConnection[Any]](ABC):
 
     @property
     def closed(self) -> bool:
+        """True if the pool has been closed."""
         return self._closed
 
     @property
@@ -505,7 +534,9 @@ class AbstractConnectionPool[TConnection: AbstractConnection[Any]](ABC):
     def get_connection(
         self, timeout: float | None = None, *, is_writer: bool | None = None
     ) -> TConnection:
-        """Issues connections, or raises ConnectionPoolExhausted error.
+        """
+        Issues connections, or raises `~eventsourcing.errors.ConnectionUnavailableError`
+
         Provides "fairness" on attempts to get connections, meaning that
         connections are issued in the same order as they are requested.
 
@@ -523,7 +554,7 @@ class AbstractConnectionPool[TConnection: AbstractConnection[Any]](ABC):
         writing are kept waiting whilst another connection for writing
         is in use.
 
-        If reading and writing are mutually exclusive, requsts for
+        If reading and writing are mutually exclusive, requests for
         connections for writing are kept waiting whilst connections
         for reading are in use, and requests for connections for reading
         are kept waiting whilst a connection for writing is in use.
@@ -744,7 +775,7 @@ class AbstractConnectionPool[TConnection: AbstractConnection[Any]](ABC):
 
 
 class Recorder:
-    pass
+    """Layer base class for storage recorders."""
 
 
 class AbstractTrackingRecorder(Recorder, ABC):
@@ -789,9 +820,10 @@ class AbstractTrackingRecorder(Recorder, ABC):
         timeout for the operation in seconds (or fractions thereof). The default
         is 1.0 seconds.
 
-        Raises TimeoutError if the timeout is reached.
+        Raises `TimeoutError` if the timeout is reached.
 
-        Raises WaitInterruptError if the `interrupt` is set before `timeout` is reached.
+        Raises `~eventsourcing.errors.WaitInterruptedError` if the
+        `interrupt` is set before `timeout` is reached.
         """
         deadline = monotonic() + timeout
         sleep_interval_ms = 100.0
@@ -820,8 +852,8 @@ class AbstractMapper[TEnvelope: EnvelopeProtocol[Any], TDecision, TSerialized](
     WorksWithDecisions[TDecision], ABC
 ):
     """
-    Abstract base class for converting between domain event
-    objects and :class:`StoredEvent` objects.
+    Abstract base class for mapping between domain event envelopes and serialised
+    storage records, applying optional compression and encryption.
     """
 
     def __init__(
@@ -830,14 +862,18 @@ class AbstractMapper[TEnvelope: EnvelopeProtocol[Any], TDecision, TSerialized](
         compressor: AbstractCompressor | None = None,
         cipher: AbstractCipher | None = None,
     ):
+        """
+        Initialises the mapper with a ``transcoder``
+        and optional ``compressor`` and ``cipher``.
+        """
         self.transcoder = transcoder
         self.compressor = compressor
         self.cipher = cipher
 
     @abstractmethod
     def to_storage(self, envelope: TEnvelope) -> TSerialized:
-        """Converts the given domain event to a :class:`StoredEvent` object."""
+        """Serialises a domain ``envelope`` into a storage record."""
 
     @abstractmethod
     def to_domain(self, serialized: TSerialized) -> TEnvelope:
-        """Converts the given :class:`StoredEvent` to a domain event object."""
+        """Deserialises a storage record back into a domain envelope."""

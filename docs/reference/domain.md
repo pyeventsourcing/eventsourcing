@@ -1,4 +1,4 @@
-# Domain Models
+# Domains
 
 Core abstractions for decisions, event envelopes, consistency boundaries, slices, enduring objects, and aggregates (`eventsourcing.domain`).
 
@@ -8,16 +8,16 @@ Core abstractions for decisions, event envelopes, consistency boundaries, slices
 .. automodule:: eventsourcing.types
 ```
 
-## Generic envelopes
+## Envelopes and decisions
 
 ```{eval-rst}
-.. autoclass:: eventsourcing.domain.AbstractDecision
-
 .. autoclass:: eventsourcing.domain.GenericEnvelope
 
 .. autoclass:: eventsourcing.domain.Tagged
 
 .. autoclass:: eventsourcing.domain.Streamed
+
+.. autoclass:: eventsourcing.domain.AbstractDecision
 ```
 
 
@@ -29,23 +29,23 @@ Core abstractions for decisions, event envelopes, consistency boundaries, slices
 .. autofunction:: eventsourcing.decorator.event
 ```
 
-## Generic perspectives
+## Generic DCB perspectives
 
 ```{eval-rst}
-.. autoclass:: eventsourcing.domain.Selector
-
 .. autoclass:: eventsourcing.domain.GenericPerspective
+
+.. autoclass:: eventsourcing.domain.GenericEnduringObject
+
+.. autoclass:: eventsourcing.domain.GenericGroup
 
 .. autoclass:: eventsourcing.domain.GenericCommandSlice
 
 .. autoclass:: eventsourcing.domain.GenericQuerySlice
 
-.. autoclass:: eventsourcing.domain.GenericEnduringObject
-
-.. autoclass:: eventsourcing.domain.GenericGroup
+.. autoclass:: eventsourcing.domain.Selector
 ```
 
-## Generic aggregates
+## Generic stream-based aggregates
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.domain.GenericAggregate

@@ -49,6 +49,9 @@ def get_topic(obj: SupportsTopic, /) -> str:
 
 
 def construct_topic(obj: SupportsTopic, /) -> str:
+    """
+    Constructs an uncached ``"module:qualname"`` topic string for ``obj``.
+    """
     return getattr(obj, "TOPIC", f"{obj.__module__}:{obj.__qualname__}")
 
 
@@ -131,6 +134,7 @@ def register_topic(topic: str, obj: SupportsTopic) -> None:
 
 
 def clear_topic_cache() -> None:
+    """Clears the in-memory topic resolution cache."""
     _topic_cache.clear()
 
 

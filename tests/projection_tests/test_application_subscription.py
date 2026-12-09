@@ -37,7 +37,7 @@ class TestApplicationSubscription(TestCase):
 
         subscription = AggregatesApplicationSubscription[Decision](
             subscription=app.recorder.subscribe(
-                gt=max_notification_id,
+                after=max_notification_id,
             ),
             mapper=app.mapper,
             context_name=app.environment.name,
@@ -86,7 +86,7 @@ class TestApplicationSubscription(TestCase):
 
         subscription = AggregatesApplicationSubscription(
             subscription=app.recorder.subscribe(
-                gt=max_notification_id,
+                after=max_notification_id,
                 topics=[get_topic(FilteredEvent)],
             ),
             mapper=app.mapper,

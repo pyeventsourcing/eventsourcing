@@ -34,54 +34,43 @@ def event[T: DecoratableType](arg: T, /, *, topic: str | None = None) -> T: ...
 def event[T: DecoratableType](
     arg: EventSpecType | T | None = None, /, *, topic: str | None = None
 ) -> T | Callable[[T], T]:
-    """Event-triggering decorator for aggregate command methods and property setters.
+    """
+    Decorator that binds a method or property setter to an
+    `~eventsourcing.domain.AbstractDecision` class.
 
-    Can be used to decorate an aggregate method or property setter so that an
-    event will be triggered when the method is called or the property is set.
-    The body of the method will be used to apply the event to the aggregate,
-    both when the event is triggered and when the aggregate is reconstructed
-    from stored events.
+    Used on `~eventsourcing.domain.GenericAggregate`,
+    `~eventsourcing.domain.GenericEnduringObject`,
+    `~eventsourcing.domain.GenericCommandSlice`, and
+    `~eventsourcing.domain.GenericQuerySlice`.
+
+    On enduring objects and aggregates, calling the decorated method triggers an
+    instance of the specified decision class and applies the method body to mutate
+    state—both when triggered and during replay from stored events. On command and
+    query slices, the decorated method is invoked during projection to evolve the
+    slice's state from matching historical events.
 
     .. code-block:: python
 
-        class MyAggregate(Aggregate):
-            @event("NameChanged")
-            def set_name(self, name: str):
+        class DogRegistered(Decision):
+            dog_id: str
+            name: str
+
+        class NameChanged(Decision):
+            dog_id: str
+            name: str
+
+        class Dog(EnduringObject):
+            @event(DogRegistered)
+            def __init__(self, name: str) -> None:
                 self.name = name
 
-    ...is equivalent to...
-
-    .. code-block:: python
-
-        class MyAggregate(Aggregate):
-            def set_name(self, name: str):
-                self.trigger_event(self.NameChanged, name=name)
-
-            class NameChanged(Aggregate.Event):
-                name: str
-
-                def apply(self, aggregate):
-                    aggregate.name = self.name
-
-    In the example above, the event "NameChanged" is defined automatically
-    by inspecting the signature of the ``set_name()`` method. If it is
-    preferred to declare the event class explicitly, for example to define
-    upcasting of old events, the event class itself can be mentioned in the
-    event decorator rather than just providing the name of the event as a
-    string.
-
-    .. code-block:: python
-
-        class MyAggregate(Aggregate):
-
-            class NameChanged(Aggregate.Event):
-                name: str
-
             @event(NameChanged)
-            def set_name(self, name: str):
-                aggregate.name = self.name
+            def change_name(self, name: str) -> None:
+                self.name = name
 
-
+    Passing ``topic`` registers an explicit topic string for the decision class,
+    allowing the class to be renamed or moved without breaking deserialisation of
+    historical events (*not yet implemented in v10*).
     """
     if isinstance(arg, (FunctionType, property)):
         command_method_decorator = CommandMethodDecorator(
@@ -528,6 +517,11 @@ def _raise_missing_names_type_error(missing_names: list[str], msg: str) -> None:
 
 
 class SupportsEventDecorator[TDecision](WorksWithDecisions[TDecision], ABC):
+    """
+    Abstract mixin for domain classes whose methods can be decorated with
+    `@event <event>` to project and trigger domain decisions.
+    """
+
     event_types: ClassVar[list[type[Any]]]
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -659,7 +653,11 @@ class SupportsEventDecorator[TDecision](WorksWithDecisions[TDecision], ABC):
         /,
         *args: Any,
         **kwargs: Any,
-    ) -> None: ...
+    ) -> None:
+        """
+        Triggers an instance of ``decision_cls`` with optional
+        ``tags`` and payload arguments.
+        """
 
 
 decorated_func_callers: dict[CommandMethodDecorator, type[Any]] = {}

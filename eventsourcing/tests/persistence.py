@@ -651,21 +651,21 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
         max_notification_id2 = recorder.max_notification_id()
 
         # Start a subscription with default value for 'start'.
-        with recorder.subscribe(gt=initial_position) as subscription:
+        with recorder.subscribe(after=initial_position) as subscription:
 
             # Receive events from the subscription.
             for _ in subscription:
                 break
 
         # Start a subscription with None value for 'start'.
-        with recorder.subscribe(gt=initial_position) as subscription:
+        with recorder.subscribe(after=initial_position) as subscription:
 
             # Receive events from the subscription.
             for _ in subscription:
                 break
 
         # Start a subscription with int value for 'start'.
-        with recorder.subscribe(gt=max_notification_id1) as subscription:
+        with recorder.subscribe(after=max_notification_id1) as subscription:
 
             # Receive events from the subscription.
             notifications: list[Notification] = []
@@ -707,7 +707,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
                 self.assertEqual(3 + initial_position, notifications[2].id)
 
         # Start a subscription with int value for 'start'.
-        with recorder.subscribe(gt=max_notification_id2) as subscription:
+        with recorder.subscribe(after=max_notification_id2) as subscription:
 
             # Receive events from the subscription.
             notifications = []
@@ -720,7 +720,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
             self.assertEqual(event3.stream_id, notifications[0].stream_id)
 
         # Start a subscription, call stop() during iteration.
-        with recorder.subscribe(gt=initial_position) as subscription:
+        with recorder.subscribe(after=initial_position) as subscription:
 
             # Receive events from the subscription.
             for i, _ in enumerate(subscription):
@@ -729,7 +729,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
                 self.assertLess(i, 1, "Got here twice")
 
         # Start a subscription, call stop() before iteration.
-        subscription = recorder.subscribe(gt=None)
+        subscription = recorder.subscribe(after=None)
         with subscription:
             subscription.stop()
             # Receive events from the subscription.
@@ -738,7 +738,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
                 self.fail("Got here")
 
         # Start a subscription, call stop() before entering context manager.
-        subscription = recorder.subscribe(gt=None)
+        subscription = recorder.subscribe(after=None)
         subscription.stop()
         with subscription:
             # Receive events from the subscription.
@@ -747,7 +747,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
                 self.fail("Got here")
 
         # Start a subscription with topics.
-        subscription = recorder.subscribe(gt=None, topics=["topic3"])
+        subscription = recorder.subscribe(after=None, topics=["topic3"])
         with subscription:
             for notification in subscription:
                 self.assertEqual(notification.topic, "topic3")

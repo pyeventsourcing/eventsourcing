@@ -9,6 +9,10 @@ The `eventsourcing.sqlite` module implements storage with [SQLite](https://www.s
 
 .. autoclass:: eventsourcing.sqlite.SQLiteConnection
 
+.. autoclass:: eventsourcing.sqlite.SQLiteConnectionPool
+
+.. autoclass:: eventsourcing.sqlite.SQLiteTransaction
+
 .. autoclass:: eventsourcing.sqlite.SQLiteCursor
 ```
 

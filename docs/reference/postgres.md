@@ -27,9 +27,9 @@ The `eventsourcing.postgres` module implements storage with [PostgreSQL](https:/
 .. autoclass:: eventsourcing.postgres.PostgresProcessRecorder
 ```
 
-## Factory
+## Factories
 ```{eval-rst}
-.. autoclass:: eventsourcing.postgres.streams.BasePostgresFactory
+.. autoclass:: eventsourcing.postgres.common.BasePostgresFactory
 
 .. autoclass:: eventsourcing.postgres.PostgresFactoryStreams
 

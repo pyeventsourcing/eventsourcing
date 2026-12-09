@@ -37,7 +37,8 @@ class NotificationLogInterface(ABC):
         *,
         inclusive_of_start: bool = True,
     ) -> str:
-        """Returns a serialised list of :class:`~eventsourcing.persistence.Notification`
+        """
+        Returns a serialised list of `~eventsourcing.persistence.streams.Notification`
         objects from a notification log.
         """
 
@@ -85,6 +86,10 @@ class NotificationLogJSONService[
         *,
         inclusive_of_start: bool = True,
     ) -> str:
+        """
+        Returns a JSON-serialised list of
+        `~eventsourcing.persistence.streams.Notification` records.
+        """
         notifications = self.app.notification_log.select(
             start=start,
             limit=limit,
@@ -117,7 +122,7 @@ class NotificationLogJSONClient(NotificationLog):
     @override
     def __getitem__(self, section_id: str) -> Section:
         """Returns a :class:`Section` of
-        :class:`~eventsourcing.persistence.Notification` objects
+        :class:`~eventsourcing.persistence.streams.Notification` objects
         from the notification log.
         """
         body = self.interface.get_log_section(section_id)
@@ -148,7 +153,7 @@ class NotificationLogJSONClient(NotificationLog):
         inclusive_of_start: bool = True,
     ) -> list[Notification]:
         """Returns a selection of
-        :class:`~eventsourcing.persistence.Notification` objects
+        :class:`~eventsourcing.persistence.streams.Notification` objects
         from the notification log.
         """
         return [

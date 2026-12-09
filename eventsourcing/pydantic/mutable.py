@@ -9,28 +9,43 @@ from eventsourcing.pydantic.immutable import Decision
 
 
 class Aggregate(eventsourcing.domain.GenericAggregate[Decision]):
-    pass
+    """
+    Pydantic-backed event-sourced aggregate.
+    """
 
 
 class CommandSlice(eventsourcing.domain.GenericCommandSlice[Decision]):
-    pass
+    """
+    Pydantic-backed DCB command slice.
+    """
 
 
 class QuerySlice(eventsourcing.domain.GenericQuerySlice[Decision]):
-    pass
+    """
+    Pydantic-backed DCB query slice.
+    """
 
 
 class EnduringObject(eventsourcing.domain.GenericEnduringObject[Decision]):
-    pass
+    """
+    Pydantic-backed DCB enduring object.
+    """
 
 
 class Group(eventsourcing.domain.GenericGroup[Decision]):
-    pass
+    """
+    Pydantic-backed DCB group spanning multiple enduring objects.
+    """
 
 
 class MutableAggregateSnapshot(Decision):
+    """
+    Pydantic-backed snapshot decision for a mutable aggregate.
+    """
+
     @classmethod
     def take(cls, aggregate: Aggregate) -> Streamed[Self]:
+        """Creates a streamed snapshot envelope from the aggregate."""
         aggregate_state = dict(aggregate.__dict__)
         aggregate_state.pop("_triggered_events")
         aggregate_id = aggregate_state.pop("id")

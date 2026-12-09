@@ -9,28 +9,43 @@ from eventsourcing.msgspec import Decision
 
 
 class Aggregate(eventsourcing.domain.GenericAggregate[Decision]):
-    pass
+    """
+    Msgspec-backed event-sourced aggregate.
+    """
 
 
 class CommandSlice(eventsourcing.domain.GenericCommandSlice[Decision]):
-    pass
+    """
+    Msgspec-backed DCB command slice.
+    """
 
 
 class QuerySlice(eventsourcing.domain.GenericQuerySlice[Decision]):
-    pass
+    """
+    Msgspec-backed DCB query slice.
+    """
 
 
 class EnduringObject(eventsourcing.domain.GenericEnduringObject[Decision]):
-    pass
+    """
+    Msgspec-backed DCB enduring object.
+    """
 
 
 class Group(eventsourcing.domain.GenericGroup[Decision]):
-    pass
+    """
+    Msgspec-backed DCB group spanning multiple enduring objects.
+    """
 
 
 class MutableAggregateSnapshot(Decision):
+    """
+    Msgspec-backed snapshot decision for a mutable aggregate.
+    """
+
     @classmethod
     def take(cls, aggregate: Aggregate) -> Streamed[Self]:
+        """Creates a streamed snapshot envelope from the aggregate."""
         aggregate_state = dict(aggregate.__dict__)
         aggregate_state.pop("_triggered_events")
         aggregate_id = aggregate_state.pop("id")

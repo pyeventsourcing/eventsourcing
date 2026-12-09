@@ -1,6 +1,6 @@
 # Dataclasses
 
-The `eventsourcing.dataclasses` module implements modeling with the Python dataclasses.
+The `eventsourcing.dataclasses` module implements modeling with Python dataclasses.
 
 
 ## Events
@@ -30,7 +30,6 @@ The `eventsourcing.dataclasses` module implements modeling with the Python datac
 .. autoclass:: eventsourcing.dataclasses.ImmutableAggregateSnapshot
 .. autoclass:: eventsourcing.dataclasses.MutableAggregateSnapshot
 .. autoclass:: eventsourcing.dataclasses.Aggregate
-.. autoclass:: eventsourcing.dataclasses.AggregateState
 .. autoclass:: eventsourcing.dataclasses.AggregatesApplication
 .. autoclass:: eventsourcing.dataclasses.AggregatesReadModelPolicy
 ```

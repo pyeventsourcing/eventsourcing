@@ -10,8 +10,13 @@ from eventsourcing.domain import Streamed
 
 
 class MutableAggregateSnapshot(Decision):
+    """
+    Python dataclass-backed snapshot decision for a mutable aggregate.
+    """
+
     @classmethod
     def take(cls, aggregate: Aggregate) -> Streamed[Self]:
+        """Creates a streamed snapshot envelope from the aggregate."""
         aggregate_state = dict(aggregate.__dict__)
         aggregate_state.pop("_triggered_events")
         aggregate_id = aggregate_state.pop("id")
@@ -33,20 +38,30 @@ class MutableAggregateSnapshot(Decision):
 
 
 class Aggregate(domain.GenericAggregate[Decision]):
-    pass
+    """
+    Python dataclass-backed event-sourced aggregate.
+    """
 
 
 class CommandSlice(domain.GenericCommandSlice[Decision]):
-    pass
+    """
+    Python dataclass-backed DCB command slice.
+    """
 
 
 class QuerySlice(domain.GenericQuerySlice[Decision]):
-    pass
+    """
+    Python dataclass-backed DCB query slice.
+    """
 
 
 class EnduringObject(domain.GenericEnduringObject[Decision]):
-    pass
+    """
+    Python dataclass-backed DCB enduring object.
+    """
 
 
 class Group(domain.GenericGroup[Decision]):
-    pass
+    """
+    Python dataclass-backed DCB group spanning multiple enduring objects.
+    """

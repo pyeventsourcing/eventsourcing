@@ -29,7 +29,6 @@ The `eventsourcing.msgspec` module implements modeling with [msgspec](https://ms
 .. autoclass:: eventsourcing.msgspec.ImmutableAggregateSnapshot
 .. autoclass:: eventsourcing.msgspec.MutableAggregateSnapshot
 .. autoclass:: eventsourcing.msgspec.Aggregate
-.. autoclass:: eventsourcing.msgspec.AggregateState
 .. autoclass:: eventsourcing.msgspec.AggregatesApplication
 .. autoclass:: eventsourcing.msgspec.AggregatesReadModelPolicy
 ```

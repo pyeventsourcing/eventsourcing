@@ -12,6 +12,10 @@ from eventsourcing.dataclasses.immutable import Decision
 
 
 class Transcoder(eventsourcing.persistence.common.AbstractTranscoder[Decision]):
+    """
+    Python dataclass-backed decision transcoder.
+    """
+
     def __init__(self) -> None:
         self.encoder = json.JSONEncoder(
             default=self._dump_obj,
@@ -22,10 +26,12 @@ class Transcoder(eventsourcing.persistence.common.AbstractTranscoder[Decision]):
 
     @override
     def encode(self, decision: Decision) -> bytes:
+        """Encodes a decision object to bytes."""
         return self.encoder.encode(decision).encode("utf8")
 
     @override
     def decode(self, data: bytes, decision_class: type[Decision]) -> Decision:
+        """Decodes bytes back into a decision instance."""
         return decision_class(**(json.loads(data)))
 
     def _dump_obj(self, obj: Any) -> Any:

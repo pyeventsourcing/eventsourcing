@@ -59,8 +59,8 @@ class DcbAppendCondition:
     """Optimistic concurrency guard for :meth:`AbstractDcbRecorder.append`.
 
     Causes :meth:`~AbstractDcbRecorder.append` to raise
-    :class:`~eventsourcing.persistence.IntegrityError` if any event recorded
-    strictly after ``after`` (or from the beginning if ``after`` is ``None``)
+    :class:`~eventsourcing.errors.IntegrityError` if any event recorded
+    strictly after ``after`` (or from the beginning if ``after`` is `None`)
     matches ``fail_if_events_match``.
     """
 
@@ -106,7 +106,7 @@ class AbstractDcbReadResponse(Iterator[DcbSequencedEvent], ABC):
     @abstractmethod
     def head(self) -> int | None:
         """
-        Highest known sequence position covered by this read response, or ``None``.
+        Highest known sequence position covered by this read response, or `None`.
         """
 
     # @abstractmethod
@@ -120,7 +120,7 @@ class AbstractDcbRecorder(AbstractTrackingRecorder, ABC):
 
     @abstractmethod
     def head(self) -> int | None:
-        """Return the highest recorded sequence position, or ``None`` if empty."""
+        """Return the highest recorded sequence position, or `None` if empty."""
 
     @abstractmethod
     def read(
@@ -148,7 +148,7 @@ class AbstractDcbRecorder(AbstractTrackingRecorder, ABC):
         """Atomically append ``events`` and optional ``tracking`` notification.
 
         Returns the sequence position of the last appended event, or ``0`` if
-        ``events`` is empty. Raises :class:`~eventsourcing.persistence.IntegrityError`
+        ``events`` is empty. Raises :class:`~eventsourcing.errors.IntegrityError`
         if ``condition`` fails.
         """
 
@@ -170,6 +170,10 @@ class AbstractDcbRecorder(AbstractTrackingRecorder, ABC):
 class AbstractDcbSubscription[TDcbRecorder: AbstractDcbRecorder](
     Iterator[DcbSequencedEvent], ABC
 ):
+    """
+    Context-managed iterator yielding `DcbSequencedEvent` records from a DCB recorder.
+    """
+
     def __init__(
         self,
         recorder: TDcbRecorder,
@@ -212,6 +216,11 @@ class AbstractDcbSubscription[TDcbRecorder: AbstractDcbRecorder](
 class TaggedDecisionMapper[TDecision](
     AbstractMapper[Tagged[TDecision], TDecision, DcbEvent]
 ):
+    """
+    Maps between `~eventsourcing.domain.Tagged` domain envelopes
+    and `DcbEvent` storage records.
+    """
+
     def __init__(
         self,
         transcoder: AbstractTranscoder[TDecision],
@@ -223,6 +232,7 @@ class TaggedDecisionMapper[TDecision](
         self.cipher = cipher
 
     def to_storage(self, envelope: Tagged[TDecision]) -> DcbEvent:
+        """Serialises a `~eventsourcing.domain.Tagged` envelope into a `DcbEvent`."""
         data = self.transcoder.encode(envelope.decision)
         if self.compressor:
             data = self.compressor.compress(data)
@@ -237,6 +247,7 @@ class TaggedDecisionMapper[TDecision](
         )
 
     def to_domain(self, serialized: DcbEvent) -> Tagged[TDecision]:
+        """Deserialises a `DcbEvent` into a `~eventsourcing.domain.Tagged` envelope."""
         data = serialized.data
         if self.cipher:
             data = self.cipher.decrypt(data)
@@ -251,9 +262,17 @@ class TaggedDecisionMapper[TDecision](
 
 
 class DcbEventStore[TDecision](WorksWithDecisions[TDecision]):
+    """
+    High-level DCB event store reading and appending `~eventsourcing.domain.Tagged`
+    decisions using `~eventsourcing.domain.Selector` boundaries.
+    """
+
     def __init__(
         self, mapper: TaggedDecisionMapper[TDecision], recorder: AbstractDcbRecorder
     ):
+        """
+        Initialises the store with a ``mapper`` and ``recorder``.
+        """
         self.mapper = mapper
         self.recorder = recorder
 
@@ -264,6 +283,10 @@ class DcbEventStore[TDecision](WorksWithDecisions[TDecision]):
         after: int | None = None,
         tracking: TrackingInfo | None = None,
     ) -> int:
+        """
+        Appends ``events`` subject to consistency boundary ``cb`` after position
+        ``after``, returning the last assigned sequence position.
+        """
         condition = (
             None
             if cb is None and after is None
@@ -286,6 +309,10 @@ class DcbEventStore[TDecision](WorksWithDecisions[TDecision]):
         after: int | None = None,
         limit: int | None = None,
     ) -> DcbEventStoreReadResponse[TDecision]:
+        """
+        Reads `~eventsourcing.domain.Tagged` events matching consistency boundary
+        ``cb`` and returns a `DcbEventStoreReadResponse`.
+        """
         query = self._cb_to_dcb_query(cb)
         read_response = self.recorder.read(
             query=query,
@@ -312,6 +339,11 @@ class DcbEventStore[TDecision](WorksWithDecisions[TDecision]):
 
 
 class DcbEventStoreReadResponse[TDecision](Iterator[Tagged[TDecision]]):
+    """
+    Iterator of deserialised `~eventsourcing.domain.Tagged` envelopes
+    exposing the read `head` position.
+    """
+
     def __init__(
         self,
         dcb_read_response: AbstractDcbReadResponse,
@@ -322,10 +354,16 @@ class DcbEventStoreReadResponse[TDecision](Iterator[Tagged[TDecision]]):
 
     @property
     def head(self) -> int | None:
+        """
+        Highest recorded sequence position covered by this read response, or `None`.
+        """
         return self._dcb_read_response.head
 
     @override
     def __next__(self) -> Tagged[TDecision]:
+        """
+        Deserialises and returns the next `~eventsourcing.domain.Tagged` envelope.
+        """
         sequenced = self._dcb_read_response.__next__()
         with clear_metadata():
             try:
@@ -341,6 +379,8 @@ class DcbEventStoreReadResponse[TDecision](Iterator[Tagged[TDecision]]):
 class DcbListenNotifySubscription[TRecorder: AbstractDcbRecorder](
     AbstractDcbSubscription[TRecorder]
 ):
+    """Base DCB subscription combining catch-up reads with push notifications."""
+
     def __init__(
         self,
         recorder: TRecorder,
@@ -428,6 +468,10 @@ class DcbListenNotifySubscription[TRecorder: AbstractDcbRecorder](
 
 
 class DcbInfrastructureFactory(BaseInfrastructureFactory, ABC):
+    """
+    Abstract infrastructure factory for constructing `AbstractDcbRecorder` instances.
+    """
+
     @override
     @classmethod
     def set_defaults(cls, env: Environment) -> None:
@@ -437,10 +481,15 @@ class DcbInfrastructureFactory(BaseInfrastructureFactory, ABC):
 
     @abstractmethod
     def dcb_recorder(self) -> AbstractDcbRecorder:
-        pass  # pragma: no cover
+        """Constructs and returns the configured `AbstractDcbRecorder`."""
 
 
 class SimpleDcbReadResponse(AbstractDcbReadResponse):
+    """
+    In-memory `AbstractDcbReadResponse` wrapping an iterator of `DcbSequencedEvent`
+    items and a ``head`` position.
+    """
+
     def __init__(self, events: Iterator[DcbSequencedEvent], head: int | None = None):
         self.events = events
         self._head = head

@@ -12,6 +12,8 @@ if TYPE_CHECKING:
 
 
 class ClosingContextManager(ABC):
+    """Abstract context manager that calls close on exit."""
+
     def __enter__(self) -> Self:
         return self
 
@@ -27,7 +29,7 @@ class ClosingContextManager(ABC):
 
     @abstractmethod
     def close(self) -> None:
-        pass
+        """Releases resources held by this instance."""
 
     def __del__(self) -> None:
         """Calls close()."""
@@ -36,6 +38,11 @@ class ClosingContextManager(ABC):
 
 
 class Environment(dict[str, str]):
+    """
+    Case-insensitive, context-prefixed configuration mapping
+    backed by environment variables.
+    """
+
     def __init__(self, name: str = "", env: EnvType | None = None):
         super().__init__(env or {})
         self.name = name
@@ -66,6 +73,10 @@ class Environment(dict[str, str]):
 
     @override
     def get[T](self, key: str, default: str | T | None = None, /) -> str | T | None:
+        """
+        Looks up ``key`` first under ``<NAME>_<KEY>`` and then ``<KEY>``,
+        returning ``default`` if unset.
+        """
         for _key in self.create_keys(key):
             value = super().get(_key, None)
             if value is not None:
@@ -73,6 +84,10 @@ class Environment(dict[str, str]):
         return default
 
     def create_keys(self, key: str) -> list[str]:
+        """
+        Returns candidate lookup keys for ``key`` ordered
+        from context-prefixed to unprefixed.
+        """
         keys = []
         if self.name:
             keys.append(self.name.upper() + "_" + key)
@@ -81,6 +96,11 @@ class Environment(dict[str, str]):
 
 
 class WorksWithDecisions[TDecision]:
+    """
+    Generic base class validating at runtime that
+    triggered or stored decisions match ``TDecision``.
+    """
+
     works_with_decision_type: ClassVar[type[Any] | None] = None
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -98,6 +118,10 @@ class WorksWithDecisions[TDecision]:
 
     @classmethod
     def check_decision_type(cls, decision_cls: Any) -> None:
+        """
+        Raises `TypeError` if ``decision_cls`` is not
+        a subclass of `works_with_decision_type`.
+        """
         if cls.works_with_decision_type is None:
             msg = f"{cls} has no decision type argument"
             raise TypeError(msg)

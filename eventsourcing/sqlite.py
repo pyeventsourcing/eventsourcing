@@ -49,6 +49,11 @@ SQLITE3_DEFAULT_LOCK_TIMEOUT = 5
 
 
 class SQLiteCursor(AbstractCursor):
+    """
+    Wrapper around `sqlite3.Cursor` implementing
+    `~eventsourcing.persistence.common.AbstractCursor`.
+    """
+
     def __init__(self, sqlite_cursor: sqlite3.Cursor):
         self.sqlite_cursor = sqlite_cursor
 
@@ -79,6 +84,10 @@ class SQLiteCursor(AbstractCursor):
 
 
 class SQLiteConnection(AbstractConnection[SQLiteCursor]):
+    """
+    Pooled `sqlite3.Connection` wrapper managing transactions and cursors.
+    """
+
     def __init__(self, sqlite_conn: sqlite3.Connection, max_age: float | None):
         super().__init__(max_age=max_age)
         self._sqlite_conn = sqlite_conn
@@ -108,6 +117,8 @@ class SQLiteConnection(AbstractConnection[SQLiteCursor]):
 
 
 class SQLiteTransaction:
+    """Context manager committing or rolling back work on a `SQLiteConnection`."""
+
     def __init__(self, connection: SQLiteConnection, *, commit: bool = False):
         self.connection = connection
         self.commit = commit
@@ -156,6 +167,10 @@ class SQLiteTransaction:
 
 
 class SQLiteConnectionPool(AbstractConnectionPool[SQLiteConnection]):
+    """
+    Thread-safe connection pool for file-based and shared in-memory SQLite databases.
+    """
+
     def __init__(
         self,
         *,
@@ -220,6 +235,8 @@ class SQLiteConnectionPool(AbstractConnectionPool[SQLiteConnection]):
 
 
 class SQLiteDatastore(ClosingContextManager):
+    """Manages SQLite connection pooling and transactions."""
+
     def __init__(
         self,
         db_name: str,
@@ -265,6 +282,8 @@ class SQLiteDatastore(ClosingContextManager):
 
 
 class SQLiteRecorder(Recorder):
+    """Base SQLite recorder wrapping a `SQLiteDatastore`."""
+
     def __init__(
         self,
         datastore: SQLiteDatastore,
@@ -290,6 +309,8 @@ class SQLiteRecorder(Recorder):
 
 
 class SQLiteAggregateRecorder(SQLiteRecorder, AbstractAggregateRecorder):
+    """SQLite recorder for aggregate event streams."""
+
     def __init__(
         self,
         datastore: SQLiteDatastore,
@@ -394,6 +415,8 @@ class SQLiteApplicationRecorder(
     SQLiteAggregateRecorder,
     AbstractApplicationRecorder,
 ):
+    """SQLite recorder for application event streams and notifications."""
+
     def __init__(
         self,
         datastore: SQLiteDatastore,
@@ -515,7 +538,7 @@ class SQLiteApplicationRecorder(
 
     @override
     def subscribe(
-        self, gt: int | None = None, topics: Sequence[str] = ()
+        self, after: int | None = None, topics: Sequence[str] = ()
     ) -> AbstractApplicationRecorderSubscription[AbstractApplicationRecorder]:
         """This method is not implemented on this class."""
         msg = f"The {type(self).__qualname__} recorder does not support subscriptions"
@@ -523,6 +546,8 @@ class SQLiteApplicationRecorder(
 
 
 class SQLiteTrackingRecorder(SQLiteRecorder, AbstractTrackingRecorder):
+    """SQLite tracking recorder storing processed notification positions."""
+
     def __init__(
         self,
         datastore: SQLiteDatastore,
@@ -684,6 +709,8 @@ class SQLiteProcessRecorder(
     SQLiteApplicationRecorder,
     AbstractProcessRecorder,
 ):
+    """SQLite recorder combining application events and notification tracking."""
+
     def __init__(
         self,
         datastore: SQLiteDatastore,
@@ -707,6 +734,8 @@ class SQLiteProcessRecorder(
 
 
 class SQLiteFactoryStreams(StreamsInfrastructureFactory[SQLiteTrackingRecorder]):
+    """Infrastructure factory constructing SQLite stream-based recorders."""
+
     SQLITE_DBNAME = "SQLITE_DBNAME"
     SQLITE_LOCK_TIMEOUT = "SQLITE_LOCK_TIMEOUT"
     SQLITE_SINGLE_ROW_TRACKING = "SINGLE_ROW_TRACKING"

@@ -25,23 +25,39 @@ class ImmutableMeta(msgspec.StructMeta, ABCMeta):
 
 
 class Immutable(msgspec.Struct, metaclass=ImmutableMeta):
-    pass
+    """
+    Msgspec-backed immutable value object.
+    """
 
 
 class Decision(Immutable, eventsourcing.domain.AbstractDecision):
+    """
+    Msgspec domain decision object.
+    """
+
     @override
     def as_dict(self) -> dict[str, Any]:
+        """Returns the decision fields as a dictionary."""
         return {key: getattr(self, key) for key in self.__struct_fields__}
 
 
 class ImmutableAggregate(Immutable):
+    """
+    Msgspec-backed immutable aggregate state with ``id`` and ``version``.
+    """
+
     id: str
     version: int
 
 
 class ImmutableAggregateSnapshot(Decision):
+    """
+    Msgspec-backed snapshot decision for an immutable aggregate.
+    """
+
     @classmethod
     def take(cls, aggregate: ImmutableAggregate) -> Streamed[Self]:
+        """Creates a streamed snapshot envelope from the aggregate."""
         aggregate_state = {
             key: getattr(aggregate, key) for key in aggregate.__struct_fields__
         }

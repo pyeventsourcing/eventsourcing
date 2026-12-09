@@ -112,6 +112,10 @@ class ConnectionPool(psycopg_pool.ConnectionPool[CT], Generic[CT]):  # noqa: UP0
 
 
 class PostgresDatastore(ClosingContextManager):
+    """
+    Manages PostgreSQL connection pooling, transactions, and schema setup.
+    """
+
     def __init__(  # noqa: PLR0913
         self,
         dbname: str,
@@ -260,7 +264,9 @@ class PostgresDatastore(ClosingContextManager):
 
 
 class PostgresRecorder:
-    """Base class for recorders that use PostgreSQL."""
+    """
+    Base PostgreSQL recorder wrapping a `PostgresDatastore`.
+    """
 
     MAX_IDENTIFIER_LEN = 63
     # From the PostgreSQL docs: "The system uses no more than NAMEDATALEN-1 bytes
@@ -316,6 +322,10 @@ class PostgresRecorder:
 
 
 class PostgresTrackingRecorder(PostgresRecorder, AbstractTrackingRecorder):
+    """
+    PostgreSQL tracking recorder storing processed notification positions.
+    """
+
     def __init__(
         self,
         datastore: PostgresDatastore,
@@ -541,6 +551,8 @@ class PostgresTrackingRecorder(PostgresRecorder, AbstractTrackingRecorder):
 
 
 class BasePostgresFactory(BaseInfrastructureFactory):
+    """Base infrastructure factory managing a shared `PostgresDatastore`."""
+
     POSTGRES_DBNAME = "POSTGRES_DBNAME"
     POSTGRES_HOST = "POSTGRES_HOST"
     POSTGRES_PORT = "POSTGRES_PORT"

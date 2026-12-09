@@ -52,6 +52,11 @@ def _boundary_matches[TDecision](
 
 
 class Given:
+    """
+    Builder holding historical `~eventsourcing.domain.Tagged` events
+    for a slice specification.
+    """
+
     def __init__(
         self,
         *events: Any,
@@ -61,6 +66,10 @@ class Given:
     def when[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]](
         self, slice_: TSlice, /
     ) -> When[TSlice]:
+        """
+        Binds ``slice_`` against the given historical events and validates
+        its consistency boundary.
+        """
         return When(
             given_events=self.events,
             slice_=slice_,
@@ -68,6 +77,8 @@ class Given:
 
 
 class When[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:
+    """Executable Given-When-Then specification for a command or query slice."""
+
     def __init__(
         self,
         given_events: Sequence[Any],
@@ -94,6 +105,10 @@ class When[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:
         return self.slice.collect_triggered_events()
 
     def then(self, *expected: Any) -> TSlice:
+        """
+        Runs the slice, asserts that triggered events match
+        ``expected`` (decisions and tags), and returns the slice.
+        """
         collected = self._run()
         assert len(collected) == len(
             expected
@@ -115,6 +130,10 @@ class When[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:
         *,
         match: str | None = None,
     ) -> None:
+        """
+        Runs the slice and asserts that ``exc_type`` is
+        raised (optionally matching regex ``match``).
+        """
         try:
             self._run()
         except exc_type as e:
@@ -127,6 +146,11 @@ class When[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:
 
 
 class WhenSlice[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:
+    """
+    Builder starting a slice specification with the
+    slice before supplying historical events.
+    """
+
     def __init__(self, slice_: TSlice):
         self.slice = slice_
 
@@ -134,6 +158,10 @@ class WhenSlice[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:
         self,
         *events: Any,
     ) -> When[TSlice]:
+        """
+        Supplies historical `~eventsourcing.domain.Tagged` events
+        and returns an executable `When` specification.
+        """
         return When(
             given_events=list(events),
             slice_=self.slice,
@@ -143,10 +171,23 @@ class WhenSlice[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:
 def given(
     *events: Any,
 ) -> Given:
+    """
+    Starts a Given-When-Then specification for a command or query slice with the
+    given historical :class:`~eventsourcing.domain.Tagged` events.
+
+    Chain with ``.when(slice_).then(*expected)`` or
+    ``.when(slice_).then_raises(ExcType, match=...)``.
+    """
     return Given(*events)
 
 
 def when[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]](
     slice_: TSlice, /
 ) -> WhenSlice[TSlice]:
+    """
+    Starts a When-Given-Then specification for the given command or query slice.
+
+    Chain with ``.given(*events).then(*expected)`` or
+    ``.given(*events).then_raises(ExcType, match=...)``.
+    """
     return WhenSlice(slice_)

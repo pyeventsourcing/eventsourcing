@@ -877,6 +877,8 @@ class PsycopgDcbQueryItem(NamedTuple):
 
 
 class PostgresDcbSubscription(DcbListenNotifySubscription[PostgresDcbRecorder]):
+    """PostgreSQL ``LISTEN``/``NOTIFY`` subscription for a `PostgresDcbRecorder`."""
+
     def __init__(
         self,
         recorder: PostgresDcbRecorder,
@@ -921,6 +923,10 @@ class PostgresFactoryDcb(
     BasePostgresFactory,
     DcbInfrastructureFactory,
 ):
+    """
+    Infrastructure factory constructing PostgreSQL DCB recorders.
+    """
+
     @override
     def dcb_recorder(self) -> PostgresDcbRecorder:
         prefix = self.env.name.lower() or "dcb"

@@ -50,7 +50,21 @@ NIL_UUID_STR = str(NIL_UUID)
 
 
 class AbstractDecision(ABC):
+    """
+    Abstract base class for immutable domain decision objects.
+
+    Decisions represent pure domain facts without persistence concerns such as
+    stream positions or tags. Concrete implementations are provided by
+    `eventsourcing.pydantic.Decision`, `eventsourcing.msgspec.Decision`, and
+    `eventsourcing.dataclasses.Decision`.
+    """
+
     def mutate[TState](self, obj: TState | None) -> TState | None:
+        """
+        Evolves ``obj`` by invoking any method decorated with
+        :func:`~eventsourcing.decorator.event` for ``(type(obj), type(self))``,
+        followed by :meth:`apply`, and returns ``obj``.
+        """
         assert obj is not None
 
         # Identify the function that was decorated.
@@ -74,37 +88,69 @@ class AbstractDecision(ABC):
         self.apply(obj)
         return obj
 
+    def apply(self, obj: Any) -> None:  # noqa: B027
+        """Optional hook for subclasses to mutate ``obj`` directly when applied."""
+
     @abstractmethod
     def as_dict(self) -> dict[str, Any]:
-        pass  # pragma: no cover
-
-    def apply(self, obj: Any) -> None:  # noqa: B027
-        pass
+        """
+        Returns the decision attributes as a `dict` for keyword-argument dispatch.
+        """
 
 
 @dataclass(kw_only=True, frozen=True)
 class GenericEnvelope[TDecision]:
+    """
+    Base persistence envelope wrapping a `decision` together with its
+    unique `event_id` and `metadata` dictionary.
+
+    Concrete implementations are provided by `Tagged` and `Streamed`.
+    """
+
     decision: TDecision
     event_id: UUID = field(default_factory=uuid4)
     metadata: dict[str, str] = field(default_factory=get_metadata)
 
     def mutate[TState](self, obj: TState | None) -> TState | None:
+        """
+        Applies the wrapped `decision` to ``obj`` while temporarily binding this
+        envelope's `metadata` into the local metadata context variable via
+        `~eventsourcing.metadata.set_metadata`.
+        """
         with set_metadata(self.metadata, replace=True):
             return cast(MutatorProtocol, self.decision).mutate(obj)
 
 
 @dataclass(kw_only=True, frozen=True)
 class Tagged[TDecision](GenericEnvelope[TDecision]):
+    """
+    Persistence envelope for an `AbstractDecision` in a DCB event store, pairing
+    the `~GenericEnvelope.decision` with its `tags`, `~GenericEnvelope.event_id`,
+    and `~GenericEnvelope.metadata`.
+    """
+
     tags: Sequence[str]
 
 
 @dataclass(kw_only=True, frozen=True)
 class Streamed[TDecision](GenericEnvelope[TDecision]):
+    """
+    Persistence envelope for an `AbstractDecision` in a stream-based event store,
+    pairing the `~GenericEnvelope.decision` with its `stream_id`,
+    `stream_position`, `~GenericEnvelope.event_id`, and
+    `~GenericEnvelope.metadata`.
+    """
+
     stream_id: str
     stream_position: int
 
     @override
     def mutate[TState](self, obj: TState | None) -> TState | None:
+        """
+        Applies the wrapped `~GenericEnvelope.decision` to a mutable aggregate,
+        initialising ``id`` and ``version`` on the first event and validating
+        sequential stream positions on subsequent events.
+        """
         if obj is None:
             return super().mutate(obj)
         assert isinstance(obj, MutableAggregateProtocol)
@@ -149,7 +195,8 @@ class Streamed[TDecision](GenericEnvelope[TDecision]):
 class MetaCallTriggersDecision(ABCMeta):
     """
     Metaclass that intercepts instantiation of concrete subclasses (those with
-    an `@event`-decorated `__init__`) and delegates construction to `_create()`.
+    an `~eventsourcing.decorator.event`-decorated ``__init__``) and delegates
+    construction to ``_create()``.
     """
 
     def __call__[T](cls: type[T], *args: Any, **kwargs: Any) -> T:
@@ -172,9 +219,9 @@ class CallTriggersDecision[TDecision](
     """
     Base class for objects whose instantiation triggers a domain event.
 
-    Subclasses must decorate `__init__` with `@event` (unless intended to be
-    abstract) and implement `_create()` to trigger the event and construct an
-    instance from it.
+    Subclasses must decorate ``__init__`` with `~eventsourcing.decorator.event`
+    (unless intended to be abstract) and implement ``_create()`` to trigger the
+    event and construct an instance from it.
     """
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -208,6 +255,14 @@ class GenericPerspective[
     WorksWithDecisions[TDecision],
     ABC,
 ):
+    """
+    Abstract base class for DCB domain perspectives (`GenericCommandSlice`,
+    `GenericQuerySlice`, `GenericEnduringObject`, and `GenericGroup`).
+
+    Tracks `last_known_position` for optimistic concurrency control and collects
+    newly triggered `Tagged` envelopes before persistence.
+    """
+
     last_known_position: int | None
     _triggered_events: list[Tagged[TDecision]]
 
@@ -221,7 +276,10 @@ class GenericPerspective[
     def consistency_boundary(
         self,
     ) -> Sequence[Selector] | Selector:
-        raise NotImplementedError  # pragma: no cover
+        """
+        Returns the `Selector` or sequence of selectors defining which historical
+        events belong to this perspective's consistency boundary.
+        """
 
     def trigger_event[**P](
         self,
@@ -232,7 +290,9 @@ class GenericPerspective[
         **kwargs: P.kwargs,
     ) -> None:
         """
-        Constructs new event and appends to list of uncommitted events.
+        Instantiates ``decision_cls``, wraps it in a `Tagged` envelope with ``tags``,
+        mutates ``self``, and records the envelope for collection via
+        `collect_triggered_events`.
         """
         self.check_decision_type(decision_cls)
         envelope = Tagged(
@@ -246,7 +306,7 @@ class GenericPerspective[
         self,
     ) -> Sequence[Tagged[TDecision]]:
         """
-        Drains list of triggered events.
+        Drains and returns all pending `Tagged` events triggered on this perspective.
         """
         collected, self._triggered_events = (
             self._triggered_events,
@@ -261,6 +321,21 @@ class GenericEnduringObject[
     GenericPerspective[TDecision],
     CallTriggersDecision[TDecision],
 ):
+    """
+    Base class for mutable, aggregate-like DCB domain models with a
+    stable continuity `id` whose lifecycle spans multiple commands.
+
+    Instantiating a concrete subclass, in the normal way by calling the
+    class object, triggers the decision specified by its ``__init__``
+    method's :func:`@event <eventsourcing.decorator.event>` decorator,
+    populating its `continuity_id_name` field (e.g. ``dog_id`` for ``class Dog``)
+    with the `id` value, and adding the `id` value as a tag to the decision envelope.
+
+    Non-generic base classes are provided by
+    `eventsourcing.pydantic.EnduringObject`, `eventsourcing.msgspec.EnduringObject`,
+    and `eventsourcing.dataclasses.EnduringObject`.
+    """
+
     id: str
     continuity_id_name: ClassVar[str]
 
@@ -296,6 +371,7 @@ class GenericEnduringObject[
 
     @override
     def consistency_boundary(self) -> Selector:
+        """Returns a `Selector` matching all events tagged with `id`."""
         return Selector(tags=[self.id])
 
     @override
@@ -307,6 +383,11 @@ class GenericEnduringObject[
         *args: P.args,
         **kwargs: P.kwargs,
     ) -> None:
+        """
+        Triggers ``decision_cls`` tagged with ``[self.id, *tags]``, automatically
+        supplying the `id` value for the decision's `continuity_id_name` attribute
+        if omitted from ``kwargs``.
+        """
         if self.continuity_id_name not in kwargs:
             kwargs[self.continuity_id_name] = self.id
         super().trigger_event(decision_cls, [self.id, *tags], *args, **kwargs)
@@ -317,6 +398,21 @@ class GenericGroup[
 ](
     GenericPerspective[TDecision],
 ):
+    """
+    Base class for multi-entity DCB perspectives that coordinate decisions across
+    two or more `GenericEnduringObject` instances within a single atomic
+    consistency boundary.
+
+    Subclasses declare participating enduring object types via ``__init__`` type
+    annotations (captured on `classes`). Triggered events are automatically tagged
+    with every member object's `~GenericEnduringObject.id` and applied to each
+    member.
+
+    Non-generic base classes are provided by
+    `eventsourcing.pydantic.Group`, `eventsourcing.msgspec.Group`,
+    and `eventsourcing.dataclasses.Group`.
+    """
+
     _enduring_objects: list[GenericEnduringObject[TDecision]]
     classes: ClassVar[Sequence[type[GenericEnduringObject[Any]]]]
 
@@ -369,6 +465,7 @@ class GenericGroup[
 
     @override
     def consistency_boundary(self) -> Sequence[Selector]:
+        """Returns the list of `Selector` objects for all member enduring objects."""
         return [o.consistency_boundary() for o in self._enduring_objects]
 
     @override
@@ -380,6 +477,10 @@ class GenericGroup[
         *args: P.args,
         **kwargs: P.kwargs,
     ) -> None:
+        """
+        Triggers ``decision_cls`` tagged with all member enduring object IDs (plus
+        any extra ``tags``) and mutates each member object.
+        """
         objs = self._enduring_objects
         tags = [o.id for o in objs] + list(tags)
         new_event = Tagged(
@@ -393,6 +494,15 @@ class GenericGroup[
 
 @dataclass(frozen=True)
 class Selector:
+    """
+    Selection criteria for reading events and defining consistency boundaries
+    in a Dynamic Consistency Boundaries (DCB) event store.
+
+    Within a single selector, `types` are ORed and `tags` are ANDed (an empty
+    sequence matches any type or tag). When multiple selectors are passed together,
+    they are ORed.
+    """
+
     types: Sequence[type[AbstractDecision]] = ()
     tags: Sequence[str] = ()
 
@@ -414,10 +524,23 @@ class GenericCommandSlice[TDecision](
     SupportsEventDecorator[TDecision],
     ABC,
 ):
+    """
+    Base class for single-use DCB vertical command slices executed via
+    `~eventsourcing.application.GenericDcbApplication.do`.
+
+    Subclasses define `~GenericPerspective.consistency_boundary`, project relevant
+    state using `@event <eventsourcing.decorator.event>`-decorated methods, and
+    implement `execute` to validate invariants and trigger new events.
+
+    Non-generic base classes are provided by
+    `eventsourcing.pydantic.CommandSlice`, `eventsourcing.msgspec.CommandSlice`,
+    and `eventsourcing.dataclasses.CommandSlice`.
+    """
+
     @abstractmethod
     def execute(self) -> None:
         """
-        Triggers new events.
+        Validates command invariants against projected state and triggers new events.
         """
 
 
@@ -425,7 +548,17 @@ class GenericQuerySlice[TDecision](
     GenericPerspective[TDecision],
     SupportsEventDecorator[TDecision],
 ):
-    pass
+    """
+    Base class for single-use DCB vertical query slices projected on-demand via
+    `~eventsourcing.application.GenericDcbApplication.do`.
+
+    Subclasses define `~GenericPerspective.consistency_boundary` and project read
+    state using `~eventsourcing.decorator.event`-decorated methods.
+
+    Non-generic base classes are provided by
+    `eventsourcing.pydantic.QuerySlice`, `eventsourcing.msgspec.QuerySlice`,
+    and `eventsourcing.dataclasses.QuerySlice`.
+    """
 
 
 class GenericAggregate[
@@ -433,6 +566,19 @@ class GenericAggregate[
 ](
     CallTriggersDecision[TDecision],
 ):
+    """
+    Base class for traditional stream-based mutable aggregates with a unique `id`
+    and sequential `version`.
+
+    Instantiating a concrete subclass triggers its
+    `@event <eventsourcing.decorator.event>`-decorated ``__init__`` decision wrapped
+    in a `Streamed` envelope at ``INITIAL_VERSION``.
+
+    Non-generic base classes are provided by
+    `eventsourcing.pydantic.Aggregate`, `eventsourcing.msgspec.Aggregate`,
+    and `eventsourcing.dataclasses.Aggregate`.
+    """
+
     id: str
     version: int
     INITIAL_VERSION = 1
@@ -449,7 +595,7 @@ class GenericAggregate[
         self,
     ) -> Sequence[Streamed[TDecision]]:
         """
-        Drains list of new envelopes.
+        Drains and returns all pending `Streamed` events triggered on this aggregate.
         """
         collected, self._triggered_events = (
             self._triggered_events,
@@ -481,7 +627,9 @@ class GenericAggregate[
         **kwargs: P.kwargs,
     ) -> None:
         """
-        Constructs new event and appends to list of uncommitted events.
+        Instantiates ``decision_cls``, wraps it in a `Streamed` envelope at
+        ``self.version + 1``, mutates ``self``, and records the envelope for
+        collection via `collect_triggered_events`.
         """
         self.check_decision_type(decision_cls)
         envelope = Streamed(
@@ -506,6 +654,12 @@ class GenericAggregate[
 def projector[TState, TEvent](
     mutator: Evolver[TState, TEvent],
 ) -> Projector[TState, TEvent]:
+    """
+    Decorator that turns a single-event `~eventsourcing.types.Evolver` function
+    ``(state, event) -> state`` into a `~eventsourcing.types.Projector` that folds
+    an iterable of events into a final state.
+    """
+
     @wraps(mutator)
     def projector_function(
         obj: TState | None, events: Iterable[TEvent]
@@ -524,6 +678,10 @@ def evolve_aggregate[
     obj: TState | None,
     envelope: Streamed[Any],
 ) -> TState | None:
+    """
+    Default `~eventsourcing.types.Projector` for mutable stream-based aggregates
+    that delegates each `Streamed` envelope to `Streamed.mutate`.
+    """
     return envelope.mutate(obj)
 
 

@@ -50,6 +50,10 @@ class PgStoredEvent(NamedTuple):
 
 
 class PostgresAggregateRecorder(PostgresRecorder, AbstractAggregateRecorder):
+    """
+    PostgreSQL recorder for aggregate event streams.
+    """
+
     def __init__(
         self,
         datastore: PostgresDatastore,
@@ -244,6 +248,10 @@ class PostgresAggregateRecorder(PostgresRecorder, AbstractAggregateRecorder):
 class PostgresApplicationRecorder(
     PostgresAggregateRecorder, AbstractApplicationRecorder
 ):
+    """
+    PostgreSQL recorder for application event streams and notifications.
+    """
+
     def __init__(
         self,
         datastore: PostgresDatastore,
@@ -556,14 +564,18 @@ class PostgresApplicationRecorder(
 
     @override
     def subscribe(
-        self, gt: int | None = None, topics: Sequence[str] = ()
+        self, after: int | None = None, topics: Sequence[str] = ()
     ) -> PostgresApplicationSubscription:
-        return PostgresApplicationSubscription(recorder=self, gt=gt, topics=topics)
+        return PostgresApplicationSubscription(recorder=self, gt=after, topics=topics)
 
 
 class PostgresApplicationSubscription(
     ListenNotifyApplicationRecorderSubscription[PostgresApplicationRecorder]
 ):
+    """
+    PostgreSQL ``LISTEN``/``NOTIFY`` subscription for a `PostgresApplicationRecorder`.
+    """
+
     def __init__(
         self,
         recorder: PostgresApplicationRecorder,
@@ -626,6 +638,10 @@ class PostgresApplicationSubscription(
 class PostgresProcessRecorder(
     PostgresTrackingRecorder, PostgresApplicationRecorder, AbstractProcessRecorder
 ):
+    """
+    PostgreSQL recorder combining application events and notification tracking.
+    """
+
     def __init__(
         self,
         datastore: PostgresDatastore,
@@ -655,6 +671,10 @@ class PostgresProcessRecorder(
 class PostgresFactoryStreams(
     BasePostgresFactory, StreamsInfrastructureFactory[PostgresTrackingRecorder]
 ):
+    """
+    Infrastructure factory constructing PostgreSQL stream-based recorders.
+    """
+
     aggregate_recorder_class = PostgresAggregateRecorder
     application_recorder_class = PostgresApplicationRecorder
     tracking_recorder_class = PostgresTrackingRecorder

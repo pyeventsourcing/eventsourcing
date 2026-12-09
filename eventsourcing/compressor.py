@@ -7,6 +7,11 @@ from eventsourcing.persistence.common import AbstractCompressor
 
 
 class ZlibCompressor(AbstractCompressor):
+    """
+    `~eventsourcing.persistence.common.AbstractCompressor` strategy
+    using Python's standard :mod:`zlib` module.
+    """
+
     @override
     def compress(self, data: bytes) -> bytes:
         """Compress bytes using zlib."""

@@ -57,23 +57,39 @@ def get_init_types(cls: type[Any]) -> dict[str, Any]:
 
 
 class Immutable(metaclass=MetaImmutable):
-    pass
+    """
+    Python dataclass-backed immutable value object.
+    """
 
 
 class Decision(Immutable, eventsourcing.domain.AbstractDecision):
+    """
+    Python dataclass domain decision object.
+    """
+
     @override
     def as_dict(self) -> dict[str, Any]:
+        """Returns the decision fields as a dictionary."""
         return self.__dict__.copy()
 
 
 class ImmutableAggregate(Immutable):
+    """
+    Python dataclass-backed immutable aggregate state with ``id`` and ``version``.
+    """
+
     id: str
     version: int
 
 
 class ImmutableAggregateSnapshot(Decision):
+    """
+    Python dataclass-backed snapshot decision for an immutable aggregate.
+    """
+
     @classmethod
     def take(cls, aggregate: ImmutableAggregate) -> Streamed[Self]:
+        """Creates a streamed snapshot envelope from the aggregate."""
         aggregate_state = {
             field.name: getattr(aggregate, field.name)
             for field in dataclasses.fields(cls)
