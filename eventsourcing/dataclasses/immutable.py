@@ -7,7 +7,7 @@ from abc import ABCMeta
 from datetime import date, datetime
 from decimal import Decimal
 from functools import lru_cache
-from typing import Any, dataclass_transform, override
+from typing import Any, Self, dataclass_transform, override
 from uuid import UUID
 
 import eventsourcing.domain
@@ -73,7 +73,7 @@ class ImmutableAggregate(Immutable):
 
 class ImmutableAggregateSnapshot(Decision):
     @classmethod
-    def take(cls, aggregate: ImmutableAggregate) -> Streamed[Decision]:
+    def take(cls, aggregate: ImmutableAggregate) -> Streamed[Self]:
         aggregate_state = {
             field.name: getattr(aggregate, field.name)
             for field in dataclasses.fields(cls)

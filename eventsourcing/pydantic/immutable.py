@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, override
+from typing import Any, Self, override
 
 from pydantic import BaseModel, ConfigDict
 
@@ -25,7 +25,7 @@ class ImmutableAggregate(Immutable):
 
 class ImmutableAggregateSnapshot(Decision):
     @classmethod
-    def take(cls, aggregate: ImmutableAggregate) -> Streamed[Decision]:
+    def take(cls, aggregate: ImmutableAggregate) -> Streamed[Self]:
         aggregate_state = {
             key: getattr(aggregate, key) for key in type(aggregate).model_fields
         }

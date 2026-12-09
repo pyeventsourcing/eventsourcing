@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import ABCMeta
-from typing import Any, TypeVar, override
+from typing import Any, Self, TypeVar, override
 
 import msgspec
 
@@ -41,7 +41,7 @@ class ImmutableAggregate(Immutable):
 
 class ImmutableAggregateSnapshot(Decision):
     @classmethod
-    def take(cls, aggregate: ImmutableAggregate) -> Streamed[Decision]:
+    def take(cls, aggregate: ImmutableAggregate) -> Streamed[Self]:
         aggregate_state = {
             key: getattr(aggregate, key) for key in aggregate.__struct_fields__
         }
