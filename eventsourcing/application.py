@@ -617,7 +617,7 @@ class ProcessingEvent[TDecision]:
         self.aggregates = dict[str, MutableAggregateProtocol[StreamedProtocol[Any]]]()
         self.saved_kwargs: dict[Any, Any] = {}
 
-    def collect_events(
+    def save(
         self,
         *objs: CollectorProtocol[Streamed[TDecision]] | Streamed[TDecision] | None,
         **kwargs: Any,
@@ -630,7 +630,7 @@ class ProcessingEvent[TDecision]:
                 self.events.append(obj)
             else:
                 if isinstance(obj, CollectorProtocol):
-                    for event in obj.collect_events():
+                    for event in obj.collect_triggered_events():
                         self.events.append(event)
                 if isinstance(obj, MutableAggregateProtocol):
                     self.aggregates[obj.id] = obj
@@ -923,7 +923,7 @@ class GenericAggregatesApplication[TDecision](
                 case _:
                     self.check_decision_type(type(obj))
         processing_event = processing_event or ProcessingEvent[TDecision]()
-        processing_event.collect_events(*objs, **kwargs)
+        processing_event.save(*objs, **kwargs)
         notification_id = self._record(processing_event)
         self._take_snapshots(processing_event)
         self._notify(notification_id)
@@ -1186,7 +1186,7 @@ class DcbRepository[TDecision](WorksWithDecisions[TDecision]):
         tracking: TrackingInfo | None = None,
     ) -> int:
         return self.event_store.append(
-            events=() if p is None else p.collect_events(),
+            events=() if p is None else p.collect_triggered_events(),
             cb=None if p is None else p.consistency_boundary(),
             after=None if p is None else p.last_known_position,
             tracking=tracking,

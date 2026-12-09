@@ -4,7 +4,10 @@ from typing import TYPE_CHECKING, override
 from unittest import TestCase
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from eventsourcing.dataclasses import AggregatesApplication, Decision, Transcoder
+from eventsourcing.dataclasses import (
+    AggregatesApplication,
+    Decision,
+)
 from eventsourcing.dataclasses.legacy import (
     DatetimeAsISO,
     DecimalAsStr,
@@ -117,7 +120,7 @@ class TestEventSourcedLog(TestCase):
             @override
             def construct_transcoder(
                 self,
-            ) -> Transcoder:
+            ) -> LegacyJSONTranscoder:
                 transcoder = LegacyJSONTranscoder()
                 transcoder.register(UUIDAsHex())
                 transcoder.register(DecimalAsStr())

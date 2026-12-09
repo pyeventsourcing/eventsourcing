@@ -37,7 +37,7 @@ class StreamedProtocol[TDecision](EnvelopeProtocol[TDecision], Protocol):
 class CollectorProtocol[TEnvelope: EnvelopeProtocol[Any]](Protocol):
     """Protocol for objects that support collecting pending events."""
 
-    def collect_events(self) -> Sequence[TEnvelope]:
+    def collect_triggered_events(self) -> Sequence[TEnvelope]:
         """Returns a sequence of events."""
         raise NotImplementedError  # pragma: no cover
 

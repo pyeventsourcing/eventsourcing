@@ -12,7 +12,6 @@ from eventsourcing.pydantic.immutable import (
 )
 from eventsourcing.pydantic.mutable import (
     Aggregate,
-    AggregateState,
     CommandSlice,
     EnduringObject,
     Group,
@@ -23,7 +22,6 @@ from eventsourcing.pydantic.transcoder import Transcoder
 
 __all__ = [
     "Aggregate",
-    "AggregateState",
     "AggregatesApplication",
     "AggregatesReadModelPolicy",
     "CommandSlice",

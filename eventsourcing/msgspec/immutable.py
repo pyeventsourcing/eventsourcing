@@ -7,7 +7,6 @@ import msgspec
 
 import eventsourcing.domain
 from eventsourcing.domain import Streamed
-from eventsourcing.utils import get_topic
 
 _M = TypeVar("_M", bound="ImmutableMeta")
 
@@ -41,17 +40,14 @@ class ImmutableAggregate(Immutable):
 
 
 class ImmutableAggregateSnapshot(Decision):
-    topic: str
-    state: bytes
-
     @classmethod
     def take(cls, aggregate: ImmutableAggregate) -> Streamed[Decision]:
-        decision = cls(
-            topic=get_topic(type(aggregate)),
-            state=msgspec.json.encode(aggregate),
-        )
+        aggregate_state = {
+            key: getattr(aggregate, key) for key in aggregate.__struct_fields__
+        }
+        snapshot = cls(**aggregate_state)
         return Streamed(
-            decision=decision,
+            decision=snapshot,
             stream_id=aggregate.id,
             stream_position=aggregate.version,
         )

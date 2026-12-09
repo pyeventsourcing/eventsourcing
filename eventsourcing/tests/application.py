@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, override
 from unittest import TestCase
 from uuid import uuid4
 
-from eventsourcing import dataclasses, pydantic
+from eventsourcing import dataclasses, msgspec, pydantic
 from eventsourcing.application import (
     GenericAggregatesApplication,
 )
@@ -25,6 +25,8 @@ from eventsourcing.persistence.streams import (
     StreamedDecisionMapper,
     StreamsInfrastructureFactory,
 )
+from eventsourcing.tests.bank_account_with_dataclasses import BankAccountWithDataclasses
+from eventsourcing.tests.bank_account_with_msgspec import BankAccountWithMsgspec
 from eventsourcing.tests.bank_account_with_pydantic import (
     BankAccountWithPydantic,
     EmailAddress,
@@ -164,6 +166,72 @@ class BankAccountsWithPydantic(pydantic.AggregatesApplication):
             raise self.AccountNotFoundError(account_id) from None
         else:
             assert isinstance(aggregate, BankAccountWithPydantic)
+            return aggregate
+
+    class AccountNotFoundError(Exception):
+        pass
+
+
+class BankAccountsWithDataclasses(dataclasses.AggregatesApplication):
+    is_snapshotting_enabled = True
+
+    def open_account(self, full_name: str, email_address: str) -> str:
+        account = BankAccountWithDataclasses.open(
+            full_name=full_name,
+            email_address=email_address,
+        )
+        self.save(account)
+        return account.id
+
+    def credit_account(self, account_id: str, amount: Decimal) -> None:
+        account = self.get_account(account_id)
+        account.append_transaction(amount)
+        self.save(account)
+
+    def get_balance(self, account_id: str) -> Decimal:
+        account = self.get_account(account_id)
+        return account.balance
+
+    def get_account(self, account_id: str) -> BankAccountWithDataclasses:
+        try:
+            aggregate = self.repository.get(account_id, BankAccountWithDataclasses)
+        except NotFoundError:
+            raise self.AccountNotFoundError(account_id) from None
+        else:
+            assert isinstance(aggregate, BankAccountWithDataclasses)
+            return aggregate
+
+    class AccountNotFoundError(Exception):
+        pass
+
+
+class BankAccountsWithMsgspec(msgspec.AggregatesApplication):
+    is_snapshotting_enabled = True
+
+    def open_account(self, full_name: str, email_address: str) -> str:
+        account = BankAccountWithMsgspec.open(
+            full_name=full_name,
+            email_address=email_address,
+        )
+        self.save(account)
+        return account.id
+
+    def credit_account(self, account_id: str, amount: Decimal) -> None:
+        account = self.get_account(account_id)
+        account.append_transaction(amount)
+        self.save(account)
+
+    def get_balance(self, account_id: str) -> Decimal:
+        account = self.get_account(account_id)
+        return account.balance
+
+    def get_account(self, account_id: str) -> BankAccountWithMsgspec:
+        try:
+            aggregate = self.repository.get(account_id, BankAccountWithMsgspec)
+        except NotFoundError:
+            raise self.AccountNotFoundError(account_id) from None
+        else:
+            assert isinstance(aggregate, BankAccountWithMsgspec)
             return aggregate
 
     class AccountNotFoundError(Exception):
@@ -475,7 +543,7 @@ class ApplicationTestCase(TestCase):
 
         # This will mess things up because the cache has a stale aggregate.
         aggregate3.trigger_event(self.MyAggregate.Next)
-        app.events.put(aggregate3.collect_events())
+        app.events.put(aggregate3.collect_triggered_events())
 
         # And so using the aggregate to record new events will cause an IntegrityError.
         aggregate4 = app.repository.get(aggregate_id, self.MyAggregate)

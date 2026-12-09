@@ -4,7 +4,11 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Self
 
-from eventsourcing.dataclasses import Aggregate, Decision
+from eventsourcing.dataclasses import (
+    Aggregate,
+    Decision,
+    MutableAggregateSnapshot,
+)
 from eventsourcing.decorator import triggers
 
 
@@ -28,6 +32,13 @@ class BankAccountWithDataclasses(Aggregate):
 
     class Closed(Decision):
         pass
+
+    class Snapshot(MutableAggregateSnapshot):
+        full_name: str
+        email_address: EmailAddress
+        balance: Decimal
+        overdraft_limit: Decimal
+        is_closed: bool
 
     @triggers(Opened)
     def __init__(self, full_name: str, email_address: EmailAddress):

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Hashable
+from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import datetime  # noqa: TC003
 from typing import TYPE_CHECKING, Any, cast
@@ -48,7 +49,7 @@ class Aggregate(WorksWithDecisions[Decision]):
             return Streamed(
                 decision=Aggregate.Snapshot(
                     topic=get_topic(type(aggregate)),
-                    state=aggregate_state,
+                    state=deepcopy(aggregate_state),
                 ),
                 stream_id=aggregate.id,
                 stream_position=aggregate.version,
@@ -71,7 +72,7 @@ class Aggregate(WorksWithDecisions[Decision]):
     def append_event(self, *events: Streamed[Decision]) -> None:
         self._pending_events.extend(events)
 
-    def collect_events(self) -> list[Streamed[Decision]]:
+    def collect_triggered_events(self) -> list[Streamed[Decision]]:
         events, self._pending_events = (
             self._pending_events,
             list[Streamed[Decision]](),

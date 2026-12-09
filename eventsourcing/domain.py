@@ -208,12 +208,12 @@ class GenericPerspective[
     ABC,
 ):
     last_known_position: int | None
-    new_events: list[Tagged[TDecision]]
+    triggered_events: list[Tagged[TDecision]]
 
     def __new__(cls, *_: Any, **__: Any) -> Self:
         self = super().__new__(cls)
         self.last_known_position = None
-        self.new_events = []
+        self.triggered_events = []
         return self
 
     @abstractmethod
@@ -239,16 +239,16 @@ class GenericPerspective[
             decision=decision_cls(*args, **kwargs),
         )
         envelope.mutate(self)
-        self.new_events.append(envelope)
+        self.triggered_events.append(envelope)
 
-    def collect_events(
+    def collect_triggered_events(
         self,
     ) -> Sequence[Tagged[TDecision]]:
         """
         Drains list of triggered events.
         """
-        collected, self.new_events = (
-            self.new_events,
+        collected, self.triggered_events = (
+            self.triggered_events,
             list[Tagged[TDecision]](),
         )
         return collected
@@ -387,7 +387,7 @@ class GenericGroup[
         )
         for o in objs:
             new_event.mutate(o)
-        self.new_events.append(new_event)
+        self.triggered_events.append(new_event)
 
 
 @dataclass(frozen=True)
@@ -424,23 +424,23 @@ class GenericAggregate[
     id: str
     version: int
     INITIAL_VERSION = 1
-    new_events: list[Streamed[TDecision]]
+    triggered_events: list[Streamed[TDecision]]
 
     def __new__(cls, *_: Any, **__: Any) -> Self:
         self = super().__new__(cls)
-        self.new_events = []
+        self.triggered_events = []
         self.id = NIL_UUID_STR
         self.version = cls.INITIAL_VERSION - 1
         return self
 
-    def collect_events(
+    def collect_triggered_events(
         self,
     ) -> Sequence[Streamed[TDecision]]:
         """
         Drains list of new envelopes.
         """
-        collected, self.new_events = (
-            self.new_events,
+        collected, self.triggered_events = (
+            self.triggered_events,
             list[Streamed[TDecision]](),
         )
         return collected
@@ -482,7 +482,7 @@ class GenericAggregate[
         #     "
         # )
         envelope.mutate(self)
-        self.new_events.append(envelope)
+        self.triggered_events.append(envelope)
 
     def __eq__(self, other: object) -> bool:
         return type(self) is type(other) and self.__dict__ == other.__dict__

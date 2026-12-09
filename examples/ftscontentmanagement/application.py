@@ -23,7 +23,7 @@ class FtsContentManagement(ContentManagement):
         update_pages: list[PageInfo] = []
         for obj in objs:
             if isinstance(obj, Page):
-                if obj.version == len(obj.new_events):
+                if obj.version == len(obj.triggered_events):
                     insert_pages.append(PageInfo(obj.id, obj.slug, obj.title, obj.body))
                 else:
                     update_pages.append(PageInfo(obj.id, obj.slug, obj.title, obj.body))

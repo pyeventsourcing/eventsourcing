@@ -134,7 +134,7 @@
 #         a.trigger_event(Aggregate.Event)
 #
 #         # Collect events and reconstruct copy.
-#         a_events = a.collect_events()
+#         a_events = a.collect_triggered_events()
 #         self.assertEqual(len(a_events), 2)
 #
 #         a_copy: Aggregate | None = Aggregate.__new__(Aggregate)
@@ -145,7 +145,7 @@
 #         # Check we can't mix events from aggregates.
 #         b = Aggregate()
 #         b.trigger_event(Aggregate.Event)
-#         b_events = b.collect_events()
+#         b_events = b.collect_triggered_events()
 #
 #         b_copy = b_events[0].mutate(Aggregate.__new__(Aggregate))
 #         with self.assertRaises(OriginatorIDError):

@@ -2,10 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime  # noqa: TC003
-from typing import Any
 
 from eventsourcing.dataclasses import Decision
-from eventsourcing.domain import Streamed
 from eventsourcing.timestamp import datetime_now_with_tzinfo
 
 
@@ -21,16 +19,16 @@ class Aggregate:
     modified_on: datetime
 
 
-class Snapshot(DomainEvent):
-    state: dict[str, Any]
-
-    @classmethod
-    def take(cls, aggregate: Aggregate) -> Streamed[Decision]:
-        decision = Snapshot(
-            state=aggregate.__dict__,
-        )
-        return Streamed(
-            decision=decision,
-            stream_id=aggregate.id,
-            stream_position=aggregate.version,
-        )
+# class Snapshot(DomainEvent):
+#     state: dict[str, Any]
+#
+#     @classmethod
+#     def take(cls, aggregate: Aggregate) -> Streamed[Self]:
+#         decision = cls(
+#             state=aggregate.__dict__,
+#         )
+#         return Streamed(
+#             decision=decision,
+#             stream_id=aggregate.id,
+#             stream_position=aggregate.version,
+#         )

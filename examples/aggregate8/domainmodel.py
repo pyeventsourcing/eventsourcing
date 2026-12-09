@@ -3,7 +3,6 @@ from __future__ import annotations
 from eventsourcing.decorator import event
 from eventsourcing.pydantic import (
     Aggregate,
-    AggregateState,
     Immutable,
     MutableAggregateSnapshot,
 )
@@ -13,14 +12,10 @@ class Trick(Immutable):
     name: str
 
 
-class DogSnapshotState(AggregateState):
-    name: str
-    tricks: list[Trick]
-
-
 class Dog(Aggregate):
     class Snapshot(MutableAggregateSnapshot):
-        state: DogSnapshotState
+        name: str
+        tricks: list[Trick]
 
     @event("Registered")
     def __init__(self, name: str) -> None:

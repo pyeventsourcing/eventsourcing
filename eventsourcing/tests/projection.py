@@ -295,7 +295,7 @@ class DcbToReadModelTestCase(TestCase, ABC):
             student = StudentEntity()
             student.change_name()
             student.change_name()
-            self.assertEqual(3, len(student.new_events))
+            self.assertEqual(3, len(student.triggered_events))
             position = p.upstream.repository.save(student)
 
             # Wait for the events to be processed.
@@ -386,7 +386,7 @@ class EventCountingAggregatesReadModel(
             except NotFoundError:
                 counter = CounterAggregate(name=topic)
             counter.increment()
-            processing_event.collect_events(counter)
+            processing_event.save(counter)
 
     def get_count(self, domain_event_class: type[Any]) -> int:
         topic = get_topic(domain_event_class)

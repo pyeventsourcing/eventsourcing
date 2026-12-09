@@ -24,15 +24,14 @@ class ImmutableAggregate(Immutable):
 
 
 class ImmutableAggregateSnapshot(Decision):
-    state: dict[str, Any]
-
     @classmethod
     def take(cls, aggregate: ImmutableAggregate) -> Streamed[Decision]:
-        decision = cls(
-            state=aggregate.model_dump(),
-        )
+        aggregate_state = {
+            key: getattr(aggregate, key) for key in type(aggregate).model_fields
+        }
+        snapshot = cls(**aggregate_state)
         return Streamed(
-            decision=decision,
+            decision=snapshot,
             stream_id=aggregate.id,
             stream_position=aggregate.version,
         )

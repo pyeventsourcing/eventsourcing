@@ -316,7 +316,7 @@ class AggregatesReadModelPolicy[
         """Abstract domain event processing policy method. Must be
         implemented by event processing applications. When
         processing the given domain event, event processing
-        applications must use the :func:`~ProcessingEvent.collect_events`
+        applications must use the :func:`~ProcessingEvent.save`
         method of the given :py:class:`~ProcessingEvent` object (not the application's
         :func:`~eventsourcing.application.GenericAggregatesApplication.save`
         method) so that the new domain events will be recorded atomically

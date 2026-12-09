@@ -86,7 +86,7 @@ class When[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:
 
         if isinstance(self.slice, GenericCommandSlice):
             self.slice.execute()
-        self.collected = self.slice.collect_events()
+        self.collected = self.slice.collect_triggered_events()
 
     def then(
         self,

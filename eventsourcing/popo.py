@@ -82,7 +82,7 @@ class POPOAggregateRecorder(POPORecorder, AbstractAggregateRecorder):
     ) -> int | None:
         notification_id: int | None = None
         for s in stored_events:
-            self._stored_events.append(s)
+            self._stored_events.append(deepcopy(s))
             self._stored_events_index[s.stream_id][s.stream_position] = (
                 len(self._stored_events) - 1
             )
@@ -111,7 +111,7 @@ class POPOAggregateRecorder(POPORecorder, AbstractAggregateRecorder):
                 if lte is not None and not p <= lte:
                     continue
                 s = self._stored_events[index[p]]
-                results.append(s)
+                results.append(deepcopy(s))
                 if len(results) == limit:
                     break
             return results
@@ -164,7 +164,7 @@ class POPOApplicationRecorder(POPOAggregateRecorder, AbstractApplicationRecorder
                     stream_id=s.stream_id,
                     stream_position=s.stream_position,
                     topic=s.topic,
-                    state=s.state,
+                    state=deepcopy(s.state),
                     event_id=s.event_id,
                     metadata=s.metadata,
                 )

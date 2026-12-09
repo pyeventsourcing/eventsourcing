@@ -1,15 +1,11 @@
 from __future__ import annotations
 
-from typing import Any, get_type_hints, override
-
-from pydantic import ConfigDict
+from copy import deepcopy
+from typing import Self, override
 
 import eventsourcing.domain
 from eventsourcing.domain import Streamed
-from eventsourcing.pydantic.immutable import (
-    Decision,
-    Immutable,
-)
+from eventsourcing.pydantic.immutable import Decision
 
 
 class Aggregate(eventsourcing.domain.GenericAggregate[Decision]):
@@ -33,19 +29,15 @@ class Group(eventsourcing.domain.GenericGroup[Decision]):
 
 
 class MutableAggregateSnapshot(Decision):
-    state: Any
-
     @classmethod
-    def take(cls, aggregate: Aggregate) -> Streamed[Decision]:
-        type_of_snapshot_state = get_type_hints(cls)["state"]
+    def take(cls, aggregate: Aggregate) -> Streamed[Self]:
         aggregate_state = dict(aggregate.__dict__)
-        aggregate_state.pop("new_events")
+        aggregate_state.pop("triggered_events")
         aggregate_id = aggregate_state.pop("id")
         aggregate_version = aggregate_state.pop("version")
-        snapshot_state = type_of_snapshot_state(**aggregate_state)
-        decision = cls(state=snapshot_state)
+        snapshot = cls(**deepcopy(aggregate_state))
         return Streamed(
-            decision=decision,
+            decision=snapshot,
             stream_id=aggregate_id,
             stream_position=aggregate_version,
         )
@@ -54,10 +46,6 @@ class MutableAggregateSnapshot(Decision):
     def mutate[TState](self, obj: TState | None) -> TState | None:
         """Reconstructs the snapshotted :class:`Aggregate` object."""
         assert obj is not None
-        for key in self.state.__dict__:
-            object.__setattr__(obj, key, getattr(self.state, key))
+        for key in type(self).model_fields:
+            object.__setattr__(obj, key, getattr(self, key))
         return obj
-
-
-class AggregateState(Immutable):
-    model_config = ConfigDict(extra="allow")

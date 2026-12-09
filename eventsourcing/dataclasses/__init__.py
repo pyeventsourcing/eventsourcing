@@ -12,7 +12,6 @@ from eventsourcing.dataclasses.immutable import (
 )
 from eventsourcing.dataclasses.mutable import (
     Aggregate,
-    AggregateState,
     CommandSlice,
     EnduringObject,
     Group,
@@ -23,7 +22,6 @@ from eventsourcing.dataclasses.transcoder import Transcoder
 
 __all__ = [
     "Aggregate",
-    "AggregateState",
     "AggregatesApplication",
     "AggregatesReadModelPolicy",
     "CommandSlice",

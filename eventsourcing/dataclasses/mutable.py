@@ -1,29 +1,24 @@
 from __future__ import annotations
 
-from typing import Any, get_type_hints, override
+import dataclasses
+from copy import deepcopy
+from typing import Self, override
 
 from eventsourcing import domain
-from eventsourcing.dataclasses.immutable import (
-    Decision,
-    Immutable,
-)
+from eventsourcing.dataclasses.immutable import Decision
 from eventsourcing.domain import Streamed
 
 
 class MutableAggregateSnapshot(Decision):
-    state: Any
-
     @classmethod
-    def take(cls, aggregate: Aggregate) -> Streamed[Decision]:
-        type_of_snapshot_state = get_type_hints(cls)["state"]
+    def take(cls, aggregate: Aggregate) -> Streamed[Self]:
         aggregate_state = dict(aggregate.__dict__)
-        aggregate_state.pop("new_events")
+        aggregate_state.pop("triggered_events")
         aggregate_id = aggregate_state.pop("id")
         aggregate_version = aggregate_state.pop("version")
-        snapshot_state = type_of_snapshot_state(**aggregate_state)
-        decision = cls(state=snapshot_state)
+        snapshot = cls(**deepcopy(aggregate_state))
         return Streamed(
-            decision=decision,
+            decision=snapshot,
             stream_id=aggregate_id,
             stream_position=aggregate_version,
         )
@@ -32,8 +27,8 @@ class MutableAggregateSnapshot(Decision):
     def mutate[TState](self, obj: TState | None) -> TState | None:
         """Reconstructs the snapshotted :class:`Aggregate` object."""
         assert obj is not None
-        for key in type(self.state).__struct_fields__:
-            object.__setattr__(obj, key, getattr(self.state, key))
+        for field in dataclasses.fields(type(self)):
+            object.__setattr__(obj, field.name, getattr(self, field.name))
         return obj
 
 
@@ -54,8 +49,4 @@ class EnduringObject(domain.GenericEnduringObject[Decision]):
 
 
 class Group(domain.GenericGroup[Decision]):
-    pass
-
-
-class AggregateState(Immutable):
     pass

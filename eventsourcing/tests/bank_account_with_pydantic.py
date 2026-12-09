@@ -8,7 +8,6 @@ from pydantic import BaseModel
 from eventsourcing.decorator import triggers
 from eventsourcing.pydantic import (
     Aggregate,
-    AggregateState,
     Decision,
     MutableAggregateSnapshot,
 )
@@ -16,14 +15,6 @@ from eventsourcing.pydantic import (
 
 class EmailAddress(BaseModel):
     address: str
-
-
-class BankAccountState(AggregateState):
-    full_name: str
-    email_address: EmailAddress
-    balance: Decimal
-    overdraft_limit: Decimal
-    is_closed: bool
 
 
 class BankAccountWithPydantic(Aggregate):
@@ -43,7 +34,11 @@ class BankAccountWithPydantic(Aggregate):
         pass
 
     class Snapshot(MutableAggregateSnapshot):
-        state: BankAccountState
+        full_name: str
+        email_address: EmailAddress
+        balance: Decimal
+        overdraft_limit: Decimal
+        is_closed: bool
 
     @triggers(Opened)
     def __init__(self, full_name: str, email_address: EmailAddress):
