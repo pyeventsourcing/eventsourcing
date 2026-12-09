@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -61,10 +62,18 @@ class When[TCommand, TEvent, TState]:
         actual = self._run()
         assert actual == list(expected), f"Expected {list(expected)!r}, got {actual!r}"
 
-    def then_raises(self, exc_type: type[Exception]) -> None:
+    def then_raises(
+        self,
+        exc_type: type[Exception],
+        *,
+        match: str | None = None,
+    ) -> None:
         try:
             self._run()
-        except exc_type:
-            return
-        msg = f"Expected {exc_type.__name__} to be raised"
-        raise AssertionError(msg)
+        except exc_type as e:
+            if match is not None and not re.search(match, str(e)):
+                msg = f"Regex pattern {match!r} did not match {str(e)!r}"
+                raise AssertionError(msg) from None
+        else:
+            msg = f"Expected {exc_type.__name__} to be raised"
+            raise AssertionError(msg)

@@ -42,15 +42,12 @@ class TestEnrolmentSlices(TestCase):
     # --- RegisterStudent ---
 
     def test_register_student(self) -> None:
-        s = RegisterStudent(name="Alice", max_courses=3)
-        student_id = s.student_id
-
-        given().when(s).then(
+        given().when(s := RegisterStudent(name="Alice", max_courses=3)).then(
             Tagged(
                 decision=StudentRegistered(
-                    student_id=student_id, name="Alice", max_courses=3
+                    student_id=s.student_id, name="Alice", max_courses=3
                 ),
-                tags=[student_id],
+                tags=[s.student_id],
             )
         )
 
@@ -58,7 +55,6 @@ class TestEnrolmentSlices(TestCase):
 
     def test_update_student_name(self) -> None:
         student_id = "student-1"
-
         given(
             Tagged(
                 decision=StudentRegistered(
@@ -122,13 +118,12 @@ class TestEnrolmentSlices(TestCase):
     # --- RegisterCourse ---
 
     def test_register_course(self) -> None:
-        s = RegisterCourse(name="Maths", places=10)
-        course_id = s.course_id
-
-        given().when(s).then(
+        given().when(s := RegisterCourse(name="Maths", places=10)).then(
             Tagged(
-                decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
-                tags=[course_id],
+                decision=CourseRegistered(
+                    course_id=s.course_id, name="Maths", places=10
+                ),
+                tags=[s.course_id],
             )
         )
 
@@ -136,7 +131,6 @@ class TestEnrolmentSlices(TestCase):
 
     def test_update_course_name(self) -> None:
         course_id = "course-1"
-
         given(
             Tagged(
                 decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
@@ -155,7 +149,6 @@ class TestEnrolmentSlices(TestCase):
 
     def test_update_places(self) -> None:
         course_id = "course-1"
-
         given(
             Tagged(
                 decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
@@ -175,7 +168,6 @@ class TestEnrolmentSlices(TestCase):
     def test_student_joins_course(self) -> None:
         student_id = "student-1"
         course_id = "course-1"
-
         given(
             Tagged(
                 decision=StudentRegistered(
@@ -202,126 +194,118 @@ class TestEnrolmentSlices(TestCase):
         student_id = "student-1"
         other_student_id = "student-2"
         course_id = "course-1"
-
-        with self.assertRaises(FullyBookedError):
-            given(
-                Tagged(
-                    decision=StudentRegistered(
-                        student_id=student_id, name="Alice", max_courses=3
-                    ),
-                    tags=[student_id],
+        given(
+            Tagged(
+                decision=StudentRegistered(
+                    student_id=student_id, name="Alice", max_courses=3
                 ),
-                Tagged(
-                    decision=CourseRegistered(
-                        course_id=course_id, name="Maths", places=1
-                    ),
-                    tags=[course_id],
+                tags=[student_id],
+            ),
+            Tagged(
+                decision=CourseRegistered(course_id=course_id, name="Maths", places=1),
+                tags=[course_id],
+            ),
+            Tagged(
+                decision=StudentJoinedCourse(
+                    student_id=other_student_id, course_id=course_id
                 ),
-                Tagged(
-                    decision=StudentJoinedCourse(
-                        student_id=other_student_id, course_id=course_id
-                    ),
-                    tags=[other_student_id, course_id],
-                ),
-            ).when(
-                StudentJoinsCourse(student_id, course_id),
-            )
+                tags=[other_student_id, course_id],
+            ),
+        ).when(
+            StudentJoinsCourse(student_id, course_id),
+        ).then_raises(
+            FullyBookedError
+        )
 
     def test_student_joins_course_too_many_courses(self) -> None:
         student_id = "student-1"
         course_id = "course-1"
         other_course_id = "course-2"
 
-        with self.assertRaises(TooManyCoursesError):
-            given(
-                Tagged(
-                    decision=StudentRegistered(
-                        student_id=student_id, name="Alice", max_courses=1
-                    ),
-                    tags=[student_id],
+        given(
+            Tagged(
+                decision=StudentRegistered(
+                    student_id=student_id, name="Alice", max_courses=1
                 ),
-                Tagged(
-                    decision=CourseRegistered(
-                        course_id=course_id, name="Maths", places=10
-                    ),
-                    tags=[course_id],
+                tags=[student_id],
+            ),
+            Tagged(
+                decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
+                tags=[course_id],
+            ),
+            Tagged(
+                decision=StudentJoinedCourse(
+                    student_id=student_id, course_id=other_course_id
                 ),
-                Tagged(
-                    decision=StudentJoinedCourse(
-                        student_id=student_id, course_id=other_course_id
-                    ),
-                    tags=[student_id, other_course_id],
-                ),
-            ).when(
-                StudentJoinsCourse(student_id, course_id),
-            )
+                tags=[student_id, other_course_id],
+            ),
+        ).when(
+            StudentJoinsCourse(student_id, course_id),
+        ).then_raises(
+            TooManyCoursesError
+        )
 
     def test_student_joins_course_already_joined(self) -> None:
         student_id = "student-1"
         course_id = "course-1"
-
-        with self.assertRaises(AlreadyJoinedError):
-            given(
-                Tagged(
-                    decision=StudentRegistered(
-                        student_id=student_id, name="Alice", max_courses=3
-                    ),
-                    tags=[student_id],
+        given(
+            Tagged(
+                decision=StudentRegistered(
+                    student_id=student_id, name="Alice", max_courses=3
                 ),
-                Tagged(
-                    decision=CourseRegistered(
-                        course_id=course_id, name="Maths", places=10
-                    ),
-                    tags=[course_id],
+                tags=[student_id],
+            ),
+            Tagged(
+                decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
+                tags=[course_id],
+            ),
+            Tagged(
+                decision=StudentJoinedCourse(
+                    student_id=student_id, course_id=course_id
                 ),
-                Tagged(
-                    decision=StudentJoinedCourse(
-                        student_id=student_id, course_id=course_id
-                    ),
-                    tags=[student_id, course_id],
-                ),
-            ).when(
-                StudentJoinsCourse(student_id, course_id),
-            )
+                tags=[student_id, course_id],
+            ),
+        ).when(
+            StudentJoinsCourse(student_id, course_id),
+        ).then_raises(
+            AlreadyJoinedError
+        )
 
     def test_student_joins_course_student_not_found(self) -> None:
         student_id = "student-1"
         course_id = "course-1"
-
-        with self.assertRaises(StudentNotFoundError):
-            given(
-                Tagged(
-                    decision=CourseRegistered(
-                        course_id=course_id, name="Maths", places=10
-                    ),
-                    tags=[course_id],
-                ),
-            ).when(
-                StudentJoinsCourse(student_id, course_id),
-            )
+        given(
+            Tagged(
+                decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
+                tags=[course_id],
+            ),
+        ).when(
+            StudentJoinsCourse(student_id, course_id),
+        ).then_raises(
+            StudentNotFoundError
+        )
 
     def test_student_joins_course_course_not_found(self) -> None:
         student_id = "student-1"
         course_id = "course-1"
-
-        with self.assertRaises(CourseNotFoundError):
-            given(
-                Tagged(
-                    decision=StudentRegistered(
-                        student_id=student_id, name="Alice", max_courses=3
-                    ),
-                    tags=[student_id],
+        given(
+            Tagged(
+                decision=StudentRegistered(
+                    student_id=student_id, name="Alice", max_courses=3
                 ),
-            ).when(
-                StudentJoinsCourse(student_id, course_id),
-            )
+                tags=[student_id],
+            ),
+        ).when(
+            StudentJoinsCourse(student_id, course_id),
+        ).then_raises(
+            CourseNotFoundError
+        )
 
     # --- StudentLeavesCourse ---
 
     def test_student_leaves_course(self) -> None:
         student_id = "student-1"
         course_id = "course-1"
-
         given(
             Tagged(
                 decision=StudentRegistered(
@@ -351,24 +335,22 @@ class TestEnrolmentSlices(TestCase):
     def test_student_leaves_course_not_already_joined(self) -> None:
         student_id = "student-1"
         course_id = "course-1"
-
-        with self.assertRaises(NotAlreadyJoinedError):
-            given(
-                Tagged(
-                    decision=StudentRegistered(
-                        student_id=student_id, name="Alice", max_courses=3
-                    ),
-                    tags=[student_id],
+        given(
+            Tagged(
+                decision=StudentRegistered(
+                    student_id=student_id, name="Alice", max_courses=3
                 ),
-                Tagged(
-                    decision=CourseRegistered(
-                        course_id=course_id, name="Maths", places=10
-                    ),
-                    tags=[course_id],
-                ),
-            ).when(
-                StudentLeavesCourse(student_id, course_id),
-            )
+                tags=[student_id],
+            ),
+            Tagged(
+                decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
+                tags=[course_id],
+            ),
+        ).when(
+            StudentLeavesCourse(student_id, course_id),
+        ).then_raises(
+            NotAlreadyJoinedError
+        )
 
     # --- StudentJoinsCourse with updated max_courses and places ---
 
@@ -376,7 +358,6 @@ class TestEnrolmentSlices(TestCase):
         student_id = "student-1"
         course_id = "course-1"
         other_course_id = "course-2"
-
         given(
             Tagged(
                 decision=StudentRegistered(
@@ -413,7 +394,6 @@ class TestEnrolmentSlices(TestCase):
         student_id = "student-1"
         other_student_id = "student-2"
         course_id = "course-1"
-
         given(
             Tagged(
                 decision=StudentRegistered(
@@ -451,7 +431,6 @@ class TestEnrolmentSlices(TestCase):
     def test_student_rejoins_after_leaving(self) -> None:
         student_id = "student-1"
         course_id = "course-1"
-
         given(
             Tagged(
                 decision=StudentRegistered(
@@ -487,157 +466,156 @@ class TestEnrolmentSlices(TestCase):
     # --- StudentsIDs (read-only projection) ---
 
     def test_students_ids_empty(self) -> None:
-        course_id = "course-1"
-        s = StudentsIDs(course_id)
-
-        when = given().when(s)
-        when.then()
-        self.assertEqual(s.student_ids, [])
+        self.assertEqual(given().when(StudentsIDs("course-1")).then().student_ids, [])
 
     def test_students_ids_with_joins(self) -> None:
         course_id = "course-1"
-        s = StudentsIDs(course_id)
-
-        when = given(
-            Tagged(
-                decision=StudentJoinedCourse(
-                    student_id="student-1", course_id=course_id
+        self.assertEqual(
+            given(
+                Tagged(
+                    decision=StudentJoinedCourse(
+                        student_id="student-1", course_id=course_id
+                    ),
+                    tags=["student-1", course_id],
                 ),
-                tags=["student-1", course_id],
-            ),
-            Tagged(
-                decision=StudentJoinedCourse(
-                    student_id="student-2", course_id=course_id
+                Tagged(
+                    decision=StudentJoinedCourse(
+                        student_id="student-2", course_id=course_id
+                    ),
+                    tags=["student-2", course_id],
                 ),
-                tags=["student-2", course_id],
-            ),
-        ).when(s)
-        when.then()
-        self.assertEqual(s.student_ids, ["student-1", "student-2"])
+            )
+            .when(StudentsIDs(course_id))
+            .then()
+            .student_ids,
+            ["student-1", "student-2"],
+        )
 
     def test_students_ids_after_leave(self) -> None:
         course_id = "course-1"
-        s = StudentsIDs(course_id)
-
-        when = given(
-            Tagged(
-                decision=StudentJoinedCourse(
-                    student_id="student-1", course_id=course_id
+        self.assertEqual(
+            given(
+                Tagged(
+                    decision=StudentJoinedCourse(
+                        student_id="student-1", course_id=course_id
+                    ),
+                    tags=["student-1", course_id],
                 ),
-                tags=["student-1", course_id],
-            ),
-            Tagged(
-                decision=StudentLeftCourse(student_id="student-1", course_id=course_id),
-                tags=["student-1", course_id],
-            ),
-        ).when(s)
-        when.then()
-        self.assertEqual(s.student_ids, [])
+                Tagged(
+                    decision=StudentLeftCourse(
+                        student_id="student-1", course_id=course_id
+                    ),
+                    tags=["student-1", course_id],
+                ),
+            )
+            .when(StudentsIDs(course_id))
+            .then()
+            .student_ids,
+            [],
+        )
 
     # --- StudentNames (read-only projection) ---
 
     def test_student_names_empty(self) -> None:
-        s = StudentNames([])
-
-        when = given().when(s)
-        when.then()
-        self.assertEqual(s.names, [])
+        self.assertEqual(given().when(StudentNames([])).then().names, [])
 
     def test_student_names(self) -> None:
-        s = StudentNames(["student-1", "student-2"])
-
-        when = given(
-            Tagged(
-                decision=StudentRegistered(
-                    student_id="student-1", name="Alice", max_courses=3
+        self.assertEqual(
+            given(
+                Tagged(
+                    decision=StudentRegistered(
+                        student_id="student-1", name="Alice", max_courses=3
+                    ),
+                    tags=["student-1"],
                 ),
-                tags=["student-1"],
-            ),
-            Tagged(
-                decision=StudentRegistered(
-                    student_id="student-2", name="Bob", max_courses=3
+                Tagged(
+                    decision=StudentRegistered(
+                        student_id="student-2", name="Bob", max_courses=3
+                    ),
+                    tags=["student-2"],
                 ),
-                tags=["student-2"],
-            ),
-        ).when(s)
-        when.then()
-        self.assertEqual(s.names, ["Alice", "Bob"])
+            )
+            .when(StudentNames(["student-1", "student-2"]))
+            .then()
+            .names,
+            ["Alice", "Bob"],
+        )
 
     def test_student_names_after_update(self) -> None:
-        s = StudentNames(["student-1"])
-
-        when = given(
-            Tagged(
-                decision=StudentRegistered(
-                    student_id="student-1", name="Alice", max_courses=3
+        self.assertEqual(
+            given(
+                Tagged(
+                    decision=StudentRegistered(
+                        student_id="student-1", name="Alice", max_courses=3
+                    ),
+                    tags=["student-1"],
                 ),
-                tags=["student-1"],
-            ),
-            Tagged(
-                decision=StudentNameUpdated(student_id="student-1", name="Alicia"),
-                tags=["student-1"],
-            ),
-        ).when(s)
-        when.then()
-        self.assertEqual(s.names, ["Alicia"])
+                Tagged(
+                    decision=StudentNameUpdated(student_id="student-1", name="Alicia"),
+                    tags=["student-1"],
+                ),
+            )
+            .when(StudentNames(["student-1"]))
+            .then()
+            .names,
+            ["Alicia"],
+        )
 
     # --- CourseIDs (read-only projection) ---
 
     def test_course_ids_empty(self) -> None:
-        student_id = "student-1"
-        s = CourseIDs(student_id)
-
-        when = given().when(s)
-        when.then()
-        self.assertEqual(s.course_ids, [])
+        self.assertEqual(given().when(CourseIDs("student-1")).then().course_ids, [])
 
     def test_course_ids_with_joins(self) -> None:
         student_id = "student-1"
-        s = CourseIDs(student_id)
-
-        given(
-            Tagged(
-                decision=StudentJoinedCourse(
-                    student_id=student_id, course_id="course-1"
+        self.assertEqual(
+            given(
+                Tagged(
+                    decision=StudentJoinedCourse(
+                        student_id=student_id, course_id="course-1"
+                    ),
+                    tags=[student_id, "course-1"],
                 ),
-                tags=[student_id, "course-1"],
-            ),
-            Tagged(
-                decision=StudentJoinedCourse(
-                    student_id=student_id, course_id="course-2"
+                Tagged(
+                    decision=StudentJoinedCourse(
+                        student_id=student_id, course_id="course-2"
+                    ),
+                    tags=[student_id, "course-2"],
                 ),
-                tags=[student_id, "course-2"],
-            ),
-        ).when(s).then()
-        self.assertEqual(s.course_ids, ["course-1", "course-2"])
+            )
+            .when(CourseIDs(student_id))
+            .then()
+            .course_ids,
+            ["course-1", "course-2"],
+        )
 
     def test_course_ids_after_leave(self) -> None:
         student_id = "student-1"
-        s = CourseIDs(student_id)
-
-        when = given(
-            Tagged(
-                decision=StudentJoinedCourse(
-                    student_id=student_id, course_id="course-1"
+        self.assertEqual(
+            given(
+                Tagged(
+                    decision=StudentJoinedCourse(
+                        student_id=student_id, course_id="course-1"
+                    ),
+                    tags=[student_id, "course-1"],
                 ),
-                tags=[student_id, "course-1"],
-            ),
-            Tagged(
-                decision=StudentLeftCourse(student_id=student_id, course_id="course-1"),
-                tags=[student_id, "course-1"],
-            ),
-        ).when(s)
-        when.then()
-        self.assertEqual(s.course_ids, [])
+                Tagged(
+                    decision=StudentLeftCourse(
+                        student_id=student_id, course_id="course-1"
+                    ),
+                    tags=[student_id, "course-1"],
+                ),
+            )
+            .when(CourseIDs(student_id))
+            .then()
+            .course_ids,
+            [],
+        )
 
     # --- CourseNames (read-only projection) ---
 
     def test_course_names_empty(self) -> None:
-        s = CourseNames([])
-
-        when = given().when(s)
-        when.then()
-        self.assertEqual(s.names, [])
+        self.assertEqual(given().when(CourseNames([])).then().names, [])
 
     def test_course_names(self) -> None:
         self.assertEqual(
@@ -687,16 +665,18 @@ class TestEnrolmentSlices(TestCase):
 
     def test_student_projection(self) -> None:
         student_id = "student-1"
-        student = Student(student_id)
-
-        when(student).given(
-            Tagged(
-                decision=StudentRegistered(
-                    student_id=student_id, name="Alice", max_courses=3
+        student = (
+            given(
+                Tagged(
+                    decision=StudentRegistered(
+                        student_id=student_id, name="Alice", max_courses=3
+                    ),
+                    tags=[student_id],
                 ),
-                tags=[student_id],
-            ),
-        ).then()
+            )
+            .when(Student(student_id))
+            .then()
+        )
         self.assertTrue(student.student_was_registered)
         self.assertEqual(student.name, "Alice")
         self.assertEqual(student.max_courses, 3)
@@ -704,41 +684,46 @@ class TestEnrolmentSlices(TestCase):
 
     def test_student_projection_with_updates_and_courses(self) -> None:
         student_id = "student-1"
-        student = Student(student_id)
-
-        when = given(
-            Tagged(
-                decision=StudentRegistered(
-                    student_id=student_id, name="Alice", max_courses=3
+        student = (
+            given(
+                Tagged(
+                    decision=StudentRegistered(
+                        student_id=student_id, name="Alice", max_courses=3
+                    ),
+                    tags=[student_id],
                 ),
-                tags=[student_id],
-            ),
-            Tagged(
-                decision=StudentNameUpdated(student_id=student_id, name="Alicia"),
-                tags=[student_id],
-            ),
-            Tagged(
-                decision=StudentMaxCoursesUpdated(student_id=student_id, max_courses=5),
-                tags=[student_id],
-            ),
-            Tagged(
-                decision=StudentJoinedCourse(
-                    student_id=student_id, course_id="course-1"
+                Tagged(
+                    decision=StudentNameUpdated(student_id=student_id, name="Alicia"),
+                    tags=[student_id],
                 ),
-                tags=[student_id, "course-1"],
-            ),
-            Tagged(
-                decision=StudentJoinedCourse(
-                    student_id=student_id, course_id="course-2"
+                Tagged(
+                    decision=StudentMaxCoursesUpdated(
+                        student_id=student_id, max_courses=5
+                    ),
+                    tags=[student_id],
                 ),
-                tags=[student_id, "course-2"],
-            ),
-            Tagged(
-                decision=StudentLeftCourse(student_id=student_id, course_id="course-1"),
-                tags=[student_id, "course-1"],
-            ),
-        ).when(student)
-        when.then()
+                Tagged(
+                    decision=StudentJoinedCourse(
+                        student_id=student_id, course_id="course-1"
+                    ),
+                    tags=[student_id, "course-1"],
+                ),
+                Tagged(
+                    decision=StudentJoinedCourse(
+                        student_id=student_id, course_id="course-2"
+                    ),
+                    tags=[student_id, "course-2"],
+                ),
+                Tagged(
+                    decision=StudentLeftCourse(
+                        student_id=student_id, course_id="course-1"
+                    ),
+                    tags=[student_id, "course-1"],
+                ),
+            )
+            .when(Student(student_id))
+            .then()
+        )
         self.assertEqual(student.name, "Alicia")
         self.assertEqual(student.max_courses, 5)
         self.assertEqual(student.course_ids, ["course-2"])
@@ -747,15 +732,18 @@ class TestEnrolmentSlices(TestCase):
 
     def test_course_projection(self) -> None:
         course_id = "course-1"
-        course = Course(course_id)
-
-        when = given(
-            Tagged(
-                decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
-                tags=[course_id],
-            ),
-        ).when(course)
-        when.then()
+        course = (
+            given(
+                Tagged(
+                    decision=CourseRegistered(
+                        course_id=course_id, name="Maths", places=10
+                    ),
+                    tags=[course_id],
+                ),
+            )
+            .when(Course(course_id))
+            .then()
+        )
         self.assertTrue(course.course_was_registered)
         self.assertEqual(course.name, "Maths")
         self.assertEqual(course.places, 10)
@@ -763,38 +751,44 @@ class TestEnrolmentSlices(TestCase):
 
     def test_course_projection_with_updates_and_students(self) -> None:
         course_id = "course-1"
-        course = Course(course_id)
-
-        when(course).given(
-            Tagged(
-                decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
-                tags=[course_id],
-            ),
-            Tagged(
-                decision=CourseNameUpdated(course_id=course_id, name="Mathematics"),
-                tags=[course_id],
-            ),
-            Tagged(
-                decision=CoursePlacesUpdated(course_id=course_id, places=20),
-                tags=[course_id],
-            ),
-            Tagged(
-                decision=StudentJoinedCourse(
-                    student_id="student-1", course_id=course_id
+        course = (
+            given(
+                Tagged(
+                    decision=CourseRegistered(
+                        course_id=course_id, name="Maths", places=10
+                    ),
+                    tags=[course_id],
                 ),
-                tags=["student-1", course_id],
-            ),
-            Tagged(
-                decision=StudentJoinedCourse(
-                    student_id="student-2", course_id=course_id
+                Tagged(
+                    decision=CourseNameUpdated(course_id=course_id, name="Mathematics"),
+                    tags=[course_id],
                 ),
-                tags=["student-2", course_id],
-            ),
-            Tagged(
-                decision=StudentLeftCourse(student_id="student-1", course_id=course_id),
-                tags=["student-1", course_id],
-            ),
-        ).then()
+                Tagged(
+                    decision=CoursePlacesUpdated(course_id=course_id, places=20),
+                    tags=[course_id],
+                ),
+                Tagged(
+                    decision=StudentJoinedCourse(
+                        student_id="student-1", course_id=course_id
+                    ),
+                    tags=["student-1", course_id],
+                ),
+                Tagged(
+                    decision=StudentJoinedCourse(
+                        student_id="student-2", course_id=course_id
+                    ),
+                    tags=["student-2", course_id],
+                ),
+                Tagged(
+                    decision=StudentLeftCourse(
+                        student_id="student-1", course_id=course_id
+                    ),
+                    tags=["student-1", course_id],
+                ),
+            )
+            .when(Course(course_id))
+            .then()
+        )
         self.assertEqual(course.name, "Mathematics")
         self.assertEqual(course.places, 20)
         self.assertEqual(course.student_ids, ["student-2"])
@@ -805,35 +799,44 @@ class TestEnrolmentSlices(TestCase):
         places = 20
         student2 = "student-2"
 
-        course = Course(course_id)
-        when(course).given(
-            Tagged(
-                decision=CourseRegistered(course_id=course_id, name="Maths", places=10),
-                tags=[course_id],
-            ),
-            Tagged(
-                decision=CourseNameUpdated(course_id=course_id, name=mathematics),
-                tags=[course_id],
-            ),
-            Tagged(
-                decision=CoursePlacesUpdated(course_id=course_id, places=places),
-                tags=[course_id],
-            ),
-            Tagged(
-                decision=StudentJoinedCourse(
-                    student_id="student-1", course_id=course_id
+        course = (
+            given(
+                Tagged(
+                    decision=CourseRegistered(
+                        course_id=course_id, name="Maths", places=10
+                    ),
+                    tags=[course_id],
                 ),
-                tags=["student-1", course_id],
-            ),
-            Tagged(
-                decision=StudentJoinedCourse(student_id=student2, course_id=course_id),
-                tags=[student2, course_id],
-            ),
-            Tagged(
-                decision=StudentLeftCourse(student_id="student-1", course_id=course_id),
-                tags=["student-1", course_id],
-            ),
-        ).then()
+                Tagged(
+                    decision=CourseNameUpdated(course_id=course_id, name=mathematics),
+                    tags=[course_id],
+                ),
+                Tagged(
+                    decision=CoursePlacesUpdated(course_id=course_id, places=places),
+                    tags=[course_id],
+                ),
+                Tagged(
+                    decision=StudentJoinedCourse(
+                        student_id="student-1", course_id=course_id
+                    ),
+                    tags=["student-1", course_id],
+                ),
+                Tagged(
+                    decision=StudentJoinedCourse(
+                        student_id=student2, course_id=course_id
+                    ),
+                    tags=[student2, course_id],
+                ),
+                Tagged(
+                    decision=StudentLeftCourse(
+                        student_id="student-1", course_id=course_id
+                    ),
+                    tags=["student-1", course_id],
+                ),
+            )
+            .when(Course(course_id))
+            .then()
+        )
 
         self.assertEqual(course.name, mathematics)
         self.assertEqual(course.places, places)

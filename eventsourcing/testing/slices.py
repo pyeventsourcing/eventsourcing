@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, Any
 
 from eventsourcing.domain import (
@@ -80,22 +81,22 @@ class When[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:
                 msg = f"Consistency boundary wouldn't have selected: {event}"
                 raise AssertionError(msg)
 
+    def _run(self) -> Sequence[Any]:
         for event in self.given_events:
             assert isinstance(event, MutatorProtocol)
             event.mutate(self.slice)
 
         if isinstance(self.slice, GenericCommandSlice):
             self.slice.execute()
-        self.collected = self.slice.collect_triggered_events()
 
-    def then(
-        self,
-        *expected: Any,
-    ) -> TSlice:
-        assert len(self.collected) == len(
+        return self.slice.collect_triggered_events()
+
+    def then(self, *expected: Any) -> TSlice:
+        collected = self._run()
+        assert len(collected) == len(
             expected
-        ), f"Expected {len(expected)} events, got {len(self.collected)}"
-        for i, (actual, exp) in enumerate(zip(self.collected, expected, strict=True)):
+        ), f"Expected {len(expected)} events, got {len(collected)}"
+        for i, (actual, exp) in enumerate(zip(collected, expected, strict=True)):
             assert actual.decision == exp.decision, (
                 f"Event {i} decision mismatch: "
                 f"expected {exp.decision}, got {actual.decision}"
@@ -105,6 +106,22 @@ class When[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:
             ), f"Event {i} tags mismatch: expected {exp.tags}, got {actual.tags}"
 
         return self.slice
+
+    def then_raises(
+        self,
+        exc_type: type[Exception],
+        *,
+        match: str | None = None,
+    ) -> None:
+        try:
+            self._run()
+        except exc_type as e:
+            if match is not None and not re.search(match, str(e)):
+                msg = f"Regex pattern {match!r} did not match {str(e)!r}"
+                raise AssertionError(msg) from None
+        else:
+            msg = f"Expected {exc_type.__name__} to be raised"
+            raise AssertionError(msg)
 
 
 class WhenSlice[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:
