@@ -6,6 +6,7 @@ A library for event sourcing in Python.
 :maxdepth: 2
 :caption: Contents
 
+installation
 tutorials/index
 howto/index
 reference/index

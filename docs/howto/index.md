@@ -4,6 +4,7 @@
 :maxdepth: 2
 :caption: Contents
 
-functional_decider
+migrating_from_v9
 encryption_and_compression
+functional_decider
 ```
