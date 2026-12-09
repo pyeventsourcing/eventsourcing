@@ -32,7 +32,7 @@ class MutableAggregateSnapshot(Decision):
     @classmethod
     def take(cls, aggregate: Aggregate) -> Streamed[Self]:
         aggregate_state = dict(aggregate.__dict__)
-        aggregate_state.pop("triggered_events")
+        aggregate_state.pop("_triggered_events")
         aggregate_id = aggregate_state.pop("id")
         aggregate_version = aggregate_state.pop("version")
         snapshot = cls(**deepcopy(aggregate_state))

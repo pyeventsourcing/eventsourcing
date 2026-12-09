@@ -4,6 +4,7 @@ from unittest import TestCase
 from eventsourcing.dataclasses import CommandSlice, Decision, QuerySlice
 from eventsourcing.decorator import triggers
 from eventsourcing.domain import Selector, Tagged
+from eventsourcing.errors import ProgrammingError
 from eventsourcing.testing.slices import given, when
 
 
@@ -35,12 +36,12 @@ class TestGivenWhenThen(TestCase):
         when = given(event).when(slice_)
 
         # 3. Then we should see the expected results
-        # The execute method should have been called automatically
-        self.assertTrue(slice_.executed)
-
         # Test .then() assertion with TaggedEvent
         expected_event = Tagged(decision=MyDecision(), tags=[])
         when.then(expected_event)
+
+        # The execute method should have been called automatically
+        self.assertTrue(slice_.executed)
 
     def test_boundary_mismatch_raises_assertion_error(self) -> None:
         class MyDecision(Decision):
@@ -228,11 +229,9 @@ class TestGivenWhenThen(TestCase):
             def execute(self) -> None:
                 self.trigger_event(MyDecision, ["tag1"])
 
-        when = given(Tagged(decision=MyDecision(), tags=[])).when(MySlice())
-
         # Length mismatch
         with self.assertRaises(AssertionError) as cm:
-            when.then()
+            given(Tagged(decision=MyDecision(), tags=[])).when(MySlice()).then()
         self.assertIn("Expected 0 events, got 1", str(cm.exception))
 
         # Decision mismatch
@@ -240,13 +239,78 @@ class TestGivenWhenThen(TestCase):
             pass
 
         with self.assertRaises(AssertionError) as cm:
-            when.then(Tagged(decision=OtherDecision(), tags=["tag1"]))
+            given(Tagged(decision=MyDecision(), tags=[])).when(MySlice()).then(
+                Tagged(decision=OtherDecision(), tags=["tag1"])
+            )
         self.assertIn("decision mismatch", str(cm.exception))
 
         # Tags mismatch
         with self.assertRaises(AssertionError) as cm:
-            when.then(Tagged(decision=MyDecision(), tags=["tag2"]))
+            given(Tagged(decision=MyDecision(), tags=[])).when(MySlice()).then(
+                Tagged(decision=MyDecision(), tags=["tag2"])
+            )
         self.assertIn("tags mismatch", str(cm.exception))
+
+    def test_then_raises(self) -> None:
+        class DomainError(Exception):
+            pass
+
+        class MySlice(CommandSlice):
+            @override
+            def consistency_boundary(self) -> Selector:
+                return Selector()
+
+            @override
+            def execute(self) -> None:
+                msg = "not allowed"
+                raise DomainError(msg)
+
+        # Expected exception without match
+        given().when(MySlice()).then_raises(DomainError)
+
+        # Expected exception with matching regex
+        given().when(MySlice()).then_raises(DomainError, match=r"not \w+")
+
+        # Non-matching regex fails with AssertionError
+        with self.assertRaises(AssertionError) as cm:
+            given().when(MySlice()).then_raises(DomainError, match="other")
+        self.assertIn("did not match", str(cm.exception))
+
+        # Unexpected exception type propagates
+        with self.assertRaises(DomainError):
+            given().when(MySlice()).then_raises(ValueError)
+
+    def test_then_raises_fails_when_nothing_raised(self) -> None:
+        class MySlice(CommandSlice):
+            @override
+            def consistency_boundary(self) -> Selector:
+                return Selector()
+
+            @override
+            def execute(self) -> None:
+                pass
+
+        with self.assertRaises(AssertionError) as cm:
+            given().when(MySlice()).then_raises(ValueError)
+        self.assertIn("Expected ValueError to be raised", str(cm.exception))
+
+    def test_running_slice_twice_raises_programming_error(self) -> None:
+        class MySlice(CommandSlice):
+            @override
+            def consistency_boundary(self) -> Selector:
+                return Selector()
+
+            @override
+            def execute(self) -> None:
+                pass
+
+        slice_ = MySlice()
+        given().when(slice_).then()
+
+        with self.assertRaises(ProgrammingError) as cm:
+            given().when(slice_).then()
+
+        self.assertIn("MySlice instance has already been executed", str(cm.exception))
 
 
 class TestWhenGivenThen(TestCase):
@@ -274,8 +338,8 @@ class TestWhenGivenThen(TestCase):
         slice_ = MySlice(obj_id=obj_id)
         result = when(slice_).given(event)
 
-        self.assertTrue(slice_.executed)
         result.then(Tagged(decision=MyDecision(), tags=[]))
+        self.assertTrue(slice_.executed)
 
     def test_when_given_no_events(self) -> None:
         class MyDecision(Decision):

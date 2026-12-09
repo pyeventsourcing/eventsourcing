@@ -295,7 +295,7 @@ class DcbToReadModelTestCase(TestCase, ABC):
             student = StudentEntity()
             student.change_name()
             student.change_name()
-            self.assertEqual(3, len(student.triggered_events))
+            self.assertEqual(3, len(student._triggered_events))
             position = p.upstream.repository.save(student)
 
             # Wait for the events to be processed.
