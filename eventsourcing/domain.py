@@ -272,15 +272,6 @@ class GenericPerspective[
         self._triggered_events = []
         return self
 
-    @abstractmethod
-    def consistency_boundary(
-        self,
-    ) -> Sequence[Selector] | Selector:
-        """
-        Returns the `Selector` or sequence of selectors defining which historical
-        events belong to this perspective's consistency boundary.
-        """
-
     def trigger_event[**P](
         self,
         decision_cls: Callable[P, TDecision],
@@ -313,6 +304,15 @@ class GenericPerspective[
             list[Tagged[TDecision]](),
         )
         return collected
+
+    @abstractmethod
+    def consistency_boundary(
+        self,
+    ) -> Sequence[Selector] | Selector:
+        """
+        Returns the `Selector` or sequence of selectors defining which historical
+        events belong to this perspective's consistency boundary.
+        """
 
 
 class GenericEnduringObject[
