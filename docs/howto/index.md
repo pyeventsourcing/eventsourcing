@@ -5,4 +5,5 @@
 :caption: Contents
 
 functional_decider
+encryption_and_compression
 ```
