@@ -16,7 +16,7 @@ Start by creating a new directory, initialising a `uv` project, and adding `even
 mkdir dog-school
 cd dog-school
 uv init
-uv add "eventsourcing[pydantic]~=10.0.0a12"
+uv add "eventsourcing[pydantic]~=10.0.0b1"
 ```
 
 This tutorial uses `eventsourcing.pydantic` for modeling and serialising events. Equivalent APIs are also available in `eventsourcing.msgspec` (install with the `msgspec` extra) and `eventsourcing.dataclasses` (no extra dependencies required). We will add database drivers for PostgreSQL and UmaDB later in Part 6.
