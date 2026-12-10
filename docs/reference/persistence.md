@@ -3,6 +3,8 @@
 ## Storage interfaces
 
 ```{eval-rst}
+.. autoclass:: eventsourcing.TrackingInfo
+
 .. autoclass:: eventsourcing.persistence.common.AbstractCursor
 
 .. autoclass:: eventsourcing.persistence.common.AbstractConnection
@@ -12,8 +14,6 @@
 .. autoclass:: eventsourcing.persistence.common.Recorder
 
 .. autoclass:: eventsourcing.persistence.common.AbstractTrackingRecorder
-
-.. autoclass:: eventsourcing.persistence.common.TrackingInfo
 
 .. autoclass:: eventsourcing.persistence.common.AbstractTranscoder
 
@@ -61,7 +61,7 @@
 ## Streams storage
 
 ```{eval-rst}
-.. autoclass:: eventsourcing.persistence.streams.StoredEvent
+.. autoclass:: eventsourcing.persistence.streams.StreamEvent
 
 .. autoclass:: eventsourcing.persistence.streams.Notification
 

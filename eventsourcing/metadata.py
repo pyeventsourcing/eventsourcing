@@ -25,7 +25,7 @@ def set_metadata(
     metadata: Mapping[str, str], *, replace: bool = False
 ) -> Generator[None]:
     """
-    Updates or overrides metadata in context variable.
+    Updates or overrides metadata in context variable. Used when triggering events.
     """
 
     token: contextvars.Token[dict[str, str] | None] | None = None
@@ -47,7 +47,7 @@ def set_metadata(
 @contextmanager
 def clear_metadata() -> Generator[None]:
     """
-    Masks metadata with an empty dict. Used when reconstructing domain events.
+    Masks metadata with an empty dict. Used for safety when reconstructing events.
     """
     token: contextvars.Token[dict[str, str] | None] | None = None
     try:

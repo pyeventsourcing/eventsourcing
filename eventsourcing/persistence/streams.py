@@ -32,7 +32,7 @@ class AbstractAggregateRecorder(Recorder, ABC):
 
     @abstractmethod
     def insert_events(
-        self, stored_events: Sequence[StoredEvent], **kwargs: Any
+        self, stored_events: Sequence[StreamEvent], **kwargs: Any
     ) -> int | None:
         """Writes stored events into database."""
 
@@ -45,26 +45,26 @@ class AbstractAggregateRecorder(Recorder, ABC):
         lte: int | None = None,
         desc: bool = False,
         limit: int | None = None,
-    ) -> Sequence[StoredEvent]:
+    ) -> Sequence[StreamEvent]:
         """Reads stored events from database."""
 
 
 @dataclass(frozen=True, kw_only=True)
-class StoredEvent:
+class StreamEvent:
     """
-    Serialised event record stored at a specific ``stream_id`` and
-    ``stream_position``, including its ``topic``, ``state`` payload, ``event_id``,
-    and ``metadata``.
+    Serialised event in a specific stream identified by a `stream_id`, at specific
+    `stream_position` including its `topic`, `state` payload, `event_id`, and
+    `metadata`.
     """
 
     stream_id: str
     """ID of the originating aggregate."""
     stream_position: int
-    """Position in an aggregate sequence."""
+    """Position in a stream (e.g. aggregate sequence)."""
     topic: str
-    """Topic of a domain event object class."""
+    """Topic of a `Decision <eventsourcing.domain.AbstractDecision>` object class."""
     state: bytes
-    """Serialised state of a domain event object."""
+    """Serialised state of a `Decision <eventsourcing.domain.AbstractDecision>`."""
     event_id: UUID = NIL_UUID
     """Optional event ID."""
     metadata: dict[str, str] = field(default_factory=dict)
@@ -72,7 +72,7 @@ class StoredEvent:
 
 
 @dataclass(frozen=True, kw_only=True)
-class Notification(StoredEvent):
+class Notification(StreamEvent):
     """Frozen dataclass that represents domain event notifications."""
 
     id: int
@@ -137,7 +137,7 @@ class StreamsEventStore[TDecision](WorksWithDecisions[TDecision]):
 
     def __init__(
         self,
-        mapper: AbstractMapper[Streamed[TDecision], TDecision, StoredEvent],
+        mapper: AbstractMapper[Streamed[TDecision], TDecision, StreamEvent],
         recorder: AbstractAggregateRecorder,
     ):
         self.mapper = mapper
@@ -223,7 +223,7 @@ class StreamsInfrastructureFactory[TTrackingRecorder: AbstractTrackingRecorder](
     def event_store[TDecision](
         self,
         mapper: (
-            AbstractMapper[Streamed[TDecision], TDecision, StoredEvent] | None
+            AbstractMapper[Streamed[TDecision], TDecision, StreamEvent] | None
         ) = None,
         recorder: AbstractAggregateRecorder | None = None,
     ) -> StreamsEventStore[TDecision]:
@@ -416,17 +416,17 @@ class ListenNotifyApplicationRecorderSubscription[
 
 
 class StreamedDecisionMapper[TDecision](
-    AbstractMapper[Streamed[TDecision], TDecision, StoredEvent]
+    AbstractMapper[Streamed[TDecision], TDecision, StreamEvent]
 ):
     """
     Maps between `~eventsourcing.domain.Streamed` domain envelopes and
-    `StoredEvent` storage records.
+    `StreamEvent` storage records.
     """
 
     @override
-    def to_storage(self, envelope: Streamed[TDecision]) -> StoredEvent:
+    def to_storage(self, envelope: Streamed[TDecision]) -> StreamEvent:
         """
-        Serialises a `~eventsourcing.domain.Streamed` envelope into a `StoredEvent`.
+        Serialises a `~eventsourcing.domain.Streamed` envelope into a `StreamEvent`.
         """
         topic = get_topic(type(envelope.decision))
         stored_state = self.transcoder.encode(envelope.decision)
@@ -434,7 +434,7 @@ class StreamedDecisionMapper[TDecision](
             stored_state = self.compressor.compress(stored_state)
         if self.cipher:
             stored_state = self.cipher.encrypt(stored_state)
-        return StoredEvent(
+        return StreamEvent(
             stream_id=envelope.stream_id,
             stream_position=envelope.stream_position,
             topic=topic,
@@ -444,9 +444,9 @@ class StreamedDecisionMapper[TDecision](
         )
 
     @override
-    def to_domain(self, serialized: StoredEvent) -> Streamed[TDecision]:
+    def to_domain(self, serialized: StreamEvent) -> Streamed[TDecision]:
         """
-        Deserialises a `StoredEvent` into a `~eventsourcing.domain.Streamed` envelope.
+        Deserialises a `StreamEvent` into a `~eventsourcing.domain.Streamed` envelope.
         """
         stored_state = serialized.state
         try:

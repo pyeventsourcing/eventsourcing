@@ -17,7 +17,7 @@ from eventsourcing.persistence.streams import (
     AbstractProcessRecorder,
     ListenNotifyApplicationRecorderSubscription,
     Notification,
-    StoredEvent,
+    StreamEvent,
     StreamsInfrastructureFactory,
 )
 from eventsourcing.postgres.common import (
@@ -40,7 +40,7 @@ if TYPE_CHECKING:
     )
 
 
-class PgStoredEvent(NamedTuple):
+class PgStreamEvent(NamedTuple):
     stream_id: str
     stream_position: int
     topic: str
@@ -152,7 +152,7 @@ class PostgresAggregateRecorder(PostgresRecorder, AbstractAggregateRecorder):
         state: bytes,
         event_id: UUID,
         metadata: dict[str, str],
-    ) -> PgStoredEvent:
+    ) -> PgStreamEvent:
         try:
             return self.datastore.psycopg_python_types[self.stored_event_type_name](
                 stream_id,
@@ -169,7 +169,7 @@ class PostgresAggregateRecorder(PostgresRecorder, AbstractAggregateRecorder):
     @retry((InterfaceError, OperationalError), max_attempts=10, wait=0.2)
     @override
     def insert_events(
-        self, stored_events: Sequence[StoredEvent], **kwargs: Any
+        self, stored_events: Sequence[StreamEvent], **kwargs: Any
     ) -> int | None:
         # Only do something if there is something to do.
         if len(stored_events) > 0:
@@ -181,7 +181,7 @@ class PostgresAggregateRecorder(PostgresRecorder, AbstractAggregateRecorder):
     def _insert_stored_events(
         self,
         curs: Cursor[DictRow],
-        stored_events: Sequence[StoredEvent],
+        stored_events: Sequence[StreamEvent],
         **_: Any,
     ) -> None:
         # Construct composite type.
@@ -212,7 +212,7 @@ class PostgresAggregateRecorder(PostgresRecorder, AbstractAggregateRecorder):
         lte: int | None = None,
         desc: bool = False,
         limit: int | None = None,
-    ) -> Sequence[StoredEvent]:
+    ) -> Sequence[StreamEvent]:
         statement = self.select_events_statement
         params: list[Any] = [stream_id]
         if gt is not None:
@@ -233,7 +233,7 @@ class PostgresAggregateRecorder(PostgresRecorder, AbstractAggregateRecorder):
         with self.datastore.get_connection() as conn, conn.cursor() as curs:
             curs.execute(statement, params, prepare=True)
             return [
-                StoredEvent(
+                StreamEvent(
                     stream_id=row["stream_id"],
                     stream_position=row["stream_position"],
                     topic=row["topic"],
@@ -363,7 +363,7 @@ class PostgresApplicationRecorder(
     @retry((InterfaceError, OperationalError), max_attempts=10, wait=0.2)
     @override
     def insert_events(
-        self, stored_events: Sequence[StoredEvent], **kwargs: Any
+        self, stored_events: Sequence[StreamEvent], **kwargs: Any
     ) -> int | None:
         if self.datastore.enable_db_functions:
             pg_stored_events = [
@@ -421,7 +421,7 @@ class PostgresApplicationRecorder(
     def _insert_events(
         self,
         curs: Cursor[DictRow],
-        stored_events: Sequence[StoredEvent],
+        stored_events: Sequence[StreamEvent],
         **_: Any,
     ) -> None:
         pass
@@ -430,7 +430,7 @@ class PostgresApplicationRecorder(
     def _insert_stored_events(
         self,
         curs: Cursor[DictRow],
-        stored_events: Sequence[StoredEvent],
+        stored_events: Sequence[StreamEvent],
         **kwargs: Any,
     ) -> None:
         self._lock_table(curs)
@@ -547,7 +547,7 @@ class PostgresApplicationRecorder(
     def _fetch_ids_after_insert_events(
         self,
         curs: Cursor[DictRow],
-        stored_events: Sequence[StoredEvent],
+        stored_events: Sequence[StreamEvent],
         **_: Any,
     ) -> Sequence[int] | None:
         notification_ids: list[int] = []
@@ -659,7 +659,7 @@ class PostgresProcessRecorder(
     def _insert_events(
         self,
         curs: Cursor[DictRow],
-        stored_events: Sequence[StoredEvent],
+        stored_events: Sequence[StreamEvent],
         **kwargs: Any,
     ) -> None:
         tracking: TrackingInfo | None = kwargs.get("tracking")

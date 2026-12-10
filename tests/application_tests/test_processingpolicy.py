@@ -42,7 +42,7 @@ class TestProcessingPolicy(TestCase):
         processing_event = ProcessingEvent[Decision](
             tracking=TrackingInfo(
                 context_name="upstream_app",
-                notification_id=5,
+                position=5,
             )
         )
 

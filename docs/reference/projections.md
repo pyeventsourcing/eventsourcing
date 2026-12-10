@@ -5,15 +5,13 @@ Event-processing policies and event processors.
 ## Policies
 
 ```{eval-rst}
-.. autoclass:: eventsourcing.projection.AbstractEventProcessingPolicy
+.. autoclass:: eventsourcing.projection.DownstreamPolicy
 
-.. autoclass:: eventsourcing.projection.ReadModelPolicy
+.. autoclass:: eventsourcing.TrackingRecorderPolicy
 
-.. autoclass:: eventsourcing.projection.TrackingReadModelPolicy
+.. autoclass:: eventsourcing.projection.GenericDownstreamDcbPolicy
 
-.. autoclass:: eventsourcing.projection.DcbReadModelPolicy
-
-.. autoclass:: eventsourcing.projection.AggregatesReadModelPolicy
+.. autoclass:: eventsourcing.projection.GenericDownstreamAggregatesPolicy
 ```
 
 ## Event processors

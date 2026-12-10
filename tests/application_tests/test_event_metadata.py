@@ -9,7 +9,7 @@ from eventsourcing.metadata import (
     clear_metadata,
     set_metadata,
 )
-from eventsourcing.persistence.streams import StoredEvent
+from eventsourcing.persistence.streams import StreamEvent
 from eventsourcing.tests.application import BankAccountsWithPydantic
 
 
@@ -70,7 +70,7 @@ class TestEventMetadata(TestCase):
         legacy_stored_events = []
         new_id = str(uuid4())
         for stored_event in stored_events:
-            legacy_stored_event = StoredEvent(
+            legacy_stored_event = StreamEvent(
                 stream_id=new_id,
                 stream_position=stored_event.stream_position,
                 topic=stored_event.topic,

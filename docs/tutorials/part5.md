@@ -2,11 +2,11 @@
 
 So far, every query in our Dog School application has looked up a single dog by its ID. What if you want a cross-cutting view—such as a leaderboard of the most popular tricks across all dogs—without scanning every dog's history on each request?
 
-In event sourcing, you solve this with a **read model** updated asynchronously by an **event processing policy**. Version 10 provides `DcbReadModelPolicy` (for projecting into a downstream DCB application) and `TrackingReadModelPolicy` (for projecting into a custom SQL or key-value store). Both track their progress automatically using `TrackingInfo` so every upstream event is processed at most once, even across restarts.
+In event sourcing, you solve this with a **read model** updated asynchronously by an **event processing policy**. Version 10 provides `DownstreamDcbPolicy` (for projecting into a downstream DCB application) and `TrackingRecorderPolicy` (for projecting into a custom SQL or key-value store). Both track their progress automatically using `TrackingInfo` so every upstream event is processed at most once, even across restarts.
 
 By the end of Part 5, you will have:
 
-* Built a `TrickLeaderboardPolicy` using `eventsourcing.pydantic.DcbReadModelPolicy`
+* Built a `TrickLeaderboardPolicy` using `eventsourcing.pydantic.DownstreamDcbPolicy`
 * Connected it to `DogSchoolWithSlices` using `policy.process(app)`
 * Synchronised tests deterministically using `processor.wait(position)`
 
@@ -20,7 +20,7 @@ from collections import Counter
 from eventsourcing import Selector, Tagged, event
 from eventsourcing.pydantic import (
     CommandSlice,
-    DcbReadModelPolicy,
+    DownstreamDcbPolicy,
     Decision,
     QuerySlice,
 )
@@ -66,10 +66,10 @@ class TrickLeaderboard(QuerySlice):
 
 ## 2. Define the event processing policy
 
-Next, add `TrickLeaderboardPolicy` to `read_model.py`. Subclass `DcbReadModelPolicy[Tagged[Decision]]` and implement `policy(self, envelope)`:
+Next, add `TrickLeaderboardPolicy` to `read_model.py`. Subclass `DownstreamDcbPolicy[Tagged[Decision]]` and implement `policy(self, envelope)`:
 
 ```python
-class TrickLeaderboardPolicy(DcbReadModelPolicy[Tagged[Decision]]):
+class TrickLeaderboardPolicy(DownstreamDcbPolicy[Tagged[Decision]]):
     def policy(self, envelope: Tagged[Decision]) -> CommandSlice | None:
         match envelope.decision:
             case TrickAdded(trick=trick):
@@ -80,7 +80,7 @@ class TrickLeaderboardPolicy(DcbReadModelPolicy[Tagged[Decision]]):
                 return None
 ```
 
-Whenever `policy()` returns a perspective (such as `cmd`), `DcbReadModelPolicy` atomically saves both the newly triggered events and the upstream `TrackingInfo` in its downstream application. Returning `None` skips the event while still recording the tracking position.
+Whenever `policy()` returns a perspective (such as `cmd`), `DownstreamDcbPolicy` atomically saves both the newly triggered events and the upstream `TrackingInfo` in its downstream application. Returning `None` skips the event while still recording the tracking position.
 
 ## 3. Run the event processor
 
@@ -126,7 +126,7 @@ You should see:
 Trick leaderboard: [('roll over', 2), ('sit', 1)]
 ```
 
-> **Note:** If you want to project directly into a custom SQL table, Redis, or another external store instead of a downstream `DcbApplication`, subclass `eventsourcing.TrackingReadModelPolicy` with an `AbstractTrackingRecorder`. The `policy.process(app)` and `processor.wait(...)` workflow is identical.
+> **Note:** If you want to project directly into a custom SQL table, Redis, or another external store instead of a downstream `DcbApplication`, subclass `eventsourcing.TrackingRecorderPolicy` with an `AbstractTrackingRecorder`. The `policy.process(app)` and `processor.wait(...)` workflow is identical.
 
 ## Next steps
 

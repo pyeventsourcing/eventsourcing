@@ -58,7 +58,7 @@ database, folds them with `evolve()`, invokes `decide()`, and appends the result
     :start-at: ShoppingCarts
 ```
 
-Because `ShoppingCarts` inherits from `DcbApplication`, it automatically supports in-memory POPO, PostgreSQL, UmaDB, request metadata (`set_metadata`), and downstream `DcbReadModelPolicy` / `TrackingReadModelPolicy` projections.
+Because `ShoppingCarts` inherits from `DcbApplication`, it automatically supports in-memory POPO, PostgreSQL, UmaDB, request metadata (`set_metadata`), and downstream `DownstreamDcbPolicy` / `TrackingRecorderPolicy` projections.
 
 ## 4. Given-When-Then tests
 

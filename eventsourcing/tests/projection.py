@@ -12,14 +12,14 @@ from eventsourcing.metadata import set_metadata
 from eventsourcing.msgspec import (
     Aggregate,
     AggregatesApplication,
-    AggregatesReadModelPolicy,
     DcbApplication,
-    DcbReadModelPolicy,
     Decision,
+    DownstreamAggregatesPolicy,
+    DownstreamDcbPolicy,
     EnduringObject,
 )
 from eventsourcing.persistence.common import AbstractTrackingRecorder, TrackingInfo
-from eventsourcing.projection import TrackingReadModelPolicy
+from eventsourcing.projection import TrackingRecorderPolicy
 from eventsourcing.types import EnvelopeProtocol
 from eventsourcing.utils import get_topic
 
@@ -172,7 +172,7 @@ class StudentEntity(EnduringObject):
 
 
 class StudentAnalyticsReadModelPolicy(
-    TrackingReadModelPolicy[GenericEnvelope[Decision], StudentAnalyticsReadModel]
+    TrackingRecorderPolicy[GenericEnvelope[Decision], StudentAnalyticsReadModel]
 ):
     default_context_name = "eventcounters"
     topics: ClassVar[Sequence[str]] = (
@@ -366,7 +366,7 @@ class CounterAggregate(Aggregate):
 
 
 class EventCountingAggregatesReadModel(
-    AggregatesReadModelPolicy[EnvelopeProtocol[Any]]
+    DownstreamAggregatesPolicy[EnvelopeProtocol[Any]]
 ):
     @override
     def policy(
@@ -505,7 +505,7 @@ type UpstreamTypes = (
 )
 
 
-class EventCountingDcbReadModel(DcbReadModelPolicy[EnvelopeProtocol[UpstreamTypes]]):
+class EventCountingDcbReadModel(DownstreamDcbPolicy[EnvelopeProtocol[UpstreamTypes]]):
     default_context_name: ClassVar[str] = "counters"
 
     def policy(
@@ -561,7 +561,7 @@ class DcbToDcbReadModelTestCase(TestCase):
             downstream.process(upstream) as processor,
         ):
             upstream_head = upstream.recorder.head()
-            downstream_head = downstream.read_model.recorder.head()
+            downstream_head = downstream.app.recorder.head()
 
             def fresh_metadata() -> dict[str, str]:
                 correlation_id = uuid4()
@@ -616,7 +616,7 @@ class DcbToDcbReadModelTestCase(TestCase):
                 )
                 original_events[str(tagged_event.event_id)] = tagged_event
 
-            for tagged_event in downstream.read_model.events.read(
+            for tagged_event in downstream.app.events.read(
                 after=downstream_head,
                 limit=10,
             ):
@@ -696,7 +696,7 @@ class DcbToDcbReadModelTestCase(TestCase):
                     )
                     original_events[str(tagged_event.event_id)] = tagged_event
 
-            for tagged_event in policy.read_model.events.read(after=head):
+            for tagged_event in policy.app.events.read(after=head):
                 if isinstance(
                     tagged_event.decision,
                     (CounterEntity.Created, CounterEntity.Incremented),

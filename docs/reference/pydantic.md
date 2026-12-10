@@ -19,7 +19,7 @@ The `eventsourcing.pydantic` module implements modeling with [Pydantic](https://
 .. autoclass:: eventsourcing.pydantic.EnduringObject
 .. autoclass:: eventsourcing.pydantic.Group
 .. autoclass:: eventsourcing.pydantic.DcbApplication
-.. autoclass:: eventsourcing.pydantic.DcbReadModelPolicy
+.. autoclass:: eventsourcing.pydantic.DownstreamDcbPolicy
 ```
 
 ## Aggregates
@@ -30,5 +30,5 @@ The `eventsourcing.pydantic` module implements modeling with [Pydantic](https://
 .. autoclass:: eventsourcing.pydantic.MutableAggregateSnapshot
 .. autoclass:: eventsourcing.pydantic.Aggregate
 .. autoclass:: eventsourcing.pydantic.AggregatesApplication
-.. autoclass:: eventsourcing.pydantic.AggregatesReadModelPolicy
+.. autoclass:: eventsourcing.pydantic.DownstreamAggregatesPolicy
 ```

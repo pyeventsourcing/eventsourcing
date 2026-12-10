@@ -2,7 +2,7 @@ from unittest.case import TestCase
 from uuid import uuid4
 
 from eventsourcing.application import LocalNotificationLog
-from eventsourcing.persistence.streams import StoredEvent
+from eventsourcing.persistence.streams import StreamEvent
 from eventsourcing.sqlite import SQLiteApplicationRecorder, SQLiteDatastore
 
 
@@ -23,7 +23,7 @@ class TestNotificationLog(TestCase):
         # Write 5 events.
         stream_id = str(uuid4())
         for i in range(5):
-            stored_event = StoredEvent(
+            stored_event = StreamEvent(
                 stream_id=stream_id,
                 stream_position=i,
                 topic="topic",
@@ -62,7 +62,7 @@ class TestNotificationLog(TestCase):
         # Write 4 events.
         stream_id = str(uuid4())
         for i in range(4):
-            stored_event = StoredEvent(
+            stored_event = StreamEvent(
                 stream_id=stream_id,
                 stream_position=i,
                 topic="topic",
@@ -165,7 +165,7 @@ class TestNotificationLog(TestCase):
         # Write 5 events.
         stream_id = str(uuid4())
         for i in range(5):
-            stored_event = StoredEvent(
+            stored_event = StreamEvent(
                 stream_id=stream_id,
                 stream_position=i,
                 topic="topic",
@@ -198,7 +198,7 @@ class TestNotificationLog(TestCase):
         # Write 4 events.
         stream_id = str(uuid4())
         for i in range(4):
-            stored_event = StoredEvent(
+            stored_event = StreamEvent(
                 stream_id=stream_id,
                 stream_position=i,
                 topic="topic",

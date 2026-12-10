@@ -134,7 +134,7 @@ def register_topic(topic: str, obj: SupportsTopic) -> None:
 
 
 def clear_topic_cache() -> None:
-    """Clears the in-memory topic resolution cache."""
+    """Clears the in-memory topic resolution cache. Can be useful in tests."""
     _topic_cache.clear()
 
 

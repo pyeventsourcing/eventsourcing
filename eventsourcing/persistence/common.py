@@ -351,7 +351,7 @@ class TrackingInfo:
     """
 
     context_name: str
-    notification_id: int
+    position: int
 
 
 Params = Sequence[Any] | Mapping[str, Any]

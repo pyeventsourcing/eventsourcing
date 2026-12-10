@@ -14,7 +14,7 @@ from examples.ftscontentmanagement.persistence import AbstractFtsRecorder, PageI
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from eventsourcing.persistence.streams import StoredEvent
+    from eventsourcing.persistence.streams import StreamEvent
 
 
 class SQLiteFtsRecorder(AbstractFtsRecorder, SQLiteRecorder):
@@ -132,7 +132,7 @@ class SQLiteFtsApplicationRecorder(SQLiteFtsRecorder, SQLiteProcessRecorder):
     def _insert_events(
         self,
         c: SQLiteCursor,
-        stored_events: Sequence[StoredEvent],
+        stored_events: Sequence[StreamEvent],
         *,
         insert_pages: Sequence[PageInfo] = (),
         update_pages: Sequence[PageInfo] = (),

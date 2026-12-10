@@ -15,7 +15,7 @@ from examples.searchabletimestamps.persistence import SearchableTimestampsRecord
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from eventsourcing.persistence.streams import StoredEvent
+    from eventsourcing.persistence.streams import StreamEvent
 
 
 def adapt_date_iso(val: dt.date) -> str:
@@ -98,7 +98,7 @@ class SQLiteSearchableTimestampsRecorder(
     def _insert_events(
         self,
         c: SQLiteCursor,
-        stored_events: Sequence[StoredEvent],
+        stored_events: Sequence[StreamEvent],
         **kwargs: Any,
     ) -> int | None:
         notification_id = super()._insert_events(c, stored_events, **kwargs)

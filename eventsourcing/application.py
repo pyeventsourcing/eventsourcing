@@ -57,8 +57,8 @@ from eventsourcing.persistence.streams import (
     AbstractApplicationRecorderSubscription,
     AbstractProcessRecorder,
     Notification,
-    StoredEvent,
     StreamedDecisionMapper,
+    StreamEvent,
     StreamsEventStore,
     StreamsInfrastructureFactory,
 )
@@ -781,7 +781,7 @@ class AggregatesApplicationSubscription[TDecision](
         subscription: AbstractApplicationRecorderSubscription[
             AbstractApplicationRecorder
         ],
-        mapper: AbstractMapper[Streamed[TDecision], TDecision, StoredEvent],
+        mapper: AbstractMapper[Streamed[TDecision], TDecision, StreamEvent],
         context_name: str,
     ):
         """

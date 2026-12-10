@@ -129,4 +129,4 @@ These tests run in a fraction of a millisecond with zero infrastructure overhead
 
 ## Next steps
 
-In **Part 5: Read Models and Event Processing**, you will project events from `DogSchoolWithSlices` into a downstream read model using `DcbReadModelPolicy` and `process()`.
+In **Part 5: Read Models and Event Processing**, you will project events from `DogSchoolWithSlices` into a downstream read model using `DownstreamDcbPolicy` and `process()`.

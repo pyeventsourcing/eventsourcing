@@ -34,7 +34,7 @@ from eventsourcing.persistence.streams import (
     AbstractApplicationRecorderSubscription,
     AbstractProcessRecorder,
     Notification,
-    StoredEvent,
+    StreamEvent,
     StreamsInfrastructureFactory,
 )
 from eventsourcing.utils import resolve_topic, strtobool
@@ -345,7 +345,7 @@ class SQLiteAggregateRecorder(SQLiteRecorder, AbstractAggregateRecorder):
 
     @override
     def insert_events(
-        self, stored_events: Sequence[StoredEvent], **kwargs: Any
+        self, stored_events: Sequence[StreamEvent], **kwargs: Any
     ) -> int | None:
         with self.datastore.transaction(commit=True) as c:
             return self._insert_events(c, stored_events, **kwargs)
@@ -353,7 +353,7 @@ class SQLiteAggregateRecorder(SQLiteRecorder, AbstractAggregateRecorder):
     def _insert_events(
         self,
         c: SQLiteCursor,
-        stored_events: Sequence[StoredEvent],
+        stored_events: Sequence[StreamEvent],
         **_: Any,
     ) -> int | None:
         params = [
@@ -379,7 +379,7 @@ class SQLiteAggregateRecorder(SQLiteRecorder, AbstractAggregateRecorder):
         lte: int | None = None,
         desc: bool = False,
         limit: int | None = None,
-    ) -> Sequence[StoredEvent]:
+    ) -> Sequence[StreamEvent]:
         statement = self.select_events_statement
         params: list[Any] = [stream_id]
         if gt is not None:
@@ -399,7 +399,7 @@ class SQLiteAggregateRecorder(SQLiteRecorder, AbstractAggregateRecorder):
         with self.datastore.transaction(commit=False) as c:
             c.execute(statement, params)
             return [
-                StoredEvent(
+                StreamEvent(
                     stream_id=row["stream_id"],
                     stream_position=row["stream_position"],
                     topic=row["topic"],
@@ -447,7 +447,7 @@ class SQLiteApplicationRecorder(
     def _insert_events(
         self,
         c: SQLiteCursor,
-        stored_events: Sequence[StoredEvent],
+        stored_events: Sequence[StreamEvent],
         **_: Any,
     ) -> int | None:
         notification_id: int | None = None
@@ -671,7 +671,7 @@ class SQLiteTrackingRecorder(SQLiteRecorder, AbstractTrackingRecorder):
             self.insert_tracking_statement,
             {
                 "context_name": tracking.context_name,
-                "notification_id": tracking.notification_id,
+                "notification_id": tracking.position,
             },
         )
         if self.datastore.single_row_tracking:
@@ -679,7 +679,7 @@ class SQLiteTrackingRecorder(SQLiteRecorder, AbstractTrackingRecorder):
             if fetchone is None:
                 msg = (
                     "Failed to record tracking for "
-                    f"{tracking.context_name} {tracking.notification_id}"
+                    f"{tracking.context_name} {tracking.position}"
                 )
                 raise IntegrityError(msg)
 
@@ -723,7 +723,7 @@ class SQLiteProcessRecorder(
     def _insert_events(
         self,
         c: SQLiteCursor,
-        stored_events: Sequence[StoredEvent],
+        stored_events: Sequence[StreamEvent],
         **kwargs: Any,
     ) -> int | None:
         notification_id = super()._insert_events(c, stored_events, **kwargs)

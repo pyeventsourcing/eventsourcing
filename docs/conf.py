@@ -1,15 +1,27 @@
+import ast
 import importlib
+import inspect
 import os
 import re
 import sys
 import types
+import types as py_types
 import typing
 from importlib.metadata import version as get_version
 from pathlib import Path
-from typing import ParamSpec, TypeVar, TypeVarTuple
+from typing import Any, ParamSpec, TypeVar, TypeVarTuple
 
 from docutils import nodes
 from sphinx import addnodes
+from sphinx.domains.python._annotations import type_to_xref
+
+try:
+    import annotationlib  # Python 3.14+
+except ImportError:
+    annotationlib = None  # type: ignore[assignment]
+
+_TYPE_CHECKING_NS_CACHE: dict[str, dict[str, Any]] = {}
+
 
 os.environ["SPHINX_BUILD"] = "1"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -61,34 +73,235 @@ def _resolve_py_obj(module_name: str, fullname: str):
     return obj
 
 
-def _format_type_param(tp) -> str:
-    if isinstance(tp, ParamSpec):
-        return f"**{tp.__name__}"
-    if isinstance(tp, TypeVarTuple):
-        return f"*{tp.__name__}"
-    if isinstance(tp, TypeVar):
-        try:
-            bound_obj = tp.__bound__
-        except NameError:
-            bound_obj = None
-        if bound_obj is not None:
-            bound = getattr(bound_obj, "__name__", None) or str(bound_obj)
-            # Strip module prefixes to match python_use_unqualified_type_names = True
-            bound = re.sub(r"\b(?:[a-zA-Z_]\w*\.)+([a-zA-Z_]\w*)", r"\1", bound)
-            return f"{tp.__name__}: {bound}"
-        try:
-            constraints = tp.__constraints__
-        except NameError:
-            constraints = ()
-        if constraints:
-            parts = [
-                getattr(c, "__name__", None) or str(c) for c in constraints
-            ]
-            return f"{tp.__name__}: ({', '.join(parts)})"
-        return tp.__name__
-    return str(tp)
+def _annotation_to_nodes(tp_expr, env, module_name: str) -> list[nodes.Node]:
+    """Convert a runtime type / annotation expression into docutils + pending_xref nodes."""
+    if tp_expr is None or tp_expr is type(None):
+        return [type_to_xref("None", env, suppress_prefix=True)]
 
-def _add_type_params(doctree) -> None:
+    if isinstance(tp_expr, TypeVar):
+        return [nodes.Text(tp_expr.__name__)]
+    if isinstance(tp_expr, ParamSpec):
+        return [nodes.Text(f"**{tp_expr.__name__}")]
+    if isinstance(tp_expr, TypeVarTuple):
+        return [nodes.Text(f"*{tp_expr.__name__}")]
+
+    if isinstance(tp_expr, typing.ForwardRef):
+        target = tp_expr.__forward_arg__
+        xref = type_to_xref(target, env, suppress_prefix=True)
+        if module_name:
+            xref["py:module"] = module_name
+        return [xref]
+
+    if isinstance(tp_expr, str):
+        xref = type_to_xref(tp_expr, env, suppress_prefix=True)
+        if module_name:
+            xref["py:module"] = module_name
+        return [xref]
+
+    origin = typing.get_origin(tp_expr)
+    args = typing.get_args(tp_expr)
+
+    # Handle PEP 604 unions (A | B) and typing.Union[A, B]
+    if origin in (py_types.UnionType, typing.Union):
+        result: list[nodes.Node] = []
+        for i, arg in enumerate(args):
+            if i > 0:
+                result.append(nodes.Text(" | "))
+            result.extend(_annotation_to_nodes(arg, env, module_name))
+        return result
+
+    # Handle parameterized generics, e.g. Sequence[Decision]
+    if origin is not None:
+        result = _annotation_to_nodes(origin, env, module_name)
+        if args:
+            result.append(addnodes.desc_sig_punctuation("", "["))
+            for i, arg in enumerate(args):
+                if i > 0:
+                    result.append(addnodes.desc_sig_punctuation("", ","))
+                    result.append(addnodes.desc_sig_space())
+                result.extend(_annotation_to_nodes(arg, env, module_name))
+            result.append(addnodes.desc_sig_punctuation("", "]"))
+        return result
+
+    # Concrete class or Protocol (e.g. EnvelopeProtocol)
+    if isinstance(tp_expr, type):
+        if tp_expr.__module__ == "builtins":
+            target = tp_expr.__qualname__
+        else:
+            target = f"{tp_expr.__module__}.{tp_expr.__qualname__}"
+        return [type_to_xref(target, env, suppress_prefix=True)]
+
+    # TypeAliasType (PEP 695 `type Foo = ...`) or fallback
+    name = getattr(tp_expr, "__name__", None)
+    mod = getattr(tp_expr, "__module__", None)
+    if name:
+        target = f"{mod}.{name}" if mod and mod != "builtins" else name
+        return [type_to_xref(target, env, suppress_prefix=True)]
+
+    raw = re.sub(r"\b(?:[a-zA-Z_]\w*\.)+([a-zA-Z_]\w*)", r"\1", str(tp_expr))
+    return [nodes.Text(raw)]
+
+
+
+def _get_type_checking_namespace(module_name: str) -> dict[str, Any]:
+    """Load symbols imported under `if TYPE_CHECKING:` in `module_name`."""
+    if module_name in _TYPE_CHECKING_NS_CACHE:
+        return _TYPE_CHECKING_NS_CACHE[module_name]
+
+    ns: dict[str, Any] = {}
+    _TYPE_CHECKING_NS_CACHE[module_name] = ns
+    if not module_name:
+        return ns
+
+    try:
+        mod = importlib.import_module(module_name)
+        ns.update(vars(mod))
+        source = inspect.getsource(mod)
+        tree = ast.parse(source)
+    except Exception:
+        return ns
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.If):
+            continue
+        # Match `if TYPE_CHECKING:` or `if typing.TYPE_CHECKING:`
+        test = node.test
+        is_tc = (isinstance(test, ast.Name) and test.id == "TYPE_CHECKING") or (
+            isinstance(test, ast.Attribute) and test.attr == "TYPE_CHECKING"
+        )
+        if not is_tc:
+            continue
+
+        for stmt in node.body:
+            if isinstance(stmt, ast.ImportFrom) and stmt.module:
+                # Resolve relative imports if any
+                target_mod_name = importlib.util.resolve_name(
+                    "." * stmt.level + (stmt.module or ""),
+                    mod.__package__ or module_name,
+                ) if stmt.level else stmt.module
+                try:
+                    target_mod = importlib.import_module(target_mod_name)
+                except Exception:
+                    continue
+                for alias in stmt.names:
+                    asname = alias.asname or alias.name
+                    if hasattr(target_mod, alias.name):
+                        ns[asname] = getattr(target_mod, alias.name)
+            elif isinstance(stmt, ast.Import):
+                for alias in stmt.names:
+                    try:
+                        imported = importlib.import_module(alias.name)
+                    except Exception:
+                        continue
+                    if alias.asname:
+                        ns[alias.asname] = imported
+                    else:
+                        top = alias.name.split(".")[0]
+                        ns[top] = importlib.import_module(top)
+
+    return ns
+
+
+def _get_typevar_bound(tp: TypeVar, module_name: str) -> Any:
+    try:
+        return tp.__bound__
+    except NameError as exc:
+        tc_ns = _get_type_checking_namespace(module_name)
+        # 1. Python 3.14+: evaluate_bound(FORWARDREF), then resolve ForwardRefs via tc_ns
+        evaluate_bound = getattr(tp, "evaluate_bound", None)
+        if annotationlib is not None and evaluate_bound is not None:
+            fwd = evaluate_bound(annotationlib.Format.FORWARDREF)
+            if isinstance(fwd, typing.ForwardRef) and fwd.__forward_arg__ in tc_ns:
+                return tc_ns[fwd.__forward_arg__]
+            return fwd
+        # 2. Python 3.12 / 3.13: check if the missing name itself is in tc_ns,
+        # or temporarily inject tc_ns into the module to evaluate tp.__bound__ cleanly
+        mod = sys.modules.get(module_name)
+        if mod is not None and tc_ns:
+            added: list[str] = []
+            try:
+                for k, v in tc_ns.items():
+                    if not hasattr(mod, k):
+                        setattr(mod, k, v)
+                        added.append(k)
+                return tp.__bound__
+            except Exception:
+                return typing.ForwardRef(exc.name) if getattr(exc, "name", None) else None
+            finally:
+                for k in added:
+                    delattr(mod, k)
+        if getattr(exc, "name", None):
+            return typing.ForwardRef(exc.name)
+        return None
+
+
+def _get_typevar_constraints(tp: TypeVar, module_name: str) -> tuple[Any, ...]:
+    try:
+        return tp.__constraints__
+    except NameError:
+        tc_ns = _get_type_checking_namespace(module_name)
+        mod = sys.modules.get(module_name)
+        if mod is not None and tc_ns:
+            added: list[str] = []
+            try:
+                for k, v in tc_ns.items():
+                    if not hasattr(mod, k):
+                        setattr(mod, k, v)
+                        added.append(k)
+                return tp.__constraints__
+            except Exception:
+                return ()
+            finally:
+                for k in added:
+                    delattr(mod, k)
+        return ()
+
+def _build_type_param_node(tp, env, module_name: str) -> addnodes.desc_type_parameter:
+    tp_node = addnodes.desc_type_parameter()
+
+    if isinstance(tp, ParamSpec):
+        tp_node += addnodes.desc_sig_operator("", "**")
+        tp_node += addnodes.desc_sig_name("", tp.__name__)
+        return tp_node
+
+    if isinstance(tp, TypeVarTuple):
+        tp_node += addnodes.desc_sig_operator("", "*")
+        tp_node += addnodes.desc_sig_name("", tp.__name__)
+        return tp_node
+
+    if isinstance(tp, TypeVar):
+        tp_node += addnodes.desc_sig_name("", tp.__name__)
+
+        bound_obj = _get_typevar_bound(tp, module_name)
+
+        if bound_obj is not None:
+            tp_node += addnodes.desc_sig_punctuation("", ":")
+            tp_node += addnodes.desc_sig_space()
+            for child in _annotation_to_nodes(bound_obj, env, module_name):
+                tp_node += child
+            return tp_node
+
+        constraints = _get_typevar_constraints(tp, module_name)
+
+        if constraints:
+            tp_node += addnodes.desc_sig_punctuation("", ":")
+            tp_node += addnodes.desc_sig_space()
+            tp_node += addnodes.desc_sig_punctuation("", "(")
+            for i, c in enumerate(constraints):
+                if i > 0:
+                    tp_node += addnodes.desc_sig_punctuation("", ",")
+                    tp_node += addnodes.desc_sig_space()
+                for child in _annotation_to_nodes(c, env, module_name):
+                    tp_node += child
+            tp_node += addnodes.desc_sig_punctuation("", ")")
+        return tp_node
+
+    tp_node += nodes.Text(str(tp))
+    return tp_node
+
+
+def _add_type_params(app, doctree) -> None:
+    env = app.env
     for desc in doctree.findall(addnodes.desc):
         if desc.get("domain") != "py":
             continue
@@ -105,7 +318,8 @@ def _add_type_params(doctree) -> None:
         if not sigs:
             continue
 
-        obj = _resolve_py_obj(sigs[0].get("module", ""), sigs[0].get("fullname", ""))
+        module_name = sigs[0].get("module", "")
+        obj = _resolve_py_obj(module_name, sigs[0].get("fullname", ""))
         if obj is None:
             continue
 
@@ -121,15 +335,12 @@ def _add_type_params(doctree) -> None:
 
             tp_list = addnodes.desc_type_parameter_list()
             for tp in type_params:
-                tp_node = addnodes.desc_type_parameter("", _format_type_param(tp))
-                tp_list += tp_node
+                tp_list += _build_type_param_node(tp, env, module_name)
 
             for idx, child in enumerate(sig.children):
                 if isinstance(child, addnodes.desc_name):
                     sig.insert(idx + 1, tp_list)
                     break
-
-
 
 def _format_type_arg(arg) -> str:
     if isinstance(arg, TypeVar):
@@ -214,6 +425,9 @@ def _add_base_type_args(doctree) -> None:
             bases_para.insert(idx + 1, nodes.Text(args_str))
 
 def _clean_doctree(app, doctree, fromdocname=None):
+    _add_type_params(app, doctree)
+    _add_base_type_args(doctree)
+
     for node in doctree.findall(addnodes.pending_xref):
         if node.get("refdomain") != "py":
             continue
@@ -232,7 +446,6 @@ def _clean_doctree(app, doctree, fromdocname=None):
             "eventsourcing.types.Evolver",
         }:
             node["reftype"] = "type"
-    _add_type_params(doctree)
     _add_base_type_args(doctree)
 
 def setup(app):

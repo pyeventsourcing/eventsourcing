@@ -631,19 +631,19 @@ class DcbRecorderTestCase[TRecorder: AbstractDcbRecorder](TestCase):
             self.recorder.append(
                 events=[DcbEvent(type="T2", data=b"2", event_id=uuid4())],
                 condition=failing_cond,
-                tracking=TrackingInfo(context_name="atomic-ctx", notification_id=1),
+                tracking=TrackingInfo(context_name="atomic-ctx", position=1),
             )
         self.assertIsNone(self.recorder.max_tracking_id("atomic-ctx"))
 
         # 4. Duplicate tracking MUST roll back event insertion in the same append().
         self.recorder.insert_tracking(
-            TrackingInfo(context_name="atomic-ctx", notification_id=1)
+            TrackingInfo(context_name="atomic-ctx", position=1)
         )
         with self.assertRaises(IntegrityError):
             self.recorder.append(
                 events=[DcbEvent(type="T2", data=b"2", event_id=uuid4())],
                 condition=passing_cond,
-                tracking=TrackingInfo(context_name="atomic-ctx", notification_id=1),
+                tracking=TrackingInfo(context_name="atomic-ctx", position=1),
             )
         self.assertEqual(1, self.recorder.head())
 
@@ -708,7 +708,7 @@ class DcbRecorderTestCase[TRecorder: AbstractDcbRecorder](TestCase):
         max_tracking_id = self.recorder.max_tracking_id("some-context")
         self.assertIsNone(max_tracking_id)
         self.recorder.insert_tracking(
-            TrackingInfo(context_name="some-context", notification_id=2)
+            TrackingInfo(context_name="some-context", position=2)
         )
         max_tracking_id = self.recorder.max_tracking_id("some-context")
         self.assertEqual(2, max_tracking_id)
@@ -716,7 +716,7 @@ class DcbRecorderTestCase[TRecorder: AbstractDcbRecorder](TestCase):
             events=[],
             tracking=TrackingInfo(
                 context_name="some-context",
-                notification_id=4,
+                position=4,
             ),
         )
         max_tracking_id = self.recorder.max_tracking_id("some-context")

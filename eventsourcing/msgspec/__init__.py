@@ -1,8 +1,8 @@
 from eventsourcing.msgspec.application import (
     AggregatesApplication,
-    AggregatesReadModelPolicy,
     DcbApplication,
-    DcbReadModelPolicy,
+    DownstreamAggregatesPolicy,
+    DownstreamDcbPolicy,
 )
 from eventsourcing.msgspec.immutable import (
     Decision,
@@ -23,11 +23,11 @@ from eventsourcing.msgspec.transcoder import Transcoder
 __all__ = [
     "Aggregate",
     "AggregatesApplication",
-    "AggregatesReadModelPolicy",
     "CommandSlice",
     "DcbApplication",
-    "DcbReadModelPolicy",
     "Decision",
+    "DownstreamAggregatesPolicy",
+    "DownstreamDcbPolicy",
     "EnduringObject",
     "Group",
     "Immutable",

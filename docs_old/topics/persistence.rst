@@ -166,29 +166,29 @@ Stored event
 Stored event objects represent any type of :ref:`domain event objects <Domain events>` in
 a way that allows the domain event objects to be reconstructed.
 
-The library's :class:`~eventsourcing.persistence.StoredEvent` class
+The library's :class:`~eventsourcing.persistence.StreamEvent` class
 is a Python frozen data class.
 
 .. code-block:: python
 
-    from eventsourcing.persistence import StoredEvent
+    from eventsourcing.persistence import StreamEvent
 
-A :class:`~eventsourcing.persistence.StoredEvent` has an :class:`~eventsourcing.persistence.StoredEvent.stream_id`
+A :class:`~eventsourcing.persistence.StreamEvent` has an :class:`~eventsourcing.persistence.StreamEvent.stream_id`
 attribute which is a :class:`UUID` that identifies the aggregate sequence to
-which the domain event belongs. It has an :class:`~eventsourcing.persistence.StoredEvent.stream_position` attribute which
+which the domain event belongs. It has an :class:`~eventsourcing.persistence.StreamEvent.stream_position` attribute which
 is a Python :class:`int` that identifies the position of the domain event in that
 sequence.
 
-A stored event object also has a :class:`~eventsourcing.persistence.StoredEvent.state` attribute which is a Python
+A stored event object also has a :class:`~eventsourcing.persistence.StreamEvent.state` attribute which is a Python
 :data:`bytes` object, that holds the serialized state of the domain event object. And it has a
-:class:`~eventsourcing.persistence.StoredEvent.topic` attribute which is a Python
+:class:`~eventsourcing.persistence.StreamEvent.topic` attribute which is a Python
 :class:`str` that identifies the class of the domain event object that is being stored (see :ref:`Topics <Topics>`).
 
 .. code-block:: python
 
     from uuid import uuid4
 
-    stored_event = StoredEvent(
+    stored_event = StreamEvent(
         stream_id=uuid4(),
         stream_position=1,
         topic="eventsourcing.model:DomainEvent",
@@ -522,7 +522,7 @@ must be constructed with a :ref:`transcoder<Transcoder>` object.
     mapper = DataclassMapper(transcoder=transcoder)
 
 The :class:`~eventsourcing.persistence.DataclassMapper` class defines a :func:`~eventsourcing.persistence.DataclassMapper.to_storage`
-method, which converts :class:`~eventsourcing.domain.DomainEvent` objects to :class:`~eventsourcing.persistence.StoredEvent`
+method, which converts :class:`~eventsourcing.domain.DomainEvent` objects to :class:`~eventsourcing.persistence.StreamEvent`
 objects.
 
 .. code-block:: python
@@ -539,11 +539,11 @@ objects.
     )
 
     stored_event = mapper.to_storage(domain_event)
-    assert isinstance(stored_event, StoredEvent)
+    assert isinstance(stored_event, StreamEvent)
 
 
 The :class:`~eventsourcing.persistence.DataclassMapper` class defines a :func:`~eventsourcing.persistence.DataclassMapper.to_domain`
-method, which converts :class:`~eventsourcing.persistence.StoredEvent` objects to :class:`~eventsourcing.domain.DomainEvent`
+method, which converts :class:`~eventsourcing.persistence.StreamEvent` objects to :class:`~eventsourcing.domain.DomainEvent`
 objects.
 
 .. code-block:: python
@@ -698,16 +698,16 @@ ID that is higher than any that has been previously recorded. An event notificat
 the attributes of a stored event with its notification ID.
 
 The library's :class:`~eventsourcing.persistence.Notification` class
-is a Python frozen data class. It is a subclass of :class:`~eventsourcing.persistence.StoredEvent`.
+is a Python frozen data class. It is a subclass of :class:`~eventsourcing.persistence.StreamEvent`.
 
 .. code-block:: python
 
     from eventsourcing.persistence import Notification
 
-    assert issubclass(Notification, StoredEvent)
+    assert issubclass(Notification, StreamEvent)
 
 
-The :class:`~eventsourcing.persistence.Notification` class extends :class:`~eventsourcing.persistence.StoredEvent`
+The :class:`~eventsourcing.persistence.Notification` class extends :class:`~eventsourcing.persistence.StreamEvent`
 with an :py:attr:`~eventsourcing.persistence.Notification.id` attribute which is a Python :data:`int` that represents
 the position of a stored event in an application sequence.
 
@@ -1687,7 +1687,7 @@ Similarly, the :ref:`PostgreSQL module<postgres-module>` can be selected and con
     environ["POSTGRES_USER"] = "eventsourcing"
     environ["POSTGRES_PASSWORD"] = "eventsourcing"
     environ["POSTGRES_CONNECT_TIMEOUT"] = "30"
-    environ["POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT"] = "5"
+    environ["POSTGRES_IDLE_TX_TIMEOUT"] = "5"
     environ["POSTGRES_POOL_SIZE"] = "5"
     environ["POSTGRES_MAX_OVERFLOW"] = "10"
     environ["POSTGRES_MAX_WAITING"] = "0"
@@ -1718,7 +1718,7 @@ The optional environment variable ``POSTGRES_CONNECT_TIMEOUT`` may be used to se
 the maximum time in seconds that a client can wait to receive a connection from the pool.
 If set, an integer value is required. The default value is 30.
 
-The optional environment variable ``POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT`` may be used to
+The optional environment variable ``POSTGRES_IDLE_TX_TIMEOUT`` may be used to
 timeout sessions that are idle in a transaction. If a transaction cannot be ended for some reason,
 perhaps because the database server cannot be reached, the transaction may remain in an idle
 state and any locks will continue to be held. By timing out the session, transactions will be ended,

@@ -104,7 +104,7 @@ class TestDcbApplication(TestCase):
             # Receive one event from the subscription.
             recorded_event, tracking = next(subscription)
             # Check the tracking position.
-            self.assertEqual(position, tracking.notification_id)
+            self.assertEqual(position, tracking.position)
             # Check the recorded metadata.
             self.assertEqual("user-1", recorded_event.metadata["user_id"])
             # Check the recorded decision.

@@ -9,15 +9,15 @@
 ## Date time
 
 ```{eval-rst}
-.. autofunction:: eventsourcing.timestamp.datetime_now_with_tzinfo
+.. autofunction:: eventsourcing.datetime_now_with_tzinfo
 ```
 
 ## Metadata
 
 ```{eval-rst}
-.. autofunction:: eventsourcing.metadata.get_metadata
+.. autofunction:: eventsourcing.get_metadata
 
-.. autofunction:: eventsourcing.metadata.set_metadata
+.. autofunction:: eventsourcing.set_metadata
 
 .. autofunction:: eventsourcing.metadata.clear_metadata
 ```
@@ -31,13 +31,13 @@
 ## Topics
 
 ```{eval-rst}
-.. autofunction:: eventsourcing.utils.get_topic
+.. autofunction:: eventsourcing.get_topic
+
+.. autofunction:: eventsourcing.register_topic
 
 .. autofunction:: eventsourcing.utils.construct_topic
 
 .. autofunction:: eventsourcing.utils.resolve_topic
-
-.. autofunction:: eventsourcing.utils.register_topic
 
 .. autofunction:: eventsourcing.utils.clear_topic_cache
 

@@ -49,15 +49,15 @@ class TestApplicationSubscription(TestCase):
         self.assertIsInstance(tracking, TrackingInfo)
         self.assertEqual(tracking.context_name, app.environment.name)
         if max_notification_id is not None:
-            self.assertGreater(tracking.notification_id, max_notification_id)
+            self.assertGreater(tracking.position, max_notification_id)
 
         for event, tracking in subscription:
             self.assertIsInstance(event.decision, SubscriptionFixture.Next)
             self.assertIsInstance(tracking, TrackingInfo)
             self.assertEqual(tracking.context_name, app.environment.name)
             if max_notification_id is not None:
-                self.assertGreater(tracking.notification_id, max_notification_id)
-            if tracking.notification_id == app.recorder.max_notification_id():
+                self.assertGreater(tracking.position, max_notification_id)
+            if tracking.position == app.recorder.max_notification_id():
                 break
 
         max_notification_id = app.recorder.max_notification_id()
@@ -73,8 +73,8 @@ class TestApplicationSubscription(TestCase):
             self.assertIsInstance(tracking, TrackingInfo)
             self.assertEqual(tracking.context_name, app.environment.name)
             if max_notification_id is not None:
-                self.assertGreater(tracking.notification_id, max_notification_id)
-            if tracking.notification_id == app.recorder.max_notification_id():
+                self.assertGreater(tracking.position, max_notification_id)
+            if tracking.position == app.recorder.max_notification_id():
                 break
 
         # Check 'topics' are effective.

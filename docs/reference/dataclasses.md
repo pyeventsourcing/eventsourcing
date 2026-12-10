@@ -20,7 +20,7 @@ The `eventsourcing.dataclasses` module implements modeling with Python dataclass
 .. autoclass:: eventsourcing.dataclasses.EnduringObject
 .. autoclass:: eventsourcing.dataclasses.Group
 .. autoclass:: eventsourcing.dataclasses.DcbApplication
-.. autoclass:: eventsourcing.dataclasses.DcbReadModelPolicy
+.. autoclass:: eventsourcing.dataclasses.DownstreamDcbPolicy
 ```
 
 ## Aggregates
@@ -31,7 +31,7 @@ The `eventsourcing.dataclasses` module implements modeling with Python dataclass
 .. autoclass:: eventsourcing.dataclasses.MutableAggregateSnapshot
 .. autoclass:: eventsourcing.dataclasses.Aggregate
 .. autoclass:: eventsourcing.dataclasses.AggregatesApplication
-.. autoclass:: eventsourcing.dataclasses.AggregatesReadModelPolicy
+.. autoclass:: eventsourcing.dataclasses.DownstreamAggregatesPolicy
 ```
 
 ## Legacy JSON transcoding

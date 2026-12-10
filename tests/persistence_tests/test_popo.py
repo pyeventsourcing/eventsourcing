@@ -10,8 +10,8 @@ from eventsourcing.persistence.streams import (
     AbstractAggregateRecorder,
     AbstractApplicationRecorder,
     AbstractProcessRecorder,
-    StoredEvent,
     StreamedDecisionMapper,
+    StreamEvent,
 )
 from eventsourcing.popo import (
     POPOAggregateRecorder,
@@ -55,13 +55,13 @@ class TestPOPOApplicationRecorder(ApplicationRecorderTestCase[POPOApplicationRec
         recorder = self.create_recorder()
 
         # Write two stored events.
-        stored_event1 = StoredEvent(
+        stored_event1 = StreamEvent(
             stream_id=str(uuid4()),
             stream_position=self.INITIAL_VERSION,
             topic="topic1",
             state=b"state1",
         )
-        stored_event2 = StoredEvent(
+        stored_event2 = StreamEvent(
             stream_id=str(uuid4()),
             stream_position=self.INITIAL_VERSION,
             topic="topic2",
@@ -107,7 +107,7 @@ class TestPOPOApplicationRecorder(ApplicationRecorderTestCase[POPOApplicationRec
             for _ in range(num_batches):
                 events = []
                 for _ in range(batch_size):
-                    stored_event = StoredEvent(
+                    stored_event = StreamEvent(
                         stream_id=str(uuid4()),
                         stream_position=self.INITIAL_VERSION,
                         topic="topic1",

@@ -28,7 +28,7 @@ from eventsourcing.persistence.streams import (
     AbstractProcessRecorder,
     ListenNotifyApplicationRecorderSubscription,
     Notification,
-    StoredEvent,
+    StreamEvent,
     StreamsInfrastructureFactory,
 )
 from eventsourcing.utils import resolve_topic, reversed_keys
@@ -49,25 +49,25 @@ class POPOAggregateRecorder(POPORecorder, AbstractAggregateRecorder):
 
     def __init__(self) -> None:
         super().__init__()
-        self._stored_events: list[StoredEvent] = []
+        self._stored_events: list[StreamEvent] = []
         self._stored_events_index: dict[str, dict[int, int]] = defaultdict(dict)
 
     @override
     def insert_events(
-        self, stored_events: Sequence[StoredEvent], **kwargs: Any
+        self, stored_events: Sequence[StreamEvent], **kwargs: Any
     ) -> int | None:
         self._insert_events(stored_events, **kwargs)
         return None
 
     def _insert_events(
-        self, stored_events: Sequence[StoredEvent], **kwargs: Any
+        self, stored_events: Sequence[StreamEvent], **kwargs: Any
     ) -> int | None:
         with self._database_lock:
             self._assert_uniqueness(stored_events, **kwargs)
             return self._update_table(stored_events, **kwargs)
 
     def _assert_uniqueness(
-        self, stored_events: Sequence[StoredEvent], **_: Any
+        self, stored_events: Sequence[StreamEvent], **_: Any
     ) -> None:
         new = set()
         for s in stored_events:
@@ -82,7 +82,7 @@ class POPOAggregateRecorder(POPORecorder, AbstractAggregateRecorder):
             raise IntegrityError(msg)
 
     def _update_table(
-        self, stored_events: Sequence[StoredEvent], **_: Any
+        self, stored_events: Sequence[StreamEvent], **_: Any
     ) -> int | None:
         notification_id: int | None = None
         for s in stored_events:
@@ -102,7 +102,7 @@ class POPOAggregateRecorder(POPORecorder, AbstractAggregateRecorder):
         lte: int | None = None,
         desc: bool = False,
         limit: int | None = None,
-    ) -> Sequence[StoredEvent]:
+    ) -> Sequence[StreamEvent]:
         with self._database_lock:
             results = []
 
@@ -132,7 +132,7 @@ class POPOApplicationRecorder(POPOAggregateRecorder, AbstractApplicationRecorder
 
     @override
     def insert_events(
-        self, stored_events: Sequence[StoredEvent], **kwargs: Any
+        self, stored_events: Sequence[StreamEvent], **kwargs: Any
     ) -> int | None:
         notification_id = self._insert_events(stored_events, **kwargs)
         self._notify_listeners()
@@ -240,9 +240,9 @@ class POPOTrackingRecorder(POPORecorder, AbstractTrackingRecorder):
 
     def _assert_tracking_uniqueness(self, tracking: TrackingInfo) -> None:
         max_tracking_id = self._max_tracking_ids[tracking.context_name]
-        if max_tracking_id is not None and max_tracking_id >= tracking.notification_id:
+        if max_tracking_id is not None and max_tracking_id >= tracking.position:
             msg = (
-                f"Tracking notification ID {tracking.notification_id} "
+                f"Tracking notification ID {tracking.position} "
                 f"not greater than current max tracking ID {max_tracking_id}"
             )
             raise IntegrityError(msg)
@@ -254,7 +254,7 @@ class POPOTrackingRecorder(POPORecorder, AbstractTrackingRecorder):
             self._insert_tracking(tracking)
 
     def _insert_tracking(self, tracking: TrackingInfo) -> None:
-        self._max_tracking_ids[tracking.context_name] = tracking.notification_id
+        self._max_tracking_ids[tracking.context_name] = tracking.position
 
     @override
     def max_tracking_id(self, context_name: str) -> int | None:
@@ -272,7 +272,7 @@ class POPOProcessRecorder(
 
     @override
     def _assert_uniqueness(
-        self, stored_events: Sequence[StoredEvent], **kwargs: Any
+        self, stored_events: Sequence[StreamEvent], **kwargs: Any
     ) -> None:
         super()._assert_uniqueness(stored_events, **kwargs)
         t: TrackingInfo | None = kwargs.get("tracking")
@@ -281,7 +281,7 @@ class POPOProcessRecorder(
 
     @override
     def _update_table(
-        self, stored_events: Sequence[StoredEvent], **kwargs: Any
+        self, stored_events: Sequence[StreamEvent], **kwargs: Any
     ) -> int | None:
         notification_ids = super()._update_table(stored_events, **kwargs)
         t: TrackingInfo | None = kwargs.get("tracking")

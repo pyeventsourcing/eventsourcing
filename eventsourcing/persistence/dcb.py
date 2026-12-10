@@ -70,7 +70,10 @@ class DcbAppendCondition:
 
 @dataclass(kw_only=True, frozen=True)
 class DcbEvent:
-    """Serialised domain event appended or read from a :class:`AbstractDcbRecorder`."""
+    """
+    Serialised `Decision <eventsourcing.domain.AbstractDecision>`
+    appended or read from a `AbstractDcbRecorder`.
+    """
 
     type: str
     """Event type name used for filtering and deserialisation."""

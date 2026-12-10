@@ -39,8 +39,8 @@ from eventsourcing.persistence.streams import (
     AbstractApplicationRecorder,
     AbstractProcessRecorder,
     Notification,
-    StoredEvent,
     StreamedDecisionMapper,
+    StreamEvent,
     StreamsInfrastructureFactory,
 )
 from eventsourcing.timestamp import datetime_now_with_tzinfo
@@ -59,14 +59,14 @@ class RecorderTestCase(TestCase, ABC):
 
     def assert_events_eq(
         self,
-        events1: Sequence[StoredEvent],
-        events2: Sequence[StoredEvent],
+        events1: Sequence[StreamEvent],
+        events2: Sequence[StreamEvent],
     ) -> None:
         self.assertEqual(len(events1), len(events2))
         for i in range(len(events1)):
             self.assert_event_eq(events1[i], events2[i])
 
-    def assert_event_eq(self, event1: StoredEvent, event2: StoredEvent) -> None:
+    def assert_event_eq(self, event1: StreamEvent, event2: StreamEvent) -> None:
         self.assertEqual(event1.stream_id, event2.stream_id)
         self.assertEqual(event1.stream_position, event2.stream_position)
         self.assertEqual(event1.topic, event2.topic)
@@ -97,7 +97,7 @@ class AggregateRecorderTestCase(RecorderTestCase, ABC):
         )
 
         # Write a stored event.
-        event1 = StoredEvent(
+        event1 = StreamEvent(
             stream_id=stream_id1,
             stream_position=self.INITIAL_VERSION,
             topic="topic1",
@@ -120,7 +120,7 @@ class AggregateRecorderTestCase(RecorderTestCase, ABC):
                 recorder.insert_events([event1])
 
         # Check writing of events is atomic.
-        event2 = StoredEvent(
+        event2 = StreamEvent(
             stream_id=stream_id1,
             stream_position=self.INITIAL_VERSION + 1,
             topic="topic2",
@@ -138,7 +138,7 @@ class AggregateRecorderTestCase(RecorderTestCase, ABC):
         self.assert_events_eq(recorder.select_events(stream_id1), [event1])
 
         # Check can write two events together.
-        event3 = StoredEvent(
+        event3 = StreamEvent(
             stream_id=stream_id1,
             stream_position=self.INITIAL_VERSION + 2,
             topic="topic3",
@@ -182,7 +182,7 @@ class AggregateRecorderTestCase(RecorderTestCase, ABC):
         self.assertEqual(recorder.select_events(stream_id2), [])
 
         # Write a stored event in a different sequence.
-        event4 = StoredEvent(
+        event4 = StreamEvent(
             stream_id=stream_id2,
             stream_position=0,
             topic="topic4",
@@ -198,7 +198,7 @@ class AggregateRecorderTestCase(RecorderTestCase, ABC):
         def insert() -> None:
             stream_id = self.new_stream_id()
 
-            event = StoredEvent(
+            event = StreamEvent(
                 stream_id=stream_id,
                 stream_position=self.INITIAL_VERSION,
                 topic="topic1",
@@ -255,7 +255,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
         stream_id1 = self.new_stream_id()
         stream_id2 = self.new_stream_id()
 
-        stored_event1 = StoredEvent(
+        stored_event1 = StreamEvent(
             stream_id=stream_id1,
             stream_position=self.INITIAL_VERSION,
             topic="topic1",
@@ -263,7 +263,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
             event_id=uuid4(),
             metadata={"correlation_id": str(uuid4())},
         )
-        stored_event2 = StoredEvent(
+        stored_event2 = StreamEvent(
             stream_id=stream_id1,
             stream_position=self.INITIAL_VERSION + 1,
             topic="topic2",
@@ -276,7 +276,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
         self.assertEqual(notification_id, start + 2)
 
         # Store a third event.
-        stored_event3 = StoredEvent(
+        stored_event3 = StreamEvent(
             stream_id=stream_id2,
             stream_position=self.INITIAL_VERSION,
             topic="topic3",
@@ -437,7 +437,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
         def insert() -> None:
             stream_id = self.new_stream_id()
 
-            event = StoredEvent(
+            event = StreamEvent(
                 stream_id=stream_id,
                 stream_position=self.INITIAL_VERSION,
                 topic="topic1",
@@ -489,7 +489,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
 
             stream_id = self.new_stream_id()
             events = [
-                StoredEvent(
+                StreamEvent(
                     stream_id=stream_id,
                     stream_position=i,
                     topic="topic",
@@ -578,7 +578,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
         def insert_events() -> None:
             stream_id = self.new_stream_id()
             events = [
-                StoredEvent(
+                StreamEvent(
                     stream_id=stream_id,
                     stream_position=i,
                     topic="topic",
@@ -630,13 +630,13 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
         stream_id1 = self.new_stream_id()
         stream_id2 = self.new_stream_id()
 
-        event1 = StoredEvent(
+        event1 = StreamEvent(
             stream_id=stream_id1,
             stream_position=self.INITIAL_VERSION,
             topic="topic1",
             state=b"state1",
         )
-        event2 = StoredEvent(
+        event2 = StreamEvent(
             stream_id=stream_id1,
             stream_position=self.INITIAL_VERSION + 1,
             topic="topic2",
@@ -684,7 +684,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
                 self.assertEqual(2 + initial_position, notifications[1].id)
 
             # Store a third event.
-            event3 = StoredEvent(
+            event3 = StreamEvent(
                 stream_id=stream_id2,
                 stream_position=self.INITIAL_VERSION,
                 topic="topic3",
@@ -829,7 +829,7 @@ class TrackingRecorderTestCase(TestCase, ABC):
         with self.assertRaises(TimeoutError):
             tracking_recorder.wait("upstream1", 21, timeout=0.1)
 
-        tracking1 = TrackingInfo(notification_id=21, context_name="upstream1")
+        tracking1 = TrackingInfo(position=21, context_name="upstream1")
         tracking_recorder.insert_tracking(tracking=tracking1)
         tracking_recorder.wait("upstream1", None)
         tracking_recorder.wait("upstream1", 10)
@@ -858,25 +858,25 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
         stream_id1 = self.new_stream_id()
         stream_id2 = self.new_stream_id()
 
-        event1 = StoredEvent(
+        event1 = StreamEvent(
             stream_id=stream_id1,
             stream_position=1,
             topic="topic1",
             state=b"state1",
         )
-        event2 = StoredEvent(
+        event2 = StreamEvent(
             stream_id=stream_id1,
             stream_position=2,
             topic="topic2",
             state=b"state2",
         )
-        event3 = StoredEvent(
+        event3 = StreamEvent(
             stream_id=stream_id2,
             stream_position=1,
             topic="topic3",
             state=b"state3",
         )
-        event4 = StoredEvent(
+        event4 = StreamEvent(
             stream_id=stream_id2,
             stream_position=2,
             topic="topic4",
@@ -884,11 +884,11 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
         )
         tracking1 = TrackingInfo(
             context_name="upstream_app",
-            notification_id=1,
+            position=1,
         )
         tracking2 = TrackingInfo(
             context_name="upstream_app",
-            notification_id=2,
+            position=2,
         )
 
         # Insert two events with tracking info.
@@ -961,11 +961,11 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
 
         tracking1 = TrackingInfo(
             context_name="upstream_app",
-            notification_id=1,
+            position=1,
         )
         tracking3 = TrackingInfo(
             context_name="upstream_app",
-            notification_id=3,
+            position=3,
         )
 
         recorder.insert_events(
@@ -994,11 +994,11 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
 
         tracking1 = TrackingInfo(
             context_name="upstream_app",
-            notification_id=1,
+            position=1,
         )
         tracking2 = TrackingInfo(
             context_name="upstream_app",
-            notification_id=2,
+            position=2,
         )
 
         # Insert tracking info.
@@ -1037,7 +1037,7 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
         def insert_events() -> None:
             stream_id = self.new_stream_id()
 
-            event = StoredEvent(
+            event = StreamEvent(
                 stream_id=stream_id,
                 stream_position=0,
                 topic="topic1",
@@ -1045,7 +1045,7 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
             )
             tracking1 = TrackingInfo(
                 context_name="upstream_app",
-                notification_id=next(notification_ids),
+                position=next(notification_ids),
             )
 
             recorder.insert_events(
@@ -1081,7 +1081,7 @@ class NonInterleavingNotificationIDsBaseCase(RecorderTestCase, ABC):
 
         errors = []
 
-        def insert_stack(stack: Sequence[StoredEvent]) -> None:
+        def insert_stack(stack: Sequence[StreamEvent]) -> None:
             try:
                 race_started.wait()
                 recorder.insert_events(stack)
@@ -1127,9 +1127,9 @@ class NonInterleavingNotificationIDsBaseCase(RecorderTestCase, ABC):
         else:
             self.assertGreater(min_id_for_sequence2, max_id_for_sequence1)
 
-    def create_stack(self, stream_id: str) -> Sequence[StoredEvent]:
+    def create_stack(self, stream_id: str) -> Sequence[StreamEvent]:
         return [
-            StoredEvent(
+            StreamEvent(
                 stream_id=stream_id,
                 stream_position=i,
                 topic="non-interleaving-test-event",

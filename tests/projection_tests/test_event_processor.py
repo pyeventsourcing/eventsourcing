@@ -15,7 +15,7 @@ from eventsourcing.persistence.common import AbstractTrackingRecorder
 from eventsourcing.persistence.streams import StreamedDecisionMapper
 from eventsourcing.projection import (
     EventProcessor,
-    TrackingReadModelPolicy,
+    TrackingRecorderPolicy,
 )
 from eventsourcing.tests.projection import (
     SpannerThrown,
@@ -270,10 +270,14 @@ class TestEventProcessor(TestCase):
     def test_warning_error_not_assigned_to_deleted_runner(self) -> None:
 
         # Construct an event processor.
+        processor_name = "processor-1"
         p = BrokenReadModelPolicy.construct(
             read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
-        ).process(AggregatesApplication(env=self.env))
+        ).process(
+            upstream=AggregatesApplication(env=self.env),
+            processor_name=processor_name,
+        )
 
         # Write an event.
         p.upstream.save(StudentAggregate(student_id=str(uuid4())))
@@ -308,6 +312,7 @@ class TestEventProcessor(TestCase):
             EventProcessor[
                 AggregatesApplication, AbstractTrackingRecorder
             ]._event_processing_loop(
+                processor_name,
                 subscription,
                 policy,
                 has_error,
@@ -372,14 +377,14 @@ class BrokenPolicyError(Exception):
 
 
 # Define a policy that raises an exception.
-class BrokenReadModelPolicy(TrackingReadModelPolicy[Any, AbstractTrackingRecorder]):
+class BrokenReadModelPolicy(TrackingRecorderPolicy[Any, AbstractTrackingRecorder]):
     @override
     def process_event(self, envelope: Any, tracking: TrackingInfo) -> None:
         raise BrokenPolicyError
 
 
 # Define a policy that stalls.
-class VerySlowReadModelPolicy(TrackingReadModelPolicy[Any, AbstractTrackingRecorder]):
+class VerySlowReadModelPolicy(TrackingRecorderPolicy[Any, AbstractTrackingRecorder]):
     @override
     def process_event(self, envelope: Any, tracking: TrackingInfo) -> None:
         sleep(2)

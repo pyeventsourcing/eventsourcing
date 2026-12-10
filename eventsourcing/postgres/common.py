@@ -505,7 +505,7 @@ class PostgresTrackingRecorder(PostgresRecorder, AbstractTrackingRecorder):
             query=self.insert_tracking_statement,
             params={
                 "context_name": tracking.context_name,
-                "notification_id": tracking.notification_id,
+                "notification_id": tracking.position,
             },
             prepare=True,
         )
@@ -514,7 +514,7 @@ class PostgresTrackingRecorder(PostgresRecorder, AbstractTrackingRecorder):
             if fetchone is None:
                 msg = (
                     "Failed to record tracking for "
-                    f"{tracking.context_name} {tracking.notification_id}"
+                    f"{tracking.context_name} {tracking.position}"
                 )
                 raise IntegrityError(msg)
 
@@ -566,9 +566,7 @@ class BasePostgresFactory(BaseInfrastructureFactory):
     POSTGRES_LOCK_TIMEOUT = "POSTGRES_LOCK_TIMEOUT"
     POSTGRES_POOL_SIZE = "POSTGRES_POOL_SIZE"
     POSTGRES_MAX_OVERFLOW = "POSTGRES_MAX_OVERFLOW"
-    POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT = (
-        "POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT"
-    )
+    POSTGRES_IDLE_TX_TIMEOUT = "POSTGRES_IDLE_TX_TIMEOUT"
     POSTGRES_SCHEMA = "POSTGRES_SCHEMA"
     POSTGRES_SINGLE_ROW_TRACKING = "SINGLE_ROW_TRACKING"
     POSTGRES_ENABLE_DB_FUNCTIONS = "POSTGRES_ENABLE_DB_FUNCTIONS"
@@ -639,7 +637,7 @@ class BasePostgresFactory(BaseInfrastructureFactory):
                 raise OSError(msg) from None
 
         idle_in_transaction_session_timeout_str = (
-            self.env.get(self.POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT) or "5"
+            self.env.get(self.POSTGRES_IDLE_TX_TIMEOUT) or "5"
         )
 
         try:
@@ -649,7 +647,7 @@ class BasePostgresFactory(BaseInfrastructureFactory):
         except ValueError:
             msg = (
                 "Postgres environment value for key "
-                f"'{self.POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT}' is invalid. "
+                f"'{self.POSTGRES_IDLE_TX_TIMEOUT}' is invalid. "
                 "If set, an integer or empty string is expected: "
                 f"'{idle_in_transaction_session_timeout_str}'"
             )

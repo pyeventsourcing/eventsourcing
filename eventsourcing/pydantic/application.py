@@ -26,15 +26,15 @@ class AggregatesApplication(
     """
 
 
-class AggregatesReadModelPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
-    eventsourcing.projection.AggregatesReadModelPolicy[
+class DownstreamAggregatesPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
+    eventsourcing.projection.GenericDownstreamAggregatesPolicy[
         TUpstreamEnvelope,
         Decision,
         AggregatesApplication,
     ],
 ):
     """
-    Pydantic-backed read-model policy for stream-based upstream events.
+    Pydantic-backed event-processing policy for downstream aggregates.
     """
 
     application_class = AggregatesApplication
@@ -48,13 +48,13 @@ class DcbApplication(
     """
 
 
-class DcbReadModelPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
-    eventsourcing.projection.DcbReadModelPolicy[
+class DownstreamDcbPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
+    eventsourcing.projection.GenericDownstreamDcbPolicy[
         TUpstreamEnvelope, Decision, DcbApplication
     ]
 ):
     """
-    Pydantic-backed read-model policy for DCB upstream events.
+    Pydantic-backed event-processing policy for downstream DCB applications.
     """
 
     application_class = DcbApplication

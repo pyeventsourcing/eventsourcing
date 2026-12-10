@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from psycopg import Cursor
     from psycopg.rows import DictRow
 
-    from eventsourcing.persistence.streams import StoredEvent
+    from eventsourcing.persistence.streams import StreamEvent
 
 
 class PostgresFtsRecorder(
@@ -141,7 +141,7 @@ class PostgresFtsApplicationRecorder(PostgresFtsRecorder, PostgresProcessRecorde
     def _insert_events(
         self,
         curs: Cursor[DictRow],
-        stored_events: Sequence[StoredEvent],
+        stored_events: Sequence[StreamEvent],
         *,
         insert_pages: Sequence[PageInfo] = (),
         update_pages: Sequence[PageInfo] = (),

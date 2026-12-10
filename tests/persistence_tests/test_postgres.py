@@ -35,8 +35,8 @@ from eventsourcing.persistence.streams import (
     AbstractAggregateRecorder,
     AbstractApplicationRecorder,
     AbstractProcessRecorder,
-    StoredEvent,
     StreamedDecisionMapper,
+    StreamEvent,
 )
 from eventsourcing.postgres import (
     PostgresDatastore,
@@ -466,7 +466,7 @@ class TestPostgresAggregateRecorder(SetupPostgresDatastore, AggregateRecorderTes
         self.assertFalse(self.datastore.pool._pool[0].closed)
 
         # Write a stored event.
-        stored_event1 = StoredEvent(
+        stored_event1 = StreamEvent(
             stream_id=str(uuid4()),
             stream_position=0,
             topic="topic1",
@@ -570,7 +570,7 @@ class TestPostgresAggregateRecorderErrors(SetupPostgresDatastore, TestCase):
 
         # Write a stored event without creating the table.
         # This should firstly fail because the composite type isn't registered.
-        stored_event1 = StoredEvent(
+        stored_event1 = StreamEvent(
             stream_id=str(uuid4()),
             stream_position=0,
             topic="topic1",
@@ -610,7 +610,7 @@ class TestPostgresAggregateRecorderErrors(SetupPostgresDatastore, TestCase):
 
         # Write a stored event with broken statement.
         recorder.insert_events_statement = SQL("BLAH").format()
-        stored_event1 = StoredEvent(
+        stored_event1 = StreamEvent(
             stream_id=str(uuid4()),
             stream_position=0,
             topic="topic1",
@@ -731,7 +731,7 @@ class TestPostgresApplicationRecorder(
             for _ in range(num_batches):
                 events = []
                 for _ in range(batch_size):
-                    stored_event = StoredEvent(
+                    stored_event = StreamEvent(
                         stream_id=self.new_stream_id(),
                         stream_position=self.INITIAL_VERSION,
                         topic="topic1",
@@ -810,7 +810,7 @@ class TestPostgresApplicationRecorder(
             for _ in range(num_batches):
                 events = []
                 for _ in range(batch_size):
-                    stored_event = StoredEvent(
+                    stored_event = StreamEvent(
                         stream_id=self.new_stream_id(),
                         stream_position=self.INITIAL_VERSION,
                         topic="topic1",
@@ -901,7 +901,7 @@ class TestPostgresApplicationRecorder(
 
         # Write a stored event.
         stream_id = self.new_stream_id()
-        stored_event1 = StoredEvent(
+        stored_event1 = StreamEvent(
             stream_id=stream_id,
             stream_position=0,
             topic="topic1",
@@ -936,7 +936,7 @@ class TestPostgresApplicationRecorder(
 
         # Write a stored event.
         stream_id = self.new_stream_id()
-        stored_event1 = StoredEvent(
+        stored_event1 = StreamEvent(
             stream_id=stream_id,
             stream_position=0,
             topic="topic1",
@@ -961,13 +961,13 @@ class TestPostgresApplicationRecorder(
         self.datastore.pool.resize(2, 2)
         recorder = self.create_recorder()
 
-        stored_event1 = StoredEvent(
+        stored_event1 = StreamEvent(
             stream_id=str(uuid4()),
             stream_position=1,
             topic="topic1",
             state=b"state1",
         )
-        stored_event2 = StoredEvent(
+        stored_event2 = StreamEvent(
             stream_id=str(uuid4()),
             stream_position=1,
             topic="topic1",
@@ -1065,9 +1065,9 @@ class TestPostgresApplicationRecorderErrors(SetupPostgresDatastore, TestCase):
         )
         recorder.create_table()
 
-        def make_events() -> Sequence[StoredEvent]:
+        def make_events() -> Sequence[StreamEvent]:
             return [
-                StoredEvent(
+                StreamEvent(
                     stream_id=str(uuid4()),
                     stream_position=1,
                     state=b"",
@@ -1269,7 +1269,7 @@ class TestPostgresProcessRecorder(SetupPostgresDatastore, ProcessRecorderTestCas
 
         # Write a tracking record.
         stream_id = str(uuid4())
-        stored_event1 = StoredEvent(
+        stored_event1 = StreamEvent(
             stream_id=stream_id,
             stream_position=0,
             topic="topic1",
@@ -1482,24 +1482,17 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactoryStreams])
         self.assertEqual(factory.datastore.lock_timeout, 1)
 
     def test_idle_in_transaction_session_timeout_is_5_by_default(self) -> None:
-        self.assertTrue(
-            PostgresFactoryStreams.POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT
-            not in self.env
-        )
+        self.assertTrue(PostgresFactoryStreams.POSTGRES_IDLE_TX_TIMEOUT not in self.env)
         factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.idle_in_transaction_session_timeout, 5)
         factory.close()
 
-        self.env[
-            PostgresFactoryStreams.POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT
-        ] = ""
+        self.env[PostgresFactoryStreams.POSTGRES_IDLE_TX_TIMEOUT] = ""
         factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.idle_in_transaction_session_timeout, 5)
 
     def test_idle_in_transaction_session_timeout_is_set(self) -> None:
-        self.env[
-            PostgresFactoryStreams.POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT
-        ] = "10"
+        self.env[PostgresFactoryStreams.POSTGRES_IDLE_TX_TIMEOUT] = "10"
         factory = PostgresFactoryStreams(self.env)
         self.assertEqual(factory.datastore.idle_in_transaction_session_timeout, 10)
 
@@ -1594,15 +1587,13 @@ class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactoryStreams])
     def test_environment_error_raised_when_idle_in_transaction_session_timeout_not_int(
         self,
     ) -> None:
-        self.env[
-            PostgresFactoryStreams.POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT
-        ] = "abc"
+        self.env[PostgresFactoryStreams.POSTGRES_IDLE_TX_TIMEOUT] = "abc"
         with self.assertRaises(EnvironmentError) as cm:
             PostgresFactoryStreams(self.env)
         self.assertEqual(
             cm.exception.args[0],
             "Postgres environment value for key "
-            "'POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT' "
+            "'POSTGRES_IDLE_TX_TIMEOUT' "
             "is invalid. If set, an integer or empty string is expected: 'abc'",
         )
 

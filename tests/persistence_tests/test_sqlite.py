@@ -29,8 +29,8 @@ from eventsourcing.persistence.streams import (
     AbstractAggregateRecorder,
     AbstractApplicationRecorder,
     AbstractProcessRecorder,
-    StoredEvent,
     StreamedDecisionMapper,
+    StreamEvent,
     StreamsInfrastructureFactory,
 )
 from eventsourcing.sqlite import (
@@ -279,7 +279,7 @@ class TestSQLiteApplicationRecorder(
 class TestSQLiteApplicationRecorderErrors(TestCase):
     def test_insert_raises_operational_error_if_table_not_created(self) -> None:
         recorder = SQLiteApplicationRecorder(SQLiteDatastore(":memory:"))
-        stored_event1 = StoredEvent(
+        stored_event1 = StreamEvent(
             stream_id=str(uuid4()),
             stream_position=1,
             topic="topic1",
@@ -420,7 +420,7 @@ class TestSQLiteProcessRecorder(ProcessRecorderTestCase):
 class TestSQLiteProcessRecorderErrors(TestCase):
     def test_insert_raises_operational_error_if_table_not_created(self) -> None:
         recorder = SQLiteProcessRecorder(SQLiteDatastore(":memory:"))
-        stored_event1 = StoredEvent(
+        stored_event1 = StreamEvent(
             stream_id=str(uuid4()),
             stream_position=1,
             topic="topic1",

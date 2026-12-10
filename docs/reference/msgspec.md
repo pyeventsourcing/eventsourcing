@@ -19,7 +19,7 @@ The `eventsourcing.msgspec` module implements modeling with [msgspec](https://ms
 .. autoclass:: eventsourcing.msgspec.EnduringObject
 .. autoclass:: eventsourcing.msgspec.Group
 .. autoclass:: eventsourcing.msgspec.DcbApplication
-.. autoclass:: eventsourcing.msgspec.DcbReadModelPolicy
+.. autoclass:: eventsourcing.msgspec.DownstreamDcbPolicy
 ```
 
 ## Aggregates
@@ -30,5 +30,5 @@ The `eventsourcing.msgspec` module implements modeling with [msgspec](https://ms
 .. autoclass:: eventsourcing.msgspec.MutableAggregateSnapshot
 .. autoclass:: eventsourcing.msgspec.Aggregate
 .. autoclass:: eventsourcing.msgspec.AggregatesApplication
-.. autoclass:: eventsourcing.msgspec.AggregatesReadModelPolicy
+.. autoclass:: eventsourcing.msgspec.DownstreamAggregatesPolicy
 ```

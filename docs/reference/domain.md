@@ -11,48 +11,35 @@ Core abstractions for decisions, event envelopes, consistency boundaries, slices
 ## Envelopes and decisions
 
 ```{eval-rst}
-.. autoclass:: eventsourcing.domain.GenericEnvelope
-
-.. autoclass:: eventsourcing.domain.Tagged
-
-.. autoclass:: eventsourcing.domain.Streamed
-
 .. autoclass:: eventsourcing.domain.AbstractDecision
+.. autoclass:: eventsourcing.domain.GenericEnvelope
+.. autoclass:: eventsourcing.Tagged
+.. autoclass:: eventsourcing.Streamed
+.. autoclass:: eventsourcing.decorator.SupportsEventDecorator
 ```
-
 
 ## Decorators
 
 ```{eval-rst}
-.. autoclass:: eventsourcing.decorator.SupportsEventDecorator
-
-.. autofunction:: eventsourcing.decorator.event
+.. autofunction:: eventsourcing.event
+.. autofunction:: eventsourcing.projector
 ```
 
 ## Generic DCB perspectives
 
 ```{eval-rst}
+.. autoclass:: eventsourcing.Selector
 .. autoclass:: eventsourcing.domain.GenericPerspective
-
 .. autoclass:: eventsourcing.domain.GenericEnduringObject
-
 .. autoclass:: eventsourcing.domain.GenericGroup
-
 .. autoclass:: eventsourcing.domain.GenericCommandSlice
-
 .. autoclass:: eventsourcing.domain.GenericQuerySlice
-
-.. autoclass:: eventsourcing.domain.Selector
 ```
 
 ## Generic stream-based aggregates
 
 ```{eval-rst}
 .. autoclass:: eventsourcing.domain.GenericAggregate
-
 .. autoclass:: eventsourcing.domain.EventSourcedLog
-
-.. autofunction:: eventsourcing.domain.projector
-
 .. autofunction:: eventsourcing.domain.evolve_aggregate
 ```

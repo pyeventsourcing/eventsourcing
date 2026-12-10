@@ -7,7 +7,7 @@ import pytest
 
 from eventsourcing.common import Environment
 from eventsourcing.decorator import event, triggers
-from eventsourcing.persistence.streams import StoredEvent, StreamsInfrastructureFactory
+from eventsourcing.persistence.streams import StreamEvent, StreamsInfrastructureFactory
 from eventsourcing.postgres.streams import PostgresApplicationRecorder
 from eventsourcing.pydantic import Aggregate, AggregatesApplication
 from eventsourcing.tests.postgres_utils import drop_tables
@@ -68,7 +68,7 @@ def test_stored_event(num_events: int, benchmark: BenchmarkFixture) -> None:
 
     def func() -> None:
         _ = [
-            StoredEvent(
+            StreamEvent(
                 stream_id=stream_id,
                 stream_position=i + 1,
                 topic="topic1",
@@ -102,7 +102,7 @@ def test_recorder_insert_events_1(
     def setup() -> Any:
         stream_id = "test-" + str(uuid4())
         events = [
-            StoredEvent(
+            StreamEvent(
                 stream_id=stream_id,
                 stream_position=i + 1,
                 topic="topic1",
@@ -112,7 +112,7 @@ def test_recorder_insert_events_1(
         ]
         return (events,), dict[Any, Any]()
 
-    def func(events: Sequence[StoredEvent]) -> None:
+    def func(events: Sequence[StreamEvent]) -> None:
         recorder.insert_events(events)
 
     try:
@@ -138,7 +138,7 @@ def test_recorder_insert_events_2(
         stream_id = "test-" + str(uuid4())
 
         events = [
-            StoredEvent(
+            StreamEvent(
                 stream_id=stream_id,
                 stream_position=i + 1,
                 topic="topic1",
@@ -148,7 +148,7 @@ def test_recorder_insert_events_2(
         ]
         return (events,), dict[Any, Any]()
 
-    def func(events: Sequence[StoredEvent]) -> None:
+    def func(events: Sequence[StreamEvent]) -> None:
         recorder.insert_events(events)
 
     try:
@@ -174,7 +174,7 @@ def test_recorder_insert_events_100(
         stream_id: str = "test-" + str(uuid4())
 
         events = [
-            StoredEvent(
+            StreamEvent(
                 stream_id=stream_id,
                 stream_position=i + 1,
                 topic="topic1",
@@ -184,7 +184,7 @@ def test_recorder_insert_events_100(
         ]
         return (events,), dict[Any, Any]()
 
-    def func(events: Sequence[StoredEvent]) -> None:
+    def func(events: Sequence[StreamEvent]) -> None:
         recorder.insert_events(events)
 
     try:
@@ -210,7 +210,7 @@ def test_recorder_select_events(
     stream_id = str(uuid4())
 
     events = [
-        StoredEvent(
+        StreamEvent(
             stream_id=stream_id,
             stream_position=i + 1,
             topic="topic1",
