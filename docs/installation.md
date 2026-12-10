@@ -52,7 +52,7 @@ pip install "eventsourcing[msgspec,umadb]"
 ## Verifying the installation
 
 ```bash
-python -c "import eventsourcing; print(eventsourcing.__version__)"
+python -c "from importlib.metadata import version; print(version('eventsourcing'))"
 ```
 
 ## Next steps
