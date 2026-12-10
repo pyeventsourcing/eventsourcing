@@ -100,7 +100,6 @@ Core decorators, envelopes, metadata helpers, testing helpers, and common except
 | `eventsourcing.system` |  *(not in v10)*|
 | `eventsourcing.projection.EventSourcedProjection` | `eventsourcing.pydantic.DownstreamAggregatesPolicy` / `eventsourcing.pydantic.DownstreamDcbPolicy` |
 | `eventsourcing.persistence.JSONTranscoder` | `eventsourcing.pydantic.Transcoder` |
-|  *(new in v10)* event-sourced read model|  |
 
 *(If you need v9's extensible JSON transcoder and custom `Transcoding` classes such as `UUIDAsHex`, `DecimalAsStr`, or `DatetimeAsISO`, they live in `eventsourcing.dataclasses.legacy` alongside `LegacyJSONTranscoder`.)*
 
