@@ -165,7 +165,7 @@ What changed:
 
 ### Stream-based applications
 
-Subclass `AggregatesApplication` from your chosen modeling module:
+Subclass `AggregatesApplication` from your chosen serialization flavour:
 
 ```python
 from eventsourcing.pydantic import AggregatesApplication
