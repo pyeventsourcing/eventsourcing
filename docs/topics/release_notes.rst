@@ -24,6 +24,12 @@ with previous major versions. However the underlying principles are the
 same, and so conversion of code and stored events is very possible.
 
 
+Version 9.5.10 (released 11 Dec 2026)
+-------------------------------------
+
+* Fixed ProjectionRunner to exit its view's factory when the runner exits.
+  This allows view database resources to be cleaned up on exit.
+
 Version 9.5.9 (released 6 Dec 2026)
 -----------------------------------
 
