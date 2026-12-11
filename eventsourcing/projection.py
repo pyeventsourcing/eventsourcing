@@ -460,11 +460,10 @@ class ProjectionRunner(
         object pair received from the subscription.
         """
         # Construct the materialised view using an infrastructure factory.
-        self.view = (
-            InfrastructureFactory[TTrackingRecorder]
-            .construct(env=self._construct_env(name=projection_class.name, env=env))
-            .tracking_recorder(view_class)
+        self._factory = InfrastructureFactory[TTrackingRecorder].construct(
+            env=self._construct_env(name=projection_class.name, env=env)
         )
+        self.view = self._factory.tracking_recorder(view_class)
 
         # Construct the projection using the materialised view.
         self.projection = projection_class(view=self.view)
@@ -476,6 +475,20 @@ class ProjectionRunner(
             topics=self.projection.topics,
             env=env,
         )
+
+    def __enter__(self) -> Self:
+        cm = super().__enter__()
+        self._factory.__enter__()
+        return cm
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        self._factory.__exit__(exc_type, exc_val, exc_tb)
+        return super().__exit__(exc_type, exc_val, exc_tb)
 
 
 class EventSourcedProjectionRunner(
