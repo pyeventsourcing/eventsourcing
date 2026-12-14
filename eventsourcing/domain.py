@@ -13,6 +13,7 @@ from typing import (
     ClassVar,
     Self,
     cast,
+    final,
     get_args,
     get_type_hints,
     override,
@@ -559,6 +560,19 @@ class GenericQuerySlice[TDecision](
     `eventsourcing.pydantic.QuerySlice`, `eventsourcing.msgspec.QuerySlice`,
     and `eventsourcing.dataclasses.QuerySlice`.
     """
+
+    @final
+    @override
+    def trigger_event[**P](
+        self,
+        decision_cls: Callable[P, TDecision],
+        tags: Sequence[str] = (),
+        /,
+        *args: P.args,
+        **kwargs: P.kwargs,
+    ) -> None:
+        msg = "Cannot trigger events on query slices"
+        raise ProgrammingError(msg)
 
 
 class GenericAggregate[

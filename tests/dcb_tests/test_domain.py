@@ -2,11 +2,15 @@ from collections.abc import Sequence
 from typing import override
 from unittest import TestCase
 
-from eventsourcing.dataclasses import Decision, EnduringObject
+from eventsourcing.dataclasses import (
+    CommandSlice,
+    Decision,
+    EnduringObject,
+    Group,
+    QuerySlice,
+)
 from eventsourcing.decorator import triggers
 from eventsourcing.domain import (
-    GenericCommandSlice,
-    GenericGroup,
     Selector,
     Tagged,
 )
@@ -146,7 +150,7 @@ class TestGroup(TestCase):
             def _(self, a: str) -> None:
                 self.a = a
 
-        class MyGroup(GenericGroup[Decision]):
+        class MyGroup(Group):
             def __init__(self, obj1: Obj1, obj2: Obj2) -> None:
                 self.obj1 = obj1
                 self.obj2 = obj2
@@ -190,7 +194,7 @@ class TestSlice(TestCase):
         class Updated(Decision):
             a: str
 
-        class Create(GenericCommandSlice[Decision]):
+        class Create(CommandSlice):
             def __init__(self, obj_id: str, a: str) -> None:
                 self.obj_id = obj_id
                 self.a = a
@@ -209,7 +213,7 @@ class TestSlice(TestCase):
                     a=self.a,
                 )
 
-        class Update(GenericCommandSlice[Decision]):
+        class Update(CommandSlice):
             def __init__(self, obj_id: str, a: str):
                 self.obj_id = obj_id
                 self.a = ""
@@ -237,13 +241,32 @@ class TestSlice(TestCase):
                     a=self.new_a,
                 )
 
+        class Read(QuerySlice):
+            def __init__(self, obj_id: str):
+                self.obj_id = obj_id
+                self.a = ""
+
+            @override
+            def consistency_boundary(
+                self,
+            ) -> Selector | Sequence[Selector]:
+                return Selector(types=[Created, Updated], tags=[self.obj_id])
+
+            @triggers(Created)
+            def _(self, a: str) -> None:
+                self.a = a
+
+            @triggers(Updated)
+            def _(self, a: str) -> None:
+                self.a = a
+
         obj_id = "obj1"
         create = Create(obj_id=obj_id, a="1")
         create.execute()
-        new = create.collect_triggered_events()
+        new1 = create.collect_triggered_events()
 
         update = Update(obj_id=obj_id, a="2")
-        for event in new:
+        for event in new1:
             event.mutate(update)
 
         self.assertEqual("1", update.a)
@@ -253,13 +276,31 @@ class TestSlice(TestCase):
         self.assertEqual("2", update.a)
         self.assertEqual("2", update.new_a)
 
-        new = update.collect_triggered_events()
+        new2 = update.collect_triggered_events()
 
-        for event in new:
+        for event in new2:
             event.mutate(update)
 
         self.assertEqual("2", update.a)
         self.assertEqual("2", update.new_a)
+
+        read = Read(obj_id=obj_id)
+        for event in new1:
+            event.mutate(read)
+        self.assertEqual("1", read.a)
+        for event in new2:
+            event.mutate(read)
+        self.assertEqual("2", read.a)
+
+        with self.assertRaises(ProgrammingError) as cm:
+            read.trigger_event(
+                Updated,
+                [read.obj_id],
+                a="3",
+            )
+
+        self.assertEqual("2", read.a)
+        self.assertEqual("Cannot trigger events on query slices", str(cm.exception))
 
 
 class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
@@ -284,7 +325,7 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
                 self.a = a
 
         # Define a slice that will just update "a".
-        class Update(GenericCommandSlice[Decision]):
+        class Update(CommandSlice):
             def __init__(self, my_object_id: str, a: str):
                 self.my_object_id = my_object_id
                 self.a = ""
@@ -341,7 +382,7 @@ class TestSlideBetweenEnduringObjectsAndSlices(TestCase):
         self.assertEqual("3", copy1.a)
 
         # Define a slice that creates an enduring object.
-        class Create(GenericCommandSlice[Decision]):
+        class Create(CommandSlice):
             def __init__(self, obj_id: str, a: str):
                 self.obj_id = obj_id
                 self.a = a

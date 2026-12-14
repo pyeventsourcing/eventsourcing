@@ -5,7 +5,7 @@ import threading
 import weakref
 from abc import ABC, abstractmethod
 from traceback import format_exc
-from typing import TYPE_CHECKING, Any, ClassVar, Self, final, override
+from typing import TYPE_CHECKING, Any, ClassVar, Self, final
 from warnings import warn
 
 from eventsourcing.application import (
@@ -644,7 +644,6 @@ class EventProcessor[
         if self._handled_thread_error:
             raise self._handled_thread_error
 
-    @override
     def close(self) -> None:
         """Stops the processor thread and runs the on_close cleanup callback."""
         try:
