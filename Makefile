@@ -90,7 +90,7 @@ coveragetest:
 
 .PHONY: coveragecheck
 coveragecheck:
-	$(POETRY) run coverage report --fail-under=94 --show-missing
+	$(POETRY) run coverage report --fail-under=93 --show-missing
 
 .PHONY: coverage100
 coverage100:

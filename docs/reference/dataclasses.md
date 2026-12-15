@@ -37,8 +37,6 @@ The `eventsourcing.dataclasses` module implements modeling with Python dataclass
 ## Legacy JSON transcoding
 
 ```{eval-rst}
-.. autoclass:: eventsourcing.dataclasses.legacy.LegacyJSONTranscoder
-
 .. autoclass:: eventsourcing.dataclasses.legacy.Transcoding
 
 .. autoclass:: eventsourcing.dataclasses.legacy.UUIDAsHex

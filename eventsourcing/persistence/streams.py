@@ -228,7 +228,7 @@ class StreamsInfrastructureFactory[TTrackingRecorder: AbstractTrackingRecorder](
         recorder: AbstractAggregateRecorder | None = None,
     ) -> StreamsEventStore[TDecision]:
         """Constructs an event store."""
-        return StreamsEventStore(
+        return StreamsEventStore[TDecision](
             mapper=mapper or self.mapper(),
             recorder=recorder or self.application_recorder(),
         )
@@ -419,7 +419,7 @@ class StreamedDecisionMapper[TDecision](
     AbstractMapper[Streamed[TDecision], TDecision, StreamEvent]
 ):
     """
-    Maps between `~eventsourcing.domain.Streamed` domain envelopes and
+    Maps between `~eventsourcing.domain.Streamed` envelopes and
     `StreamEvent` storage records.
     """
 

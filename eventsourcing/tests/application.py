@@ -13,7 +13,6 @@ from eventsourcing import dataclasses, msgspec, pydantic
 from eventsourcing.application import (
     GenericAggregatesApplication,
 )
-from eventsourcing.dataclasses.legacy import Transcoding
 from eventsourcing.decorator import triggers
 from eventsourcing.domain import GenericAggregate
 from eventsourcing.errors import (
@@ -29,7 +28,6 @@ from eventsourcing.tests.bank_account_with_dataclasses import BankAccountWithDat
 from eventsourcing.tests.bank_account_with_msgspec import BankAccountWithMsgspec
 from eventsourcing.tests.bank_account_with_pydantic import (
     BankAccountWithPydantic,
-    EmailAddress,
 )
 from eventsourcing.utils import EnvType, get_topic
 
@@ -124,19 +122,6 @@ class ExampleApplicationTestCase(TestCase):
         self.assertIsInstance(from_snapshot2, BankAccountWithPydantic)
         self.assertEqual(from_snapshot2.version, GenericAggregate.INITIAL_VERSION + 3)
         self.assertEqual(from_snapshot2.balance, Decimal("65.00"))
-
-
-class EmailAddressAsStr(Transcoding):
-    type = EmailAddress
-    name = "email_address_as_str"
-
-    @override
-    def encode(self, obj: EmailAddress) -> str:
-        return obj.address
-
-    @override
-    def decode(self, data: str) -> EmailAddress:
-        return EmailAddress(address=data)
 
 
 class BankAccountsWithPydantic(pydantic.AggregatesApplication):

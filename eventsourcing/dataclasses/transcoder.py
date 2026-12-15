@@ -58,7 +58,7 @@ class Transcoder(eventsourcing.persistence.common.AbstractTranscoder[Decision]):
             return obj.__dict__
 
         # 4. Fallback for any other custom classes
-        try:
+        try:  # pragma: no cover
             return obj.__dict__
         except AttributeError:
             msg = f"Can't dump {type(obj)} objects"

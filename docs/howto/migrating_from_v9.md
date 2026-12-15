@@ -31,7 +31,7 @@
 v10 changes how events sit on disk in two ways:
 
 1. **Database schemas:** PostgreSQL and SQLite event tables now have dedicated columns for `event_id` and `metadata`.
-2. **Event payloads:** Native transcoders for Pydantic, msgspec, and dataclasses produce cleaner JSON/MsgPack payloads than v9's custom `JSONTranscoder` wrapper format (though `LegacyJSONTranscoder` is still available in `eventsourcing.dataclasses.legacy`).
+2. **Event payloads:** Native transcoders for Pydantic, msgspec, and dataclasses produce cleaner JSON/MsgPack payloads than v9's custom `JSONTranscoder` wrapper format.
 
 Because Python cannot import v9 and v10 simultaneously in the same virtual environment—and because rewriting gives you clean native payloads—the recommended migration path is to migrate your v9 events into a new v10 event store, either by writing an event-processing component that
 continuously reads from your v9 events store and writes to your new v10 event store, or by using a two-step export/import process:
@@ -101,7 +101,6 @@ Core decorators, envelopes, metadata helpers, testing helpers, and common except
 | `eventsourcing.projection.EventSourcedProjection` | `eventsourcing.pydantic.DownstreamAggregatesPolicy` / `eventsourcing.pydantic.DownstreamDcbPolicy` |
 | `eventsourcing.persistence.JSONTranscoder` | `eventsourcing.pydantic.Transcoder` |
 
-*(If you need v9's extensible JSON transcoder and custom `Transcoding` classes such as `UUIDAsHex`, `DecimalAsStr`, or `DatetimeAsISO`, they live in `eventsourcing.dataclasses.legacy` alongside `LegacyJSONTranscoder`.)*
 
 ---
 

@@ -104,27 +104,14 @@ class ImmutableAggregateSnapshot(Decision):
 
 def coerce_value(expected_type: type[Any], value: Any) -> Any:  # noqa: PLR0911
     """Recursively coerces primitive/JSON types into their expected Python types."""
-    # 1. Handle None values safely
-    if value is None:
-        return None
+    # 1. Handle None and Any values safely
+    if value is None or expected_type is Any:
+        return value
 
-    origin = typing.get_origin(expected_type) or expected_type
-
-    # 2. Normalize bare `typing` aliases to built-ins
-    if origin is getattr(typing, "Tuple", None):
-        origin = tuple
-    if origin is getattr(typing, "List", None):
-        origin = list
-    if origin is getattr(typing, "Dict", None):
-        origin = dict
-    if origin is getattr(typing, "Set", None):
-        origin = set
-    if origin is getattr(typing, "FrozenSet", None):
-        origin = frozenset
-
+    origin: Any = typing.get_origin(expected_type) or expected_type
     args = typing.get_args(expected_type)
 
-    # 3. Handle Optional/Union types (e.g., int | None)
+    # 2. Handle Optional/Union types (e.g., int | None)
     if origin is typing.Union or getattr(origin, "__name__", "") == "UnionType":
         for arg_type in args:
             if arg_type is type(None):
@@ -135,36 +122,40 @@ def coerce_value(expected_type: type[Any], value: Any) -> Any:  # noqa: PLR0911
                 continue
         return value
 
-    # 4. Handle Collections (Lists, Sets, Tuples, Dicts)
-    if origin in (list, set, frozenset):
+    # 3. Handle Collections and collection subclasses (Lists, Sets, Tuples, Dicts)
+    if isinstance(origin, type) and issubclass(origin, (list, set, frozenset)):
         if not args:
             return origin(value)
         item_type = args[0]
         return origin(coerce_value(item_type, item) for item in value)
 
-    if origin is tuple:
+    if (
+        isinstance(origin, type)
+        and issubclass(origin, tuple)
+        and not hasattr(origin, "_fields")
+    ):
         if not args:
-            return tuple(value)
+            return origin(value)
         # Variable-length tuple: tuple[T, ...]
         if len(args) == 2 and args[1] is Ellipsis:
             item_type = args[0]
-            return tuple(coerce_value(item_type, item) for item in value)
+            return origin(coerce_value(item_type, item) for item in value)
         # Fixed-length tuple: tuple[T1, T2]
-        return tuple(
+        return origin(
             coerce_value(arg_type, item)
             for arg_type, item in zip(args, value, strict=False)
         )
 
-    if origin is dict:
-        if not args:
-            return dict(value)
+    if isinstance(origin, type) and issubclass(origin, dict):
+        if len(args) != 2:
+            return origin(value)
         key_type, val_type = args
-        return {
+        return origin({
             coerce_value(key_type, k): coerce_value(val_type, v)
             for k, v in value.items()
-        }
+        })
 
-    # 5. If it already matches the exact type, return as-is
+    # 4. If it already matches the exact type, return as-is
     try:
         if isinstance(value, expected_type):
             return value
@@ -173,17 +164,17 @@ def coerce_value(expected_type: type[Any], value: Any) -> Any:  # noqa: PLR0911
         # subscripted generic (e.g., Sequence[int])
         pass
 
-    # 6. Handle built-in types that require specific string parsing
-    if expected_type is UUID:
-        return UUID(value)
-    if expected_type is datetime:
-        return datetime.fromisoformat(value)
-    if expected_type is date:
-        return date.fromisoformat(value)
-    if expected_type is Decimal:
-        return Decimal(str(value))
+    # 5. Handle built-in types (and subclasses) that require specific string parsing
+    if isinstance(origin, type) and issubclass(origin, UUID):
+        return origin(str(value))
+    if isinstance(origin, type) and issubclass(origin, datetime):
+        return origin.fromisoformat(value)
+    if isinstance(origin, type) and issubclass(origin, date):
+        return origin.fromisoformat(value)
+    if isinstance(origin, type) and issubclass(origin, Decimal):
+        return origin(str(value))
 
-    # 7. Handle nested standard dataclasses recursively
+    # 6. Handle nested standard dataclasses recursively
     if dataclasses.is_dataclass(expected_type) and isinstance(value, dict):
         init_types = get_init_types(expected_type)
         coerced_kwargs = {}
@@ -194,7 +185,7 @@ def coerce_value(expected_type: type[Any], value: Any) -> Any:  # noqa: PLR0911
                 coerced_kwargs[k] = v
         return expected_type(**coerced_kwargs)
 
-    # 8. Fallback for custom objects or primitives
+    # 7. Fallback for custom objects or primitives
     if isinstance(value, dict):
         return expected_type(**value)
 

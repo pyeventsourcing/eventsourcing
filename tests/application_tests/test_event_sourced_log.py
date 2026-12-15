@@ -1,18 +1,13 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING
 from unittest import TestCase
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from eventsourcing.dataclasses import (
     AggregatesApplication,
     Decision,
-)
-from eventsourcing.dataclasses.legacy import (
-    DatetimeAsISO,
-    DecimalAsStr,
-    LegacyJSONTranscoder,
-    UUIDAsHex,
+    Transcoder,
 )
 from eventsourcing.decorator import triggers
 from eventsourcing.domain import EventSourcedLog, GenericAggregate
@@ -29,10 +24,7 @@ class TestEventSourcedLog(TestCase):
         class LoggedID(Decision):
             aggregate_id: str
 
-        transcoder = LegacyJSONTranscoder()
-        transcoder.register(UUIDAsHex())
-        transcoder.register(DecimalAsStr())
-        transcoder.register(DatetimeAsISO())
+        transcoder = Transcoder()
 
         event_recorder = POPOAggregateRecorder()
         event_store = StreamsEventStore[Decision](
@@ -117,16 +109,6 @@ class TestEventSourcedLog(TestCase):
                 self.save(aggregate, logged_id)
                 return aggregate.id
 
-            @override
-            def construct_transcoder(
-                self,
-            ) -> LegacyJSONTranscoder:
-                transcoder = LegacyJSONTranscoder()
-                transcoder.register(UUIDAsHex())
-                transcoder.register(DecimalAsStr())
-                transcoder.register(DatetimeAsISO())
-                return transcoder
-
         app = MyApplication()
 
         self.assertEqual(app.aggregate_log.get_last(), None)
@@ -145,10 +127,7 @@ class TestEventSourcedLog(TestCase):
         self.assertEqual(aggregate_ids, [aggregate1_id, aggregate2_id])
 
     def test_subclasses(self) -> None:
-        transcoder = LegacyJSONTranscoder()
-        transcoder.register(UUIDAsHex())
-        transcoder.register(DecimalAsStr())
-        transcoder.register(DatetimeAsISO())
+        transcoder = Transcoder()
 
         event_recorder = POPOAggregateRecorder()
         event_store = StreamsEventStore[Decision](
