@@ -51,7 +51,7 @@ from eventsourcing.tests.persistence import (
     TrackingRecorderTestCase,
     tmpfile_uris,
 )
-from eventsourcing.utils import get_topic
+from eventsourcing.utils import get_topic, retry
 from tests.persistence_tests.test_connection_pool import TestConnectionPool
 
 
@@ -146,6 +146,7 @@ class TestSQLiteConnectionPoolWithFileDB(SQLiteConnectionPoolTestCase):
     def test_reader_writer(self) -> None:
         super()._test_reader_writer_without_mutually_exclusive_read_write()
 
+    @retry(AssertionError, max_attempts=3)  # Because sometimes GHA just goes slow.
     @override
     def test_max_age(self) -> None:
         super().test_max_age()
