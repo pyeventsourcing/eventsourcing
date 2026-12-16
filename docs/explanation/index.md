@@ -6,5 +6,6 @@
 :caption: Contents
 
 modeling_styles
+subscriptions_and_event_processing
 ```
 
