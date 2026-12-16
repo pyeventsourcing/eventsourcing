@@ -7,7 +7,9 @@ from eventsourcing.application import ProcessingEvent
 from eventsourcing.decorator import triggers
 from eventsourcing.persistence.common import TrackingInfo
 from eventsourcing.pydantic import Aggregate, Decision
-from eventsourcing.tests.bank_account_with_pydantic import BankAccountWithPydantic
+from eventsourcing.tests.bank_account_aggregate_with_pydantic import (
+    BankAccountAggregateWithPydantic,
+)
 
 if TYPE_CHECKING:
     from eventsourcing.types import StreamedProtocol
@@ -18,7 +20,7 @@ def policy(
     processing_event: ProcessingEvent[Decision],
 ) -> None:
     match envelope.decision:
-        case BankAccountWithPydantic.Opened(
+        case BankAccountAggregateWithPydantic.Opened(
             email_address=email_address, full_name=full_name
         ):
             notification = EmailNotification(
@@ -32,7 +34,7 @@ def policy(
 class TestProcessingPolicy(TestCase):
     def test_policy(self) -> None:
         # Open an account.
-        account = BankAccountWithPydantic.open(
+        account = BankAccountAggregateWithPydantic.open(
             full_name="Alice",
             email_address="alice@example.com",
         )

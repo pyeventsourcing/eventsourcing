@@ -4,9 +4,9 @@ from collections.abc import Iterator
 from typing import override
 from unittest import TestCase
 
-from eventsourcing.tests.application import (
-    ApplicationTestCase,
-    ExampleApplicationTestCase,
+from eventsourcing.tests.aggregates_application import (
+    TestAggregatesApplication,
+    TestBankAccountAggregatesApplications,
 )
 from eventsourcing.tests.persistence import tmpfile_uris
 
@@ -46,7 +46,7 @@ class WithSQLiteInMemory(WithSQLite):
     uris = memory_uris()
 
 
-class TestApplicationWithSQLiteFile(WithSQLiteFile, ApplicationTestCase):
+class TestApplicationWithSQLiteFile(WithSQLiteFile, TestAggregatesApplication):
     def test_catchup_subscription(self) -> None:
         self.skipTest("SQLite recorder doesn't support subscriptions")
 
@@ -55,22 +55,24 @@ class TestApplicationWithSQLiteFile(WithSQLiteFile, ApplicationTestCase):
         super().test_application_with_cached_aggregates_and_fastforward()
 
 
-class TestApplicationWithSQLiteInMemory(WithSQLiteInMemory, ApplicationTestCase):
+class TestApplicationWithSQLiteInMemory(WithSQLiteInMemory, TestAggregatesApplication):
     def test_catchup_subscription(self) -> None:
         self.skipTest("SQLite recorder doesn't support subscriptions")
 
 
-class TestExampleApplicationWithSQLiteFile(WithSQLiteFile, ExampleApplicationTestCase):
-    pass
-
-
-class TestExampleApplicationWithSQLiteInMemory(
-    WithSQLiteInMemory, ExampleApplicationTestCase
+class TestBankAccountAggregatesWithSQLiteFile(
+    WithSQLiteFile, TestBankAccountAggregatesApplications
 ):
     pass
 
 
-del ApplicationTestCase
-del ExampleApplicationTestCase
+class TestBankAccountAggregatesWithSQLiteInMemory(
+    WithSQLiteInMemory, TestBankAccountAggregatesApplications
+):
+    pass
+
+
+del TestAggregatesApplication
+del TestBankAccountAggregatesApplications
 del WithSQLiteFile
 del WithSQLiteInMemory

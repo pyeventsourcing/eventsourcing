@@ -182,21 +182,23 @@ class TestAggregatesToReadModelWithPostgres(
         # Resume....
         # Construct separate instances of "write model" and "read model".
         with (
-            StudentAnalyticsReadModelPolicy.construct(
-                read_model_class=self.read_model_class,
-                env=self.env,
-            ).process(AggregatesApplication(env=self.env)),
             AggregatesApplication(env=self.env) as write_model,
             StreamsInfrastructureFactory[StudentAnalyticsReadModel].construct(
                 environment=Environment(
                     name=StudentAnalyticsReadModelPolicy.default_context_name,
                     env=self.env,
                 )
-            ) as factory,
+            ) as read_model_factory,
+            StudentAnalyticsReadModelPolicy.construct(
+                read_model_class=self.read_model_class,
+                env=self.env,
+            ) as policy,
+            self.assertRaises(CancelledByUserError),
+            policy.process(AggregatesApplication(env=self.env)),
         ):
 
             # Construct separate instance of "read model".
-            read_model = factory.tracking_recorder(self.read_model_class)
+            read_model = read_model_factory.tracking_recorder(self.read_model_class)
 
             # Write some events.
             aggregate = StudentAggregate(student_id=str(uuid4()))

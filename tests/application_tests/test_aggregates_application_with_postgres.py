@@ -2,9 +2,9 @@ import os
 from typing import override
 from unittest import TestCase
 
-from eventsourcing.tests.application import (
-    ApplicationTestCase,
-    ExampleApplicationTestCase,
+from eventsourcing.tests.aggregates_application import (
+    TestAggregatesApplication,
+    TestBankAccountAggregatesApplications,
 )
 from eventsourcing.tests.postgres_utils import drop_tables
 
@@ -47,38 +47,44 @@ class WithPostgres(TestCase):
         super().tearDown()
 
 
-class TestApplicationWithPostgres(WithPostgres, ApplicationTestCase):
+class TestApplicationWithPostgres(WithPostgres, TestAggregatesApplication):
     pass
 
 
-class TestApplicationWithPostgresEnableFunctions(WithPostgres, ApplicationTestCase):
+class TestApplicationWithPostgresEnableFunctions(
+    WithPostgres, TestAggregatesApplication
+):
     pass
 
 
 class TestApplicationWithPostgresSchemaEnableFunctions(
-    WithPostgres, ApplicationTestCase
+    WithPostgres, TestAggregatesApplication
 ):
     postgres_schema = "myschema"
     postgres_enable_db_functions = "y"
 
 
-class TestApplicationWithPostgresSchemaNoPublic(WithPostgres, ApplicationTestCase):
+class TestApplicationWithPostgresSchemaNoPublic(
+    WithPostgres, TestAggregatesApplication
+):
     postgres_dbname = "eventsourcing_nopublic"
     postgres_schema = "myschema"
 
 
 class TestApplicationWithPostgresSchemaNoPublicEnableFunctions(
-    WithPostgres, ApplicationTestCase
+    WithPostgres, TestAggregatesApplication
 ):
     postgres_dbname = "eventsourcing_nopublic"
     postgres_schema = "myschema"
     postgres_enable_db_functions = "y"
 
 
-class TestExampleApplicationWithPostgres(WithPostgres, ExampleApplicationTestCase):
+class TestBankAccountAggregatesWithPostgres(
+    WithPostgres, TestBankAccountAggregatesApplications
+):
     pass
 
 
-del ApplicationTestCase
-del ExampleApplicationTestCase
+del TestAggregatesApplication
+del TestBankAccountAggregatesApplications
 del WithPostgres

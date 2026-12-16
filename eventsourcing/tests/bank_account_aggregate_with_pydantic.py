@@ -17,7 +17,7 @@ class EmailAddress(BaseModel):
     address: str
 
 
-class BankAccountWithPydantic(Aggregate):
+class BankAccountAggregateWithPydantic(Aggregate):
     """Aggregate root for bank accounts."""
 
     class Opened(Decision):

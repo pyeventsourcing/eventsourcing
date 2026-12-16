@@ -4,20 +4,22 @@ from decimal import Decimal
 from typing import Any, ClassVar
 from unittest import TestCase
 
-from eventsourcing.tests.application import BankAccountsWithPydantic
-from eventsourcing.tests.bank_account_with_pydantic import BankAccountWithPydantic
+from eventsourcing.tests.aggregates_application import BankAccountAggregatesWithPydantic
+from eventsourcing.tests.bank_account_aggregate_with_pydantic import (
+    BankAccountAggregateWithPydantic,
+)
 
 
-class BankAccountsWithAutomaticSnapshotting(BankAccountsWithPydantic):
+class BankAccountAggregatesWithAutomaticSnapshotting(BankAccountAggregatesWithPydantic):
     is_snapshotting_enabled = False
     snapshotting_intervals: ClassVar[dict[type[Any], int]] = {
-        BankAccountWithPydantic: 5
+        BankAccountAggregateWithPydantic: 5
     }
 
 
 class TestApplicationWithAutomaticSnapshotting(TestCase):
     def test_snapshotting_intervals(self) -> None:
-        app = BankAccountsWithAutomaticSnapshotting()
+        app = BankAccountAggregatesWithAutomaticSnapshotting()
 
         # Check snapshotting is enabled by setting snapshotting_intervals only.
         self.assertTrue(app.snapshots)

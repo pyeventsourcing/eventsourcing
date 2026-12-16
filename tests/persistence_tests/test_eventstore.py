@@ -6,13 +6,15 @@ from eventsourcing.persistence.streams import StreamedDecisionMapper, StreamsEve
 from eventsourcing.pydantic.immutable import Decision
 from eventsourcing.pydantic.transcoder import Transcoder
 from eventsourcing.sqlite import SQLiteAggregateRecorder, SQLiteDatastore
-from eventsourcing.tests.bank_account_with_pydantic import BankAccountWithPydantic
+from eventsourcing.tests.bank_account_aggregate_with_pydantic import (
+    BankAccountAggregateWithPydantic,
+)
 
 
 class TestEventStore(TestCase):
     def test(self) -> None:
         # Open an account.
-        account = BankAccountWithPydantic.open(
+        account = BankAccountAggregateWithPydantic.open(
             full_name="Alice",
             email_address="alice@example.com",
         )
@@ -44,8 +46,8 @@ class TestEventStore(TestCase):
         events = event_store.get(account.id)
 
         # Reconstruct the bank account.
-        copy: BankAccountWithPydantic | None = BankAccountWithPydantic.__new__(
-            BankAccountWithPydantic
+        copy: BankAccountAggregateWithPydantic | None = (
+            BankAccountAggregateWithPydantic.__new__(BankAccountAggregateWithPydantic)
         )
         for event in events:
             assert isinstance(event, Streamed)
@@ -63,4 +65,7 @@ class TestEventStore(TestCase):
         last_event = events_tuple[0]
 
         self.assertEqual(last_event.stream_id, account.id)
-        assert type(last_event.decision) is BankAccountWithPydantic.TransactionAppended
+        assert (
+            type(last_event.decision)
+            is BankAccountAggregateWithPydantic.TransactionAppended
+        )

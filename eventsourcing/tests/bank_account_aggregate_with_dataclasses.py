@@ -17,7 +17,7 @@ class EmailAddress:
     address: str
 
 
-class BankAccountWithDataclasses(Aggregate):
+class BankAccountAggregateWithDataclasses(Aggregate):
     """Aggregate root for bank accounts."""
 
     class Opened(Decision):

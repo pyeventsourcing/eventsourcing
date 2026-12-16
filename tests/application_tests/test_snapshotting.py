@@ -7,26 +7,34 @@ from eventsourcing.domain import Streamed
 from eventsourcing.persistence.common import AbstractTranscoder
 from eventsourcing.persistence.streams import StreamedDecisionMapper, StreamsEventStore
 from eventsourcing.sqlite import SQLiteAggregateRecorder, SQLiteDatastore
-from eventsourcing.tests.bank_account_with_dataclasses import BankAccountWithDataclasses
-from eventsourcing.tests.bank_account_with_msgspec import BankAccountWithMsgspec
-from eventsourcing.tests.bank_account_with_pydantic import BankAccountWithPydantic
+from eventsourcing.tests.bank_account_aggregate_with_dataclasses import (
+    BankAccountAggregateWithDataclasses,
+)
+from eventsourcing.tests.bank_account_aggregate_with_msgspec import (
+    BankAccountAggregateWithMsgspec,
+)
+from eventsourcing.tests.bank_account_aggregate_with_pydantic import (
+    BankAccountAggregateWithPydantic,
+)
 
 
 class TestSnapshotting(TestCase):
     def test_snapshotting_with_dataclasses(self) -> None:
-        self._test_snapshotting(BankAccountWithDataclasses, dataclasses.Transcoder())
+        self._test_snapshotting(
+            BankAccountAggregateWithDataclasses, dataclasses.Transcoder()
+        )
 
     def test_snapshotting_with_msgspec(self) -> None:
-        self._test_snapshotting(BankAccountWithMsgspec, msgspec.Transcoder())
+        self._test_snapshotting(BankAccountAggregateWithMsgspec, msgspec.Transcoder())
 
     def test_snapshotting_with_pydantic(self) -> None:
-        self._test_snapshotting(BankAccountWithPydantic, pydantic.Transcoder())
+        self._test_snapshotting(BankAccountAggregateWithPydantic, pydantic.Transcoder())
 
     def _test_snapshotting[
         TAggregate: (
-            BankAccountWithDataclasses,
-            BankAccountWithMsgspec,
-            BankAccountWithPydantic,
+            BankAccountAggregateWithDataclasses,
+            BankAccountAggregateWithMsgspec,
+            BankAccountAggregateWithPydantic,
         )
     ](
         self,

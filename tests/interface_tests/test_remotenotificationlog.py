@@ -14,7 +14,7 @@ from eventsourcing.interface import (
     NotificationLogJSONClient,
     NotificationLogJSONService,
 )
-from eventsourcing.tests.application import BankAccountsWithPydantic
+from eventsourcing.tests.aggregates_application import BankAccountAggregatesWithPydantic
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 class TestRemoteNotificationLog(TestCase):
     def test_directly(self) -> None:
         client = BankAccountsJSONClient(
-            BankAccountsJSONService(BankAccountsWithPydantic())
+            BankAccountsJSONService(BankAccountAggregatesWithPydantic())
         )
         account_id1 = client.open_account("Alice", "alice@example.com")
         account_id2 = client.open_account("Bob", "bob@example.com")
@@ -145,7 +145,7 @@ class BankAccountsInterface(NotificationLogInterface):
 
 class BankAccountsJSONService(
     BankAccountsInterface,
-    NotificationLogJSONService[BankAccountsWithPydantic],
+    NotificationLogJSONService[BankAccountAggregatesWithPydantic],
 ):
     @override
     def open_account(self, body: str) -> str:
@@ -276,4 +276,4 @@ bank_accounts_service: BankAccountsInterface
 @HTTPApplicationServer.before_first_request
 def init_bank_accounts() -> None:
     global bank_accounts_service  # noqa: PLW0603
-    bank_accounts_service = BankAccountsJSONService(BankAccountsWithPydantic())
+    bank_accounts_service = BankAccountsJSONService(BankAccountAggregatesWithPydantic())

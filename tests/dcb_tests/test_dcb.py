@@ -24,7 +24,6 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from eventsourcing.persistence.common import TrackingInfo
-    from eventsourcing.postgres import PostgresDcbRecorder
 
 # https://dcb.events/specification/
 
@@ -164,9 +163,7 @@ class TestDcbSubscription(TestCase):
         self.assertEqual(s, iter(s))
 
 
-class WithPostgres[TRecorder: PostgresDcbRecorder](TestCase):
-    recorder: TRecorder
-    postgres_dcb_recorder_class: type[TRecorder]
+class WithPostgres(TestCase):
     pool_size: int = 1
 
     @override
@@ -180,8 +177,7 @@ class WithPostgres[TRecorder: PostgresDcbRecorder](TestCase):
             password="eventsourcing",  # noqa:  S106
             pool_size=self.pool_size,
         )
-        self.recorder = self.postgres_dcb_recorder_class(self.datastore)
-        self.recorder.create_table()
+        super().setUp()
 
     @override
     def tearDown(self) -> None:

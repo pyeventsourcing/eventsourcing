@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import threading
 from typing import Any, override
-from unittest import TestCase, TestSuite
+from unittest import TestCase
 from uuid import uuid4
 
 from eventsourcing.errors import IntegrityError
@@ -17,10 +17,17 @@ from eventsourcing.persistence.dcb import (
     DcbQueryItem,
     DcbSequencedEvent,
 )
+from eventsourcing.popo import POPODcbRecorder
 
 
-class DcbRecorderTestCase[TRecorder: AbstractDcbRecorder](TestCase):
-    recorder: TRecorder
+class TestDcbRecorder(TestCase):
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.recorder = self.construct_recorder()
+
+    def construct_recorder(self) -> AbstractDcbRecorder:
+        return POPODcbRecorder()
 
     def test_append_read(self) -> None:
         initial_position = self.recorder.head() or 0
@@ -737,7 +744,3 @@ class EnsureSubscriptionBlockAndReceive(threading.Thread):
         self.has_blocked.set()
         self.received_event = next(self.subscription)
         self.has_received.set()
-
-
-def load_tests(_: Any, __: Any, ___: Any) -> Any:
-    return TestSuite()

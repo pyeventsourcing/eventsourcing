@@ -11,6 +11,22 @@ class NotFoundError(EventSourcingError):
     """
 
 
+class CancelledByUserError(EventSourcingError):
+    """
+    Raised by read and subscription iterators when stopped by user
+    application before reaching the end, for example when a context
+    manager exits and then iterating continues, or their stop() method
+    is called.
+    """
+
+
+class CancelledByServerError(EventSourcingError):
+    """
+    Raised by read and subscription iterators when stopped by server
+    before reaching the end, for example when the server drops the call.
+    """
+
+
 class TopicError(EventSourcingError):
     """Raised when topic doesn't resolve."""
 
@@ -33,14 +49,6 @@ class ConnectionPoolClosedError(EventSourcingError):
 
 class ConnectionNotFromPoolError(EventSourcingError):
     """Raised when putting a connection in the wrong pool."""
-
-
-class WaitInterruptedError(EventSourcingError):
-    """Raised when waiting for a tracking record is interrupted."""
-
-
-class EventProcessorStoppedError(EventSourcingError):
-    """Raised when an event processor has been stopped."""
 
 
 class ProgrammingError(EventSourcingError):

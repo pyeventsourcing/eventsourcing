@@ -17,7 +17,7 @@ class EmailAddress(Struct):
     address: str
 
 
-class BankAccountWithMsgspec(Aggregate):
+class BankAccountAggregateWithMsgspec(Aggregate):
     """Aggregate root for bank accounts."""
 
     class Opened(Decision):

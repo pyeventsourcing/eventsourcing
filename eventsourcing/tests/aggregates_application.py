@@ -24,10 +24,14 @@ from eventsourcing.persistence.streams import (
     StreamedDecisionMapper,
     StreamsInfrastructureFactory,
 )
-from eventsourcing.tests.bank_account_with_dataclasses import BankAccountWithDataclasses
-from eventsourcing.tests.bank_account_with_msgspec import BankAccountWithMsgspec
-from eventsourcing.tests.bank_account_with_pydantic import (
-    BankAccountWithPydantic,
+from eventsourcing.tests.bank_account_aggregate_with_dataclasses import (
+    BankAccountAggregateWithDataclasses,
+)
+from eventsourcing.tests.bank_account_aggregate_with_msgspec import (
+    BankAccountAggregateWithMsgspec,
+)
+from eventsourcing.tests.bank_account_aggregate_with_pydantic import (
+    BankAccountAggregateWithPydantic,
 )
 from eventsourcing.utils import EnvType, get_topic
 
@@ -35,195 +39,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
 
-class ExampleApplicationTestCase(TestCase):
-    started_ats: ClassVar[dict[type[TestCase], datetime]] = {}
-    counts: ClassVar[dict[type[TestCase], int]] = {}
-    expected_factory_topic: str
-
-    def test_example_application(self) -> None:
-        app = BankAccountsWithPydantic(env={"IS_SNAPSHOTTING_ENABLED": "y"})
-
-        self.assertEqual(get_topic(type(app.factory)), self.expected_factory_topic)
-
-        # Check AccountNotFound exception.
-        with self.assertRaises(BankAccountsWithPydantic.AccountNotFoundError):
-            app.get_account(str(uuid4()))
-
-        # Open an account.
-        account_id = app.open_account(
-            full_name="Alice",
-            email_address="alice@example.com",
-        )
-
-        # Check balance.
-        self.assertEqual(
-            app.get_balance(account_id),
-            Decimal("0.00"),
-        )
-
-        # Credit the account.
-        app.credit_account(account_id, Decimal("10.00"))
-
-        # Check balance.
-        self.assertEqual(
-            app.get_balance(account_id),
-            Decimal("10.00"),
-        )
-
-        app.credit_account(account_id, Decimal("25.00"))
-        app.credit_account(account_id, Decimal("30.00"))
-
-        # Check balance.
-        self.assertEqual(
-            app.get_balance(account_id),
-            Decimal("65.00"),
-        )
-
-        # sleep(1)  # Added to make eventsourcing-axon tests work.
-        section = app.notification_log["1,10"]
-        self.assertEqual(len(section.items), 4)
-
-        # Take snapshot (specify version).
-        app.take_snapshot(
-            account_id,
-            BankAccountWithPydantic,
-            version=GenericAggregate.INITIAL_VERSION + 1,
-        )
-
-        assert app.snapshots is not None  # for mypy
-        snapshots = list(app.snapshots.get(account_id))
-        self.assertEqual(len(snapshots), 1)
-        self.assertEqual(
-            snapshots[0].stream_position, GenericAggregate.INITIAL_VERSION + 1
-        )
-
-        from_snapshot1 = app.repository.get(
-            account_id,
-            BankAccountWithPydantic,
-            version=GenericAggregate.INITIAL_VERSION + 2,
-        )
-        self.assertIsInstance(from_snapshot1, BankAccountWithPydantic)
-        self.assertEqual(from_snapshot1.version, GenericAggregate.INITIAL_VERSION + 2)
-        self.assertEqual(from_snapshot1.balance, Decimal("35.00"))
-
-        # Take snapshot (don't specify version).
-        app.take_snapshot(account_id, BankAccountWithPydantic)
-        assert app.snapshots is not None  # for mypy
-        snapshots = list(app.snapshots.get(account_id))
-        self.assertEqual(len(snapshots), 2)
-        self.assertEqual(
-            snapshots[0].stream_position, GenericAggregate.INITIAL_VERSION + 1
-        )
-        self.assertEqual(
-            snapshots[1].stream_position, GenericAggregate.INITIAL_VERSION + 3
-        )
-
-        from_snapshot2 = app.repository.get(account_id, BankAccountWithPydantic)
-        self.assertIsInstance(from_snapshot2, BankAccountWithPydantic)
-        self.assertEqual(from_snapshot2.version, GenericAggregate.INITIAL_VERSION + 3)
-        self.assertEqual(from_snapshot2.balance, Decimal("65.00"))
-
-
-class BankAccountsWithPydantic(pydantic.AggregatesApplication):
-    is_snapshotting_enabled = True
-
-    def open_account(self, full_name: str, email_address: str) -> str:
-        account = BankAccountWithPydantic.open(
-            full_name=full_name,
-            email_address=email_address,
-        )
-        self.save(account)
-        return account.id
-
-    def credit_account(self, account_id: str, amount: Decimal) -> None:
-        account = self.get_account(account_id)
-        account.append_transaction(amount)
-        self.save(account)
-
-    def get_balance(self, account_id: str) -> Decimal:
-        account = self.get_account(account_id)
-        return account.balance
-
-    def get_account(self, account_id: str) -> BankAccountWithPydantic:
-        try:
-            aggregate = self.repository.get(account_id, BankAccountWithPydantic)
-        except NotFoundError:
-            raise self.AccountNotFoundError(account_id) from None
-        else:
-            assert isinstance(aggregate, BankAccountWithPydantic)
-            return aggregate
-
-    class AccountNotFoundError(Exception):
-        pass
-
-
-class BankAccountsWithDataclasses(dataclasses.AggregatesApplication):
-    is_snapshotting_enabled = True
-
-    def open_account(self, full_name: str, email_address: str) -> str:
-        account = BankAccountWithDataclasses.open(
-            full_name=full_name,
-            email_address=email_address,
-        )
-        self.save(account)
-        return account.id
-
-    def credit_account(self, account_id: str, amount: Decimal) -> None:
-        account = self.get_account(account_id)
-        account.append_transaction(amount)
-        self.save(account)
-
-    def get_balance(self, account_id: str) -> Decimal:
-        account = self.get_account(account_id)
-        return account.balance
-
-    def get_account(self, account_id: str) -> BankAccountWithDataclasses:
-        try:
-            aggregate = self.repository.get(account_id, BankAccountWithDataclasses)
-        except NotFoundError:
-            raise self.AccountNotFoundError(account_id) from None
-        else:
-            assert isinstance(aggregate, BankAccountWithDataclasses)
-            return aggregate
-
-    class AccountNotFoundError(Exception):
-        pass
-
-
-class BankAccountsWithMsgspec(msgspec.AggregatesApplication):
-    is_snapshotting_enabled = True
-
-    def open_account(self, full_name: str, email_address: str) -> str:
-        account = BankAccountWithMsgspec.open(
-            full_name=full_name,
-            email_address=email_address,
-        )
-        self.save(account)
-        return account.id
-
-    def credit_account(self, account_id: str, amount: Decimal) -> None:
-        account = self.get_account(account_id)
-        account.append_transaction(amount)
-        self.save(account)
-
-    def get_balance(self, account_id: str) -> Decimal:
-        account = self.get_account(account_id)
-        return account.balance
-
-    def get_account(self, account_id: str) -> BankAccountWithMsgspec:
-        try:
-            aggregate = self.repository.get(account_id, BankAccountWithMsgspec)
-        except NotFoundError:
-            raise self.AccountNotFoundError(account_id) from None
-        else:
-            assert isinstance(aggregate, BankAccountWithMsgspec)
-            return aggregate
-
-    class AccountNotFoundError(Exception):
-        pass
-
-
-class ApplicationTestCase(TestCase):
+class TestAggregatesApplication(TestCase):
 
     class MyAggregate(pydantic.Aggregate):
         class Created(pydantic.Decision):
@@ -586,3 +402,229 @@ class ApplicationTestCase(TestCase):
     #     self.assertIn(
     #         "'log' is deprecated, use 'notification_log' instead", str(w[-1].message)
     #     )
+
+
+class TestBankAccountAggregatesApplications(TestCase):
+    started_ats: ClassVar[dict[type[TestCase], datetime]] = {}
+    counts: ClassVar[dict[type[TestCase], int]] = {}
+    expected_factory_topic = "eventsourcing.popo:POPOFactoryStreams"
+
+    def test_with_dataclasses(self) -> None:
+        self._test_application(cls=BankAccountAggregatesWithDataclasses)
+
+    def test_with_msgspec(self) -> None:
+        self._test_application(cls=BankAccountAggregatesWithMsgspec)
+
+    def test_with_pydantic(self) -> None:
+        self._test_application(cls=BankAccountAggregatesWithPydantic)
+
+    def _test_application[
+        T: (
+            BankAccountAggregatesWithDataclasses,
+            BankAccountAggregatesWithMsgspec,
+            BankAccountAggregatesWithPydantic,
+        )
+    ](
+        self, cls: type[T]
+    ) -> None:
+        app = cls(env={"IS_SNAPSHOTTING_ENABLED": "y"})
+
+        self.assertEqual(get_topic(type(app.factory)), self.expected_factory_topic)
+
+        # Check AccountNotFound exception.
+        with self.assertRaises(cls.AccountNotFoundError):
+            app.get_account(str(uuid4()))
+
+        # Open an account.
+        account_id = app.open_account(
+            full_name="Alice",
+            email_address="alice@example.com",
+        )
+
+        # Check balance.
+        self.assertEqual(
+            app.get_balance(account_id),
+            Decimal("0.00"),
+        )
+
+        # Credit the account.
+        app.credit_account(account_id, Decimal("10.00"))
+
+        # Check balance.
+        self.assertEqual(
+            app.get_balance(account_id),
+            Decimal("10.00"),
+        )
+
+        app.credit_account(account_id, Decimal("25.00"))
+        app.credit_account(account_id, Decimal("30.00"))
+
+        # Check balance.
+        self.assertEqual(
+            app.get_balance(account_id),
+            Decimal("65.00"),
+        )
+
+        # sleep(1)  # Added to make eventsourcing-axon tests work.
+        section = app.notification_log["1,10"]
+        self.assertEqual(len(section.items), 4)
+
+        # Take snapshot (specify version).
+        app.snapshot_account(
+            account_id,
+            version=GenericAggregate.INITIAL_VERSION + 1,
+        )
+
+        assert app.snapshots is not None  # for mypy
+        snapshots = list(app.snapshots.get(account_id))
+        self.assertEqual(len(snapshots), 1)
+        self.assertEqual(
+            snapshots[0].stream_position, GenericAggregate.INITIAL_VERSION + 1
+        )
+
+        from_snapshot1 = app.get_account(
+            account_id,
+            version=GenericAggregate.INITIAL_VERSION + 2,
+        )
+        self.assertEqual(from_snapshot1.version, GenericAggregate.INITIAL_VERSION + 2)
+        self.assertEqual(from_snapshot1.balance, Decimal("35.00"))
+
+        # Take snapshot (don't specify version).
+        app.snapshot_account(account_id)
+        assert app.snapshots is not None  # for mypy
+        snapshots = list(app.snapshots.get(account_id))
+        self.assertEqual(len(snapshots), 2)
+        self.assertEqual(
+            snapshots[0].stream_position, GenericAggregate.INITIAL_VERSION + 1
+        )
+        self.assertEqual(
+            snapshots[1].stream_position, GenericAggregate.INITIAL_VERSION + 3
+        )
+
+        from_snapshot2 = app.get_account(account_id)
+        self.assertEqual(from_snapshot2.version, GenericAggregate.INITIAL_VERSION + 3)
+        self.assertEqual(from_snapshot2.balance, Decimal("65.00"))
+
+
+class BankAccountAggregatesWithPydantic(pydantic.AggregatesApplication):
+    is_snapshotting_enabled = True
+
+    def open_account(self, full_name: str, email_address: str) -> str:
+        account = BankAccountAggregateWithPydantic.open(
+            full_name=full_name,
+            email_address=email_address,
+        )
+        self.save(account)
+        return account.id
+
+    def credit_account(self, account_id: str, amount: Decimal) -> None:
+        account = self.get_account(account_id)
+        account.append_transaction(amount)
+        self.save(account)
+
+    def get_balance(self, account_id: str) -> Decimal:
+        account = self.get_account(account_id)
+        return account.balance
+
+    def get_account(
+        self, account_id: str, version: int | None = None
+    ) -> BankAccountAggregateWithPydantic:
+        try:
+            aggregate = self.repository.get(
+                account_id, BankAccountAggregateWithPydantic, version=version
+            )
+        except NotFoundError:
+            raise self.AccountNotFoundError(account_id) from None
+        else:
+            assert isinstance(aggregate, BankAccountAggregateWithPydantic)
+            return aggregate
+
+    def snapshot_account(self, account_id: str, *, version: int | None = None) -> None:
+        self.take_snapshot(
+            account_id, BankAccountAggregateWithPydantic, version=version
+        )
+
+    class AccountNotFoundError(Exception):
+        pass
+
+
+class BankAccountAggregatesWithDataclasses(dataclasses.AggregatesApplication):
+    is_snapshotting_enabled = True
+
+    def open_account(self, full_name: str, email_address: str) -> str:
+        account = BankAccountAggregateWithDataclasses.open(
+            full_name=full_name,
+            email_address=email_address,
+        )
+        self.save(account)
+        return account.id
+
+    def credit_account(self, account_id: str, amount: Decimal) -> None:
+        account = self.get_account(account_id)
+        account.append_transaction(amount)
+        self.save(account)
+
+    def get_balance(self, account_id: str) -> Decimal:
+        account = self.get_account(account_id)
+        return account.balance
+
+    def get_account(
+        self, account_id: str, *, version: int | None = None
+    ) -> BankAccountAggregateWithDataclasses:
+        try:
+            aggregate = self.repository.get(
+                account_id, BankAccountAggregateWithDataclasses, version=version
+            )
+        except NotFoundError:
+            raise self.AccountNotFoundError(account_id) from None
+        else:
+            assert isinstance(aggregate, BankAccountAggregateWithDataclasses)
+            return aggregate
+
+    def snapshot_account(self, account_id: str, *, version: int | None = None) -> None:
+        self.take_snapshot(
+            account_id, BankAccountAggregateWithDataclasses, version=version
+        )
+
+    class AccountNotFoundError(Exception):
+        pass
+
+
+class BankAccountAggregatesWithMsgspec(msgspec.AggregatesApplication):
+    is_snapshotting_enabled = True
+
+    def open_account(self, full_name: str, email_address: str) -> str:
+        account = BankAccountAggregateWithMsgspec.open(
+            full_name=full_name,
+            email_address=email_address,
+        )
+        self.save(account)
+        return account.id
+
+    def credit_account(self, account_id: str, amount: Decimal) -> None:
+        account = self.get_account(account_id)
+        account.append_transaction(amount)
+        self.save(account)
+
+    def get_balance(self, account_id: str) -> Decimal:
+        account = self.get_account(account_id)
+        return account.balance
+
+    def get_account(
+        self, account_id: str, *, version: int | None = None
+    ) -> BankAccountAggregateWithMsgspec:
+        try:
+            aggregate = self.repository.get(
+                account_id, BankAccountAggregateWithMsgspec, version=version
+            )
+        except NotFoundError:
+            raise self.AccountNotFoundError(account_id) from None
+        else:
+            assert isinstance(aggregate, BankAccountAggregateWithMsgspec)
+            return aggregate
+
+    def snapshot_account(self, account_id: str, *, version: int | None = None) -> None:
+        self.take_snapshot(account_id, BankAccountAggregateWithMsgspec, version=version)
+
+    class AccountNotFoundError(Exception):
+        pass

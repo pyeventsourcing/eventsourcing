@@ -10,7 +10,7 @@ from eventsourcing.metadata import (
     set_metadata,
 )
 from eventsourcing.persistence.streams import StreamEvent
-from eventsourcing.tests.application import BankAccountsWithPydantic
+from eventsourcing.tests.aggregates_application import BankAccountAggregatesWithPydantic
 
 
 class TestEventMetadata(TestCase):
@@ -54,7 +54,7 @@ class TestEventMetadata(TestCase):
         self.assertEqual(event.metadata, {})
 
     def test_application_sets_metadata_when_getting_events(self) -> None:
-        app = BankAccountsWithPydantic()
+        app = BankAccountAggregatesWithPydantic()
         # Metadata is set when events are triggered.
         with set_metadata({"user_id": "user-1"}):
             account_id = app.open_account("Phil", "phil@example.com")

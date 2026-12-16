@@ -19,16 +19,19 @@ from eventsourcing.postgres.dcb import (
     PostgresDcbRecorder,
     PostgresDcbSubscription,
 )
-from eventsourcing.tests.dcb import DcbRecorderTestCase
+from eventsourcing.tests.dcb import TestDcbRecorder
 from eventsourcing.tests.postgres_utils import drop_tables
 from tests.dcb_tests.test_dcb import DcbConcurrentAppendTestCase, WithPostgres
 
 
-class TestPostgresDcbRecorder(
-    DcbRecorderTestCase[PostgresDcbRecorder], WithPostgres[PostgresDcbRecorder]
-):
-    postgres_dcb_recorder_class = PostgresDcbRecorder
+class TestPostgresDcbRecorder(TestDcbRecorder, WithPostgres):
     pool_size = 2  # +1 for the subscription listen thread
+
+    @override
+    def construct_recorder(self) -> PostgresDcbRecorder:
+        recorder = PostgresDcbRecorder(self.datastore)
+        recorder.create_table()
+        return recorder
 
     @override
     def test_append_read(self) -> None:
@@ -120,9 +123,13 @@ class TestPostgresDcbFactory(TestCase):
 
 
 class TestPostgresDcbRecorderCommitOrderVsInsertOrder(
-    DcbConcurrentAppendTestCase, WithPostgres[PostgresDcbRecorder]
+    DcbConcurrentAppendTestCase, WithPostgres
 ):
-    postgres_dcb_recorder_class = PostgresDcbRecorder
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.recorder = PostgresDcbRecorder(self.datastore)
+        self.recorder.create_table()
 
     def test_commit_vs_insert_order(self) -> None:
         self._test_commit_vs_insert_order(self.recorder)
@@ -162,4 +169,4 @@ class TestPostgresDcbRecorderCommitOrderVsInsertOrder(
         self.assertEqual([b"b"], [e.event.data for e in recorder_b.read()])
 
 
-del DcbRecorderTestCase
+del TestDcbRecorder
