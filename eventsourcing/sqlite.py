@@ -560,7 +560,7 @@ class SQLiteTrackingRecorder(SQLiteRecorder, AbstractTrackingRecorder):
         self.table_migration_identifier = "__migration__"
         self.has_checked_for_multi_row_tracking_table: bool = False
         if self.datastore.single_row_tracking:
-            self.insert_tracking_statement = (
+            self.insert_tracking_info_statement = (
                 "INSERT INTO tracking "
                 "VALUES (:context_name, :notification_id) "
                 "ON CONFLICT (context_name) DO UPDATE "
@@ -569,10 +569,10 @@ class SQLiteTrackingRecorder(SQLiteRecorder, AbstractTrackingRecorder):
                 "RETURNING notification_id"
             )
         else:
-            self.insert_tracking_statement = (
+            self.insert_tracking_info_statement = (
                 "INSERT INTO tracking VALUES (:context_name, :notification_id)"
             )
-        self.select_max_tracking_id_statement = (
+        self.select_max_tracked_position_statement = (
             "SELECT MAX(notification_id) FROM tracking WHERE context_name=?"
         )
 
@@ -604,7 +604,7 @@ class SQLiteTrackingRecorder(SQLiteRecorder, AbstractTrackingRecorder):
         # Get the migration version.
         try:
             self.tracking_migration_current = self.tracking_migration_previous = (
-                self.max_tracking_id(self.table_migration_identifier)
+                self.max_tracked_position(self.table_migration_identifier)
             )
         except OperationalError:
             pass
@@ -620,7 +620,7 @@ class SQLiteTrackingRecorder(SQLiteRecorder, AbstractTrackingRecorder):
 
     @override
     def _create_table(self, c: SQLiteCursor) -> None:
-        max_tracking_ids: dict[str, int] = {}
+        max_tracked_positions: dict[str, int] = {}
         if (
             self.datastore.single_row_tracking
             and self.tracking_table_exists
@@ -635,10 +635,10 @@ class SQLiteTrackingRecorder(SQLiteRecorder, AbstractTrackingRecorder):
 
             # - Get max tracking ID for each application name.
             for context_name in context_names:
-                c.execute(self.select_max_tracking_id_statement, (context_name,))
-                max_tracking_id_row = c.fetchone()
-                assert max_tracking_id_row is not None
-                max_tracking_ids[context_name] = max_tracking_id_row[0]
+                c.execute(self.select_max_tracked_position_statement, (context_name,))
+                max_tracked_position_row = c.fetchone()
+                assert max_tracked_position_row is not None
+                max_tracked_positions[context_name] = max_tracked_position_row[0]
             # - Rename the table.
             drop_table_statement = "ALTER TABLE tracking RENAME TO old1_tracking"
             c.execute(drop_table_statement)
@@ -650,17 +650,21 @@ class SQLiteTrackingRecorder(SQLiteRecorder, AbstractTrackingRecorder):
             or (self.tracking_table_exists and not self.tracking_migration_previous)
         ):
             # - Assume we just created a table for single-row tracking.
-            self._insert_tracking(c, TrackingInfo(self.table_migration_identifier, 1))
+            self._insert_tracking_info(
+                c, TrackingInfo(self.table_migration_identifier, 1)
+            )
             self.tracking_migration_current = 1
-            for context_name, max_tracking_id in max_tracking_ids.items():
-                self._insert_tracking(c, TrackingInfo(context_name, max_tracking_id))
+            for context_name, max_tracked_position in max_tracked_positions.items():
+                self._insert_tracking_info(
+                    c, TrackingInfo(context_name, max_tracked_position)
+                )
 
     @override
-    def insert_tracking(self, tracking: TrackingInfo) -> None:
+    def insert_tracking_info(self, tracking: TrackingInfo) -> None:
         with self.datastore.transaction(commit=True) as c:
-            self._insert_tracking(c, tracking)
+            self._insert_tracking_info(c, tracking)
 
-    def _insert_tracking(
+    def _insert_tracking_info(
         self,
         c: SQLiteCursor,
         tracking: TrackingInfo,
@@ -668,7 +672,7 @@ class SQLiteTrackingRecorder(SQLiteRecorder, AbstractTrackingRecorder):
         self._check_has_multi_row_tracking_table(c)
 
         c.execute(
-            self.insert_tracking_statement,
+            self.insert_tracking_info_statement,
             {
                 "context_name": tracking.context_name,
                 "notification_id": tracking.position,
@@ -687,20 +691,20 @@ class SQLiteTrackingRecorder(SQLiteRecorder, AbstractTrackingRecorder):
         if (
             not self.datastore.single_row_tracking
             and not self.has_checked_for_multi_row_tracking_table
-            and self._max_tracking_id(self.table_migration_identifier, c)
+            and self._max_tracked_position(self.table_migration_identifier, c)
         ):
             msg = "Can't do multi-row tracking with single-row tracking table"
             raise OperationalError(msg)
         self.has_checked_for_multi_row_tracking_table = True
 
     @override
-    def max_tracking_id(self, context_name: str) -> int | None:
+    def max_tracked_position(self, context_name: str) -> int | None:
         with self.datastore.transaction(commit=False) as c:
-            return self._max_tracking_id(context_name, c)
+            return self._max_tracked_position(context_name, c)
 
-    def _max_tracking_id(self, context_name: str, c: SQLiteCursor) -> int | None:
+    def _max_tracked_position(self, context_name: str, c: SQLiteCursor) -> int | None:
         params = [context_name]
-        c.execute(self.select_max_tracking_id_statement, params)
+        c.execute(self.select_max_tracked_position_statement, params)
         return c.fetchone()[0]
 
 
@@ -729,7 +733,7 @@ class SQLiteProcessRecorder(
         notification_id = super()._insert_events(c, stored_events, **kwargs)
         tracking: TrackingInfo | None = kwargs.get("tracking")
         if tracking is not None:
-            self._insert_tracking(c, tracking)
+            self._insert_tracking_info(c, tracking)
         return notification_id
 
 

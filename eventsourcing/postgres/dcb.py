@@ -764,7 +764,7 @@ class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
             else self.datastore.cursor()
         ) as curs:
             if tracking:
-                self._insert_tracking(curs, tracking)
+                self._insert_tracking_info(curs, tracking)
             if condition is not None:
                 psycopg_dcb_query_items = self._construct_psycopg_query_items(
                     condition.fail_if_events_match.items

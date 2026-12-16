@@ -323,8 +323,8 @@ class TestSQLiteTrackingRecorder(TrackingRecorderTestCase):
         return recorder
 
     @override
-    def test_insert_tracking(self) -> None:
-        super().test_insert_tracking()
+    def test_insert_tracking_info(self) -> None:
+        super().test_insert_tracking_info()
 
     def test_initialise_single_row_tracking(self) -> None:
         recorder = self.create_recorder()
@@ -348,10 +348,10 @@ class TestSQLiteTrackingRecorder(TrackingRecorderTestCase):
             db_name=db_uri, single_row_tracking=False, create_table=False
         )
         with self.assertRaises(OperationalError):
-            recorder.insert_tracking(TrackingInfo("upstream1", 10))
+            recorder.insert_tracking_info(TrackingInfo("upstream1", 10))
 
         with self.assertRaises(OperationalError):
-            recorder.insert_tracking(TrackingInfo("upstream1", 10))
+            recorder.insert_tracking_info(TrackingInfo("upstream1", 10))
 
     def test_migration_to_single_row_tracking(self) -> None:
         uris = tmpfile_uris()
@@ -362,7 +362,7 @@ class TestSQLiteTrackingRecorder(TrackingRecorderTestCase):
         self.assertTrue(recorder.datastore.single_row_tracking)
         # Raises OperationalError because we haven't created the table.
         with self.assertRaises(OperationalError):
-            recorder.insert_tracking(TrackingInfo("upstream1", 1))
+            recorder.insert_tracking_info(TrackingInfo("upstream1", 1))
         self.assertFalse(recorder.tracking_table_exists)
         self.assertIsNone(recorder.tracking_migration_previous)
 
@@ -372,7 +372,7 @@ class TestSQLiteTrackingRecorder(TrackingRecorderTestCase):
         )
         # Raises OperationalError because we haven't created the table.
         with self.assertRaises(OperationalError):
-            recorder.insert_tracking(TrackingInfo("upstream1", 1))
+            recorder.insert_tracking_info(TrackingInfo("upstream1", 1))
         self.assertFalse(recorder.tracking_table_exists)
         self.assertIsNone(recorder.tracking_migration_previous)
 
@@ -382,15 +382,15 @@ class TestSQLiteTrackingRecorder(TrackingRecorderTestCase):
         self.assertIsNone(recorder.tracking_migration_previous)
 
         # Insert some tracking records.
-        recorder.insert_tracking(TrackingInfo("upstream1", 1))
-        recorder.insert_tracking(TrackingInfo("upstream1", 3))
-        recorder.insert_tracking(TrackingInfo("upstream2", 1))
-        recorder.insert_tracking(TrackingInfo("upstream2", 2))
-        recorder.insert_tracking(TrackingInfo("upstream2", 3))
-        recorder.insert_tracking(TrackingInfo("upstream2", 4))
-        self.assertEqual(3, recorder.max_tracking_id("upstream1"))
-        self.assertTrue(recorder.has_tracking_id("upstream1", 2))
-        self.assertEqual(4, recorder.max_tracking_id("upstream2"))
+        recorder.insert_tracking_info(TrackingInfo("upstream1", 1))
+        recorder.insert_tracking_info(TrackingInfo("upstream1", 3))
+        recorder.insert_tracking_info(TrackingInfo("upstream2", 1))
+        recorder.insert_tracking_info(TrackingInfo("upstream2", 2))
+        recorder.insert_tracking_info(TrackingInfo("upstream2", 3))
+        recorder.insert_tracking_info(TrackingInfo("upstream2", 4))
+        self.assertEqual(3, recorder.max_tracked_position("upstream1"))
+        self.assertTrue(recorder.has_tracked_position("upstream1", 2))
+        self.assertEqual(4, recorder.max_tracked_position("upstream2"))
 
         # Migrate table for multi-row tracking.
         recorder = self.create_recorder(db_name=db_uri, create_table=True)
@@ -399,9 +399,9 @@ class TestSQLiteTrackingRecorder(TrackingRecorderTestCase):
         self.assertEqual(1, recorder.tracking_migration_current)
 
         # Check records have been migrated.
-        self.assertEqual(3, recorder.max_tracking_id("upstream1"))
-        self.assertTrue(recorder.has_tracking_id("upstream1", 2))
-        self.assertEqual(4, recorder.max_tracking_id("upstream2"))
+        self.assertEqual(3, recorder.max_tracked_position("upstream1"))
+        self.assertTrue(recorder.has_tracked_position("upstream1", 2))
+        self.assertEqual(4, recorder.max_tracked_position("upstream2"))
 
         # Recreate table and check records have been migrated.
         recorder = self.create_recorder(db_name=db_uri, create_table=True)
@@ -436,7 +436,7 @@ class TestSQLiteProcessRecorderErrors(TestCase):
             recorder.select_events(str(uuid4()))
 
         with self.assertRaises(OperationalError):
-            recorder.max_tracking_id("application name")
+            recorder.max_tracked_position("application name")
 
 
 class TestSQLiteInfrastructureFactory(

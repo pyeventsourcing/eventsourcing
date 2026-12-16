@@ -664,7 +664,7 @@ class PostgresProcessRecorder(
     ) -> None:
         tracking: TrackingInfo | None = kwargs.get("tracking")
         if tracking is not None:
-            self._insert_tracking(curs, tracking=tracking)
+            self._insert_tracking_info(curs, tracking=tracking)
         super()._insert_events(curs, stored_events, **kwargs)
 
 

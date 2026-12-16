@@ -20,12 +20,19 @@ class ClosingContextManager(ABC):
     def __exit__(
         self,
         exc_type: type[BaseException] | None,
-        exc_value: BaseException | None,
-        traceback: TracebackType | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
         /,
-    ) -> bool | None:
-        self.close()
-        return None
+    ) -> None:
+        if exc_val is None:
+            self.close()
+        else:
+            try:
+                self.close()
+            except Exception as close_error:
+                if close_error is not exc_val:
+                    note = f"Exception ignored during close(): {close_error!r}"
+                    exc_val.add_note(note)
 
     @abstractmethod
     def close(self) -> None:

@@ -117,7 +117,7 @@ by the command methods and returned by the query methods.
 
 It inherits the :class:`~eventsourcing.popo.POPOTrackingRecorder` class, using its database lock to
 serialise commands, and the inherited methods :func:`_assert_tracking_uniqueness() <eventsourcing.popo.POPOTrackingRecorder>`
-and :func:`_insert_tracking() <eventsourcing.popo.POPOTrackingRecorder>` to avoid events being counted more than once.
+and :func:`_insert_tracking_info() <eventsourcing.popo.POPOTrackingRecorder>` to avoid events being counted more than once.
 
 .. literalinclude:: ../../../tests/projection_tests/test_projection_with_popo.py
     :pyobject: POPOEventCounters
@@ -139,7 +139,7 @@ atomically in the same database transaction as a tracking object is recorded.
 
 It extends the :class:`~eventsourcing.postgres.PostgresTrackingRecorder` class, using the
 :func:`~eventsourcing.postgres.PostgresDatastore.transaction` method to implement atomic transactions,
-and the inherited method :func:`~eventsourcing.postgres.PostgresTrackingRecorder._insert_tracking`
+and the inherited method :func:`~eventsourcing.postgres.PostgresTrackingRecorder._insert_tracking_info`
 to avoid events being counted more than once.
 
 .. literalinclude:: ../../../tests/projection_tests/test_projection_with_postgres.py
@@ -212,7 +212,7 @@ If a ``SpannerThrown`` event is being processed, then an exception is raised, to
 .. literalinclude:: ../../../eventsourcing/tests/projection.py
     :pyobject: StreamEventCountersProjection
 
-By default, other kinds of events will be processed by calling :func:`~eventsourcing.persistence.TrackingRecorder.insert_tracking`,
+By default, other kinds of events will be processed by calling :func:`~eventsourcing.persistence.TrackingRecorder.insert_tracking_info`,
 so that progress along an application sequence can be recorded. This can help bridge large gaps without risking repetitive pulling
 and processing of upstream events.
 

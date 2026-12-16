@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, override
 from unittest import TestCase
 from uuid import uuid4
 
-from eventsourcing.errors import EventProcessorStoppedError
+from eventsourcing.errors import CancelledByUserError
 from eventsourcing.msgspec import AggregatesApplication, Transcoder
 from eventsourcing.persistence.common import AbstractTrackingRecorder
 from eventsourcing.persistence.streams import StreamedDecisionMapper
@@ -73,8 +73,7 @@ class TestEventProcessor(TestCase):
 
             with self.assertRaises(TimeoutError):
                 p.wait(
-                    notification_id=(p.upstream.recorder.max_notification_id() or 0)
-                    + 1,
+                    position=(p.upstream.recorder.max_notification_id() or 0) + 1,
                     timeout=0.1,
                 )
 
@@ -84,19 +83,19 @@ class TestEventProcessor(TestCase):
             with self.assertRaises(SpannerThrownError):
                 p.run_forever()
 
-        p = StudentAnalyticsReadModelPolicy.construct(
+        with StudentAnalyticsReadModelPolicy.construct(
             read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
-        ).process(AggregatesApplication(env=self.env))
+        ).process(AggregatesApplication(env=self.env)) as p:
 
-        aggregate = StudentAggregate(student_id=str(uuid4()))
-        aggregate.trigger_event(SpannerThrown, student_id=aggregate.id)
-        p.upstream.save(aggregate)
+            aggregate = StudentAggregate(student_id=str(uuid4()))
+            aggregate.trigger_event(SpannerThrown, student_id=aggregate.id)
+            p.upstream.save(aggregate)
 
-        with self.assertRaises(SpannerThrownError):
-            p.wait(p.upstream.recorder.max_notification_id())
+            with self.assertRaises(SpannerThrownError):
+                p.wait(p.upstream.recorder.max_notification_id())
 
-        self.assertTrue(p.has_been_stopped)
+            self.assertTrue(p.has_been_stopped)
 
     def test_run_read_model_with_topics(self) -> None:
         class StudentAnalyticsReadModelPolicyWithTopics(
@@ -104,29 +103,29 @@ class TestEventProcessor(TestCase):
         ):
             topics: ClassVar[Sequence[str]] = (get_topic(StudentNameChanged),)
 
-        p = StudentAnalyticsReadModelPolicyWithTopics.construct(
+        with StudentAnalyticsReadModelPolicyWithTopics.construct(
             read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
-        ).process(AggregatesApplication(env=self.env))
+        ).process(AggregatesApplication(env=self.env)) as p:
+            aggregate = StudentAggregate(student_id=str(uuid4()))
+            aggregate.change_name()
+            aggregate.change_name()
+            notification_id = p.upstream.save(aggregate)
 
-        aggregate = StudentAggregate(student_id=str(uuid4()))
-        aggregate.change_name()
-        aggregate.change_name()
-        notification_id = p.upstream.save(aggregate)
-
-        p.wait(notification_id)
-        # Should be zero because we didn't include Aggregate.Created topic.
-        self.assertEqual(p.downstream.get_student_registered_counter(), 0)
-        # Should be two because we did include Student.NameChanged topic.
-        self.assertEqual(p.downstream.get_student_name_changed_counter(), 2)
+            p.wait(notification_id)
+            # Should be zero because we didn't include Aggregate.Created topic.
+            self.assertEqual(p.downstream.get_student_registered_counter(), 0)
+            # Should be two because we did include Student.NameChanged topic.
+            self.assertEqual(p.downstream.get_student_name_changed_counter(), 2)
 
     def test_runner_stop(self) -> None:
-        # Call stop() before run_forever().
+        # Timeout run_forever().
         with (
             StudentAnalyticsReadModelPolicy.construct(
                 read_model_class=StudentAnalyticsReadModelWithPOPO,
                 env=self.env,
-            ).process(AggregatesApplication(env=self.env)) as p,
+            ) as policy,
+            policy.process(AggregatesApplication(env=self.env)) as p,
             self.assertRaises(TimeoutError),
         ):
             p.run_forever(timeout=1)
@@ -136,8 +135,9 @@ class TestEventProcessor(TestCase):
             StudentAnalyticsReadModelPolicy.construct(
                 read_model_class=StudentAnalyticsReadModelWithPOPO,
                 env=self.env,
-            ).process(AggregatesApplication(env=self.env)) as p,
-            self.assertRaises(EventProcessorStoppedError),
+            ) as policy,
+            policy.process(AggregatesApplication(env=self.env)) as p,
+            self.assertRaises(CancelledByUserError),
         ):
             p.stop()
             p.run_forever()
@@ -147,8 +147,9 @@ class TestEventProcessor(TestCase):
             StudentAnalyticsReadModelPolicy.construct(
                 read_model_class=StudentAnalyticsReadModelWithPOPO,
                 env=self.env,
-            ).process(AggregatesApplication(env=self.env)) as p,
-            self.assertRaises(EventProcessorStoppedError),
+            ) as policy,
+            policy.process(AggregatesApplication(env=self.env)) as p,
+            self.assertRaises(CancelledByUserError),
         ):
             p.stop()
             p.wait(10000)
@@ -189,15 +190,16 @@ class TestEventProcessor(TestCase):
                 errors.append(e)
                 exception_raised.set()
             finally:
-                thread_started.set()
+                thread_started.clear()
 
         # Call stop() after run_forever().
         with (
             StudentAnalyticsReadModelPolicy.construct(
                 read_model_class=StudentAnalyticsReadModelWithPOPO,
                 env=self.env,
-            ).process(AggregatesApplication(env=self.env)) as p,
-            self.assertRaises(EventProcessorStoppedError),
+            ) as policy,
+            policy.process(AggregatesApplication(env=self.env)) as p,
+            self.assertRaises(CancelledByUserError),
         ):
             thread = threading.Thread(target=call_runforever, args=(p,))
             thread.start()
@@ -213,8 +215,9 @@ class TestEventProcessor(TestCase):
             StudentAnalyticsReadModelPolicy.construct(
                 read_model_class=StudentAnalyticsReadModelWithPOPO,
                 env=self.env,
-            ).process(AggregatesApplication(env=self.env)) as p,
-            self.assertRaises(EventProcessorStoppedError),
+            ) as policy,
+            policy.process(AggregatesApplication(env=self.env)) as p,
+            self.assertRaises(CancelledByUserError),
         ):
             thread = threading.Thread(target=call_wait, args=(p,))
             thread.start()
@@ -226,19 +229,19 @@ class TestEventProcessor(TestCase):
                 raise errors[0]
 
     def test_context_manager_is_an_event_processor(self) -> None:
+        with (
+            StudentAnalyticsReadModelPolicy.construct(
+                read_model_class=StudentAnalyticsReadModelWithPOPO, env=self.env
+            ) as policy,
+            policy.process(AggregatesApplication(env=self.env)) as p,
+        ):
+            self.assertIsInstance(p, EventProcessor)
+
+    def test_exit_stops_event_processor(self) -> None:
         with StudentAnalyticsReadModelPolicy.construct(
             read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
         ).process(AggregatesApplication(env=self.env)) as p:
-            self.assertIsInstance(p, EventProcessor)
-
-    def test_exit_stops_event_processor(self) -> None:
-        p = StudentAnalyticsReadModelPolicy.construct(
-            read_model_class=StudentAnalyticsReadModelWithPOPO,
-            env=self.env,
-        ).process(AggregatesApplication(env=self.env))
-        self.assertFalse(p.has_been_stopped)
-        with p:
             self.assertFalse(p.has_been_stopped)
         self.assertTrue(p.has_been_stopped)
 
@@ -331,45 +334,29 @@ class TestEventProcessor(TestCase):
         # Check the event was set anyway.
         self.assertTrue(has_error.is_set())
 
-    def test_wait_raises_wait_interrupted_error(self) -> None:
-        p = VerySlowReadModelPolicy.construct(
-            read_model_class=StudentAnalyticsReadModelWithPOPO,
-            env=self.env,
-        ).process(AggregatesApplication(env=self.env))
-        p.upstream.save(StudentAggregate(student_id=str(uuid4())))
-        with self.assertRaises(EventProcessorStoppedError):
+    def test_wait_raises_cancelled_by_user_error(self) -> None:
+        with (
+            VerySlowReadModelPolicy.construct(
+                read_model_class=StudentAnalyticsReadModelWithPOPO,
+                env=self.env,
+            ) as policy,
+            policy.process(AggregatesApplication(env=self.env)) as p,
+        ):
+            p.upstream.save(StudentAggregate(student_id=str(uuid4())))
             sleep(0.5)
             p.stop()
-            p.wait(1000, timeout=10)
+            with self.assertRaises(CancelledByUserError):
+                p.wait(1000, timeout=10)
 
+    def test_wait_raises_timeout_error(self) -> None:
         with VerySlowReadModelPolicy.construct(
             read_model_class=StudentAnalyticsReadModelWithPOPO,
             env=self.env,
         ).process(AggregatesApplication(env=self.env)) as p:
             p.upstream.save(StudentAggregate(student_id=str(uuid4())))
-            sleep(0.5)
-            p.stop()
-            with self.assertRaises(EventProcessorStoppedError):
-                p.wait(1000, timeout=10)
-
-    def test_wait_raises_timeout_error(self) -> None:
-        p = VerySlowReadModelPolicy.construct(
-            read_model_class=StudentAnalyticsReadModelWithPOPO,
-            env=self.env,
-        ).process(AggregatesApplication(env=self.env))
-        p.upstream.save(StudentAggregate(student_id=str(uuid4())))
-        with self.assertRaises(TimeoutError):
-            sleep(0.5)
-            p.wait(1000, timeout=0.1)
-
-        p = VerySlowReadModelPolicy.construct(
-            read_model_class=StudentAnalyticsReadModelWithPOPO,
-            env=self.env,
-        ).process(AggregatesApplication(env=self.env))
-        p.upstream.save(StudentAggregate(student_id=str(uuid4())))
-        with self.assertRaises(TimeoutError), p:
-            sleep(0.5)
-            p.wait(1000, timeout=0.1)
+            with self.assertRaises(TimeoutError):
+                sleep(0.5)
+                p.wait(1000, timeout=0.1)
 
 
 class BrokenPolicyError(Exception):

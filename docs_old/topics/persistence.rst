@@ -872,7 +872,7 @@ The library's :class:`~eventsourcing.persistence.TrackingRecorder` class is an a
 for recording :ref:`tracking objects <Tracking objects>` and querying successfully recorded tracking
 objects.
 
-The :func:`~eventsourcing.persistence.TrackingRecorder.insert_tracking` method defines a method signature for
+The :func:`~eventsourcing.persistence.TrackingRecorder.insert_tracking_info` method defines a method signature for
 recording tracking objects.
 
 The :func:`~eventsourcing.persistence.TrackingRecorder.max_tracking_id` method defines a method signature for
@@ -1106,7 +1106,7 @@ a method to create a database table for tracking records.
     tracking = Tracking(notification_id=21, context_name="upstream")
 
     # Insert tracking object.
-    tracking_recorder.insert_tracking(tracking=tracking)
+    tracking_recorder.insert_tracking_info(tracking=tracking)
 
     # Get latest tracked position.
     assert tracking_recorder.max_tracking_id("upstream") == 21
@@ -1266,7 +1266,7 @@ a method to create a database table for tracking records.
     tracking = Tracking(notification_id=21, context_name="upstream")
 
     # Insert tracking object.
-    tracking_recorder.insert_tracking(tracking=tracking)
+    tracking_recorder.insert_tracking_info(tracking=tracking)
 
     # Get latest tracked position.
     assert tracking_recorder.max_tracking_id("upstream") == 21
@@ -1849,7 +1849,7 @@ Code reference
     :members:
     :undoc-members:
     :special-members: __init__
-    :private-members: _insert_tracking
+    :private-members: _insert_tracking_info
 
 .. automodule:: eventsourcing.sqlite
     :show-inheritance:
@@ -1864,5 +1864,5 @@ Code reference
     :members:
     :undoc-members:
     :special-members: __init__
-    :private-members: _insert_tracking
+    :private-members: _insert_tracking_info
 

@@ -60,7 +60,7 @@ class StudentAnalyticsReadModelTestCase(TestCase):
         self.assertIsInstance(r, AbstractTrackingRecorder)
 
         # Check the read model has processed no events.
-        self.assertIsNone(r.max_tracking_id("upstream"))
+        self.assertIsNone(r.max_tracked_position("upstream"))
 
         # Check the event counters are zero.
         self.assertEqual(r.get_student_registered_counter(), 0)
@@ -88,7 +88,7 @@ class StudentAnalyticsReadModelTestCase(TestCase):
         self.assertEqual(r.get_student_name_changed_counter(), 2)
 
         # Check the tracking objects have been recorded.
-        self.assertEqual(r.max_tracking_id("upstream"), 3)
+        self.assertEqual(r.max_tracked_position("upstream"), 3)
 
         # Check the tracking objects are recorded uniquely and atomically.
         with self.assertRaises(IntegrityError):
@@ -194,7 +194,7 @@ class StudentAnalyticsReadModelPolicy(
                 msg = "This is a deliberate bug"
                 raise SpannerThrownError(msg)
             case _:
-                self.read_model.insert_tracking(tracking)
+                self.read_model.insert_tracking_info(tracking)
 
 
 class AggregatesToReadModelTestCase[TReadModel: StudentAnalyticsReadModel](
@@ -216,13 +216,10 @@ class AggregatesToReadModelTestCase[TReadModel: StudentAnalyticsReadModel](
             aggregate = StudentAggregate(student_id=str(uuid4()))
             aggregate.change_name()
             aggregate.change_name()
-            notication_id = p.upstream.save(aggregate)
+            position = p.upstream.save(aggregate)
 
             # Wait for the events to be processed.
-            p.wait(
-                notification_id=notication_id,
-                timeout=100,
-            )
+            p.wait(position=position, timeout=100)
 
             # Query the read model.
             self.assertEqual(p.downstream.get_student_registered_counter(), 1)
@@ -232,13 +229,10 @@ class AggregatesToReadModelTestCase[TReadModel: StudentAnalyticsReadModel](
             aggregate = StudentAggregate(student_id=str(uuid4()))
             aggregate.change_name()
             aggregate.change_name()
-            notification_id = p.upstream.save(aggregate)
+            position = p.upstream.save(aggregate)
 
             # Wait for the events to be processed.
-            p.wait(
-                notification_id=notification_id,
-                timeout=100,
-            )
+            p.wait(position=position, timeout=100)
 
             # Query the read model.
             self.assertEqual(p.downstream.get_student_registered_counter(), 2)
@@ -265,8 +259,7 @@ class AggregatesToReadModelTestCase[TReadModel: StudentAnalyticsReadModel](
             # Wait times out (event has not been processed).
             with self.assertRaises(TimeoutError):
                 p.downstream.wait(
-                    context_name=p.upstream.environment.name,
-                    notification_id=notification_id,
+                    context_name=p.upstream.environment.name, position=notification_id
                 )
 
             # Wait times out (event has not been processed).
@@ -286,10 +279,14 @@ class DcbToReadModelTestCase(TestCase, ABC):
         return {}
 
     def test_event_counters_projection(self) -> None:
-        with StudentAnalyticsReadModelPolicy.construct(
-            read_model_class=self.read_model_class,
-            env=self.env,
-        ).process(DcbApplication(env=self.env)) as p:
+        with (
+            DcbApplication(env=self.env) as upstream,
+            StudentAnalyticsReadModelPolicy.construct(
+                read_model_class=self.read_model_class,
+                env=self.env,
+            ) as policy,
+            policy.process(upstream) as p,
+        ):
 
             # Write some events.
             student = StudentEntity()
@@ -337,8 +334,7 @@ class DcbToReadModelTestCase(TestCase, ABC):
             # Wait times out (event has not been processed).
             with self.assertRaises(TimeoutError):
                 p.downstream.wait(
-                    context_name=p.upstream.environment.name,
-                    notification_id=position,
+                    context_name=p.upstream.environment.name, position=position
                 )
             with self.assertRaises(SpannerThrownError):
                 p.wait(position)
@@ -402,9 +398,11 @@ class AggregatesToAggregatesTestCase(TestCase):
     env: ClassVar[dict[str, str]] = {}
 
     def test_event_sourced_projection(self) -> None:
-        with EventCountingAggregatesReadModel.construct(env=self.env).process(
-            AggregatesApplication(env=self.env)
-        ) as p:
+        with (
+            AggregatesApplication(env=self.env) as upstream,
+            EventCountingAggregatesReadModel.construct(env=self.env) as policy,
+            policy.process(upstream) as p,
+        ):
             app_max_id = p.upstream.recorder.max_notification_id()
             projection_max_id = p.downstream.app.recorder.max_notification_id()
 
@@ -641,9 +639,11 @@ class DcbToDcbReadModelTestCase(TestCase):
 
     def test_event_sourced_projection_consume_own_events(self) -> None:
         # Construct the consumer.
-        with EventCountingDcbReadModel.construct(env=self.env).process_self() as p:
+        with (
+            EventCountingDcbReadModel.construct(env=self.env) as policy,
+            policy.process_self() as p,
+        ):
             app = p.upstream
-            policy = p.downstream
             head = app.recorder.head()
 
             def fresh_metadata() -> dict[str, str]:

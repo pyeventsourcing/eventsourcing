@@ -114,7 +114,7 @@ class StudentAnalyticsReadModelWithPostgres(
 
     def _incr_counter(self, name: str, tracking: TrackingInfo) -> None:
         with self.datastore.transaction(commit=True) as curs:
-            self._insert_tracking(curs, tracking)
+            self._insert_tracking_info(curs, tracking)
             curs.execute(
                 query=self.incr_counter_statement,
                 params=(name,),
@@ -193,7 +193,6 @@ class TestAggregatesToReadModelWithPostgres(
                 read_model_class=self.read_model_class,
                 env=self.env,
             ) as policy,
-            self.assertRaises(CancelledByUserError),
             policy.process(AggregatesApplication(env=self.env)),
         ):
 
@@ -204,12 +203,11 @@ class TestAggregatesToReadModelWithPostgres(
             aggregate = StudentAggregate(student_id=str(uuid4()))
             aggregate.change_name()
             aggregate.change_name()
-            notification_id = write_model.save(aggregate)
+            position = write_model.save(aggregate)
 
             # Wait for events to be processed.
             read_model.wait(
-                context_name=write_model.environment.name,
-                notification_id=notification_id,
+                context_name=write_model.environment.name, position=position
             )
 
             # Query the read model.
@@ -220,12 +218,11 @@ class TestAggregatesToReadModelWithPostgres(
             aggregate = StudentAggregate(student_id=str(uuid4()))
             aggregate.change_name()
             aggregate.change_name()
-            notification_id = write_model.save(aggregate)
+            position = write_model.save(aggregate)
 
             # Wait for events to be processed.
             read_model.wait(
-                context_name=write_model.environment.name,
-                notification_id=notification_id,
+                context_name=write_model.environment.name, position=position
             )
 
             # Query the read model.
@@ -264,7 +261,7 @@ class TestAggregatesToReadModelWithPostgres(
             with self.assertRaises(TimeoutError):
                 read_model.wait(
                     context_name=write_model.environment.name,
-                    notification_id=write_model.recorder.max_notification_id(),
+                    position=write_model.recorder.max_notification_id(),
                 )
 
 

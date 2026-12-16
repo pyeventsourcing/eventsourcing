@@ -17,9 +17,8 @@ from eventsourcing.application import (
 )
 from eventsourcing.common import ClosingContextManager, Environment
 from eventsourcing.errors import (
-    EventProcessorStoppedError,
+    CancelledByUserError,
     ProgrammingError,
-    WaitInterruptedError,
 )
 from eventsourcing.metadata import set_metadata
 from eventsourcing.persistence.common import BaseInfrastructureFactory, TrackingInfo
@@ -103,8 +102,8 @@ class TrackingRecorderPolicy[
     read-model.
 
     Subclasses implement
-    :meth:`~eventsourcing.projection.DownstreamPolicy.process_event` to process
-    upstream events into :attr:`~eventsourcing.projection.ReadModelPolicy.read_model`
+    :meth:`~eventsourcing.projection.DownstreamPolicy.process_event` to process upstream
+    events into :attr:`~eventsourcing.projection.TrackingRecorderPolicy.read_model`
     by calling methods that can both update the read model and record tracking
     information atomically.
     """
@@ -174,7 +173,7 @@ class TrackingRecorderPolicy[
         """
         name = processor_name or upstream.environment.name
         subscription = upstream.application_subscription(
-            after=self.read_model.max_tracking_id(name),
+            after=self.read_model.max_tracked_position(name),
             topics=self.topics,
         )
         return EventProcessor(
@@ -265,7 +264,7 @@ class GenericDownstreamDcbPolicy[
         """
         name = processor_name or upstream.environment.name
         subscription = upstream.application_subscription(
-            after=self.app.recorder.max_tracking_id(name),
+            after=self.app.recorder.max_tracked_position(name),
             topics=self.topics,
         )
 
@@ -391,7 +390,7 @@ class GenericDownstreamAggregatesPolicy[
         """
         name = processor_name or upstream.environment.name
         subscription = upstream.application_subscription(
-            after=self.app.recorder.max_tracking_id(name),
+            after=self.app.recorder.max_tracked_position(name),
             topics=self.topics,
         )
 
@@ -483,7 +482,7 @@ class EventProcessor[
     ) -> None:
         """
         Starts the background processing thread iterating on the subscription
-        and calling .
+        and calling process_event() for each item.
         """
         self._name = name
         self._upstream = upstream
@@ -575,48 +574,55 @@ class EventProcessor[
     ) -> None:
         """Iterates over the subscription and calls process_event()."""
         try:
-            for envelope, tracking in subscription:
-                # Use the processor name rather than upstream name.
-                adjusted_tracking_info = TrackingInfo(
-                    context_name=processor_name,
-                    position=tracking.position,
-                )
-                with set_metadata(
-                    policy.metadata_policy(
-                        metadata={},
-                        envelope=envelope,
-                        tracking=adjusted_tracking_info,
+            with subscription:
+                for envelope, tracking in subscription:
+                    # Use the processor name rather than upstream name.
+                    adjusted_tracking_info = TrackingInfo(
+                        context_name=processor_name,
+                        position=tracking.position,
                     )
-                ):
-                    policy.process_event(envelope, adjusted_tracking_info)
+                    with set_metadata(
+                        policy.metadata_policy(
+                            metadata={},
+                            envelope=envelope,
+                            tracking=adjusted_tracking_info,
+                        )
+                    ):
+                        policy.process_event(envelope, adjusted_tracking_info)
         except BaseException as e:
-            p = event_processor()  # get reference from weakref
-            if p is not None:
-                p._unhandled_thread_error = e  # noqa: SLF001
-            else:
-                msg = "Event processor was deleted before error could be assigned:\n"
-                msg += format_exc()
-                warn(
-                    msg,
-                    RuntimeWarning,
-                    stacklevel=2,
-                )
+            if not (isinstance(e, CancelledByUserError) and has_been_stopped.is_set()):
+                p = event_processor()  # get reference from weakref
+                if p is not None:
+                    p._unhandled_thread_error = e  # noqa: SLF001
+                else:
+                    msg = (
+                        "Event processor was deleted before error could be assigned:\n"
+                    )
+                    msg += format_exc()
+                    warn(
+                        msg,
+                        RuntimeWarning,
+                        stacklevel=2,
+                    )
         finally:
             has_been_stopped.set()
 
-    def run_forever(self, timeout: float | None = None) -> None:
-        """Blocks until timeout, or until the runner is stopped or errors. Re-raises
-        any error otherwise exits normally
+    def run_forever(self, *, timeout: float | None = None) -> None:
+        """Blocks until timeout and then raises `TimeoutError`, or
+        until the processor errors when that error is raised, or
+        if stopped raises `~eventsourcing.errors.CancelledByUserError`.
         """
-        if self._has_been_stopped.wait(timeout=timeout):
-            self._maybe_raise_unhandled_thread_error()
-            raise EventProcessorStoppedError
-        self.stop()
-        raise TimeoutError
+        if not self._has_been_stopped.wait(timeout=timeout):
+            self.stop()
+            raise TimeoutError
+        self._maybe_raise_unhandled_thread_error()
+        self._maybe_reraise_handled_thread_error()
+        msg = "Event processor has been stopped"
+        raise CancelledByUserError(msg)
 
-    def wait(self, notification_id: int | None, timeout: float = 1.0) -> None:
+    def wait(self, position: int | None, *, timeout: float = 1.0) -> None:
         """Blocks until timeout, or until the tracking recorder has recorded a tracking
-        object that is greater than or equal to the given notification ID.
+        object that is greater than or equal to the given position.
         """
         if self._tracking_recorder is None:
             msg = "Event processor doesn't have a tracking recorder to wait on"
@@ -624,14 +630,14 @@ class EventProcessor[
         try:
             self._tracking_recorder.wait(
                 context_name=self.name,
-                notification_id=notification_id,
+                position=position,
                 timeout=timeout,
                 interrupt=self._has_been_stopped,
             )
-        except WaitInterruptedError:
+        except CancelledByUserError:
             self._maybe_raise_unhandled_thread_error()
             self._maybe_reraise_handled_thread_error()
-            raise EventProcessorStoppedError from None
+            raise
 
     def _maybe_raise_unhandled_thread_error(self) -> None:
         error = self._unhandled_thread_error
@@ -645,7 +651,10 @@ class EventProcessor[
             raise self._handled_thread_error
 
     def close(self) -> None:
-        """Stops the processor thread and runs the on_close cleanup callback."""
+        """
+        Stops the processor thread and waits for it to finish,
+        then closes upstream and the policy.
+        """
         try:
             try:
                 self.stop()

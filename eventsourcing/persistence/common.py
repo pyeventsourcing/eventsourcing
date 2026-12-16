@@ -17,13 +17,13 @@ from typing import (
 
 from eventsourcing.common import ClosingContextManager, Environment, WorksWithDecisions
 from eventsourcing.errors import (
+    CancelledByUserError,
     ConnectionNotFromPoolError,
     ConnectionPoolClosedError,
     ConnectionUnavailableError,
     InfrastructureFactoryError,
     ProgrammingError,
     TopicError,
-    WaitInterruptedError,
 )
 from eventsourcing.types import EnvelopeProtocol
 from eventsourcing.utils import (
@@ -784,36 +784,37 @@ class AbstractTrackingRecorder(Recorder, ABC):
     """
 
     @abstractmethod
-    def insert_tracking(self, tracking: TrackingInfo) -> None:
+    def insert_tracking_info(self, tracking: TrackingInfo) -> None:
         """Records a tracking object."""
 
     @abstractmethod
-    def max_tracking_id(self, context_name: str) -> int | None:
-        """Returns the largest notification ID across all recorded tracking objects
-        for the named application, or None if no tracking objects have been recorded.
+    def max_tracked_position(self, context_name: str) -> int | None:
+        """Returns the largest position across all recorded tracking objects
+        for the context name, or None if no tracking objects have been recorded.
         """
 
-    def has_tracking_id(self, context_name: str, notification_id: int | None) -> bool:
-        """Returns True if given notification_id is None or a tracking
-        object with the given context_name and a notification ID greater
-        than or equal to the given notification_id has been recorded.
+    def has_tracked_position(self, context_name: str, position: int | None) -> bool:
+        """Returns True if given position is None, or tracking
+        info with the given context_name and a position greater
+        than or equal to the given position has been recorded.
         """
-        if notification_id is None:
+        if position is None:
             return True
-        max_tracking_id = self.max_tracking_id(context_name)
-        return max_tracking_id is not None and max_tracking_id >= notification_id
+        max_tracked_position = self.max_tracked_position(context_name)
+        return max_tracked_position is not None and max_tracked_position >= position
 
     def wait(
         self,
         context_name: str,
-        notification_id: int | None,
+        position: int | None,
+        *,
         timeout: float = 1.0,
         interrupt: Event | None = None,
     ) -> None:
         """Block until a tracking object with the given application name and a
         notification ID greater than equal to the given value has been recorded.
 
-        Polls max_tracking_id() with exponential backoff until the timeout
+        Polls max_tracked_position() with exponential backoff until the timeout
         is reached, or until the optional interrupt event is set.
 
         The timeout argument should be a floating point number specifying a
@@ -822,24 +823,24 @@ class AbstractTrackingRecorder(Recorder, ABC):
 
         Raises `TimeoutError` if the timeout is reached.
 
-        Raises `~eventsourcing.errors.WaitInterruptedError` if the
+        Raises `~eventsourcing.errors.CancelledByUserError` if the
         `interrupt` is set before `timeout` is reached.
         """
         deadline = monotonic() + timeout
         sleep_interval_ms = 100.0
         max_sleep_interval_ms = 800.0
         while True:
-            if self.has_tracking_id(context_name, notification_id):
+            if self.has_tracked_position(context_name, position):
                 break
             if interrupt:
                 if interrupt.wait(timeout=sleep_interval_ms / 1000):
-                    raise WaitInterruptedError
+                    raise CancelledByUserError
             else:
                 sleep(sleep_interval_ms / 1000)
             remaining = deadline - monotonic()
             if remaining < 0:
                 msg = (
-                    f"Timed out waiting for notification {notification_id} "
+                    f"Timed out waiting for event at position {position} "
                     f"from application '{context_name}' to be processed"
                 )
                 raise TimeoutError(msg)

@@ -37,14 +37,14 @@ class StudentAnalyticsReadModelWithPOPO(
     def incr_student_registered_counter(self, tracking: TrackingInfo) -> None:
         with self._database_lock:
             self._assert_tracking_uniqueness(tracking)
-            self._insert_tracking(tracking)
+            self._insert_tracking_info(tracking)
             self._created_event_counter += 1
 
     @override
     def incr_student_name_changed_counter(self, tracking: TrackingInfo) -> None:
         with self._database_lock:
             self._assert_tracking_uniqueness(tracking)
-            self._insert_tracking(tracking)
+            self._insert_tracking_info(tracking)
             self._subsequent_event_counter += 1
 
 

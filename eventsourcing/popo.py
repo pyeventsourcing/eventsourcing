@@ -236,30 +236,33 @@ class POPOTrackingRecorder(POPORecorder, AbstractTrackingRecorder):
 
     def __init__(self) -> None:
         super().__init__()
-        self._max_tracking_ids: dict[str, int | None] = defaultdict(lambda: None)
+        self._max_tracked_positions: dict[str, int | None] = defaultdict(lambda: None)
 
     def _assert_tracking_uniqueness(self, tracking: TrackingInfo) -> None:
-        max_tracking_id = self._max_tracking_ids[tracking.context_name]
-        if max_tracking_id is not None and max_tracking_id >= tracking.position:
+        max_tracked_position = self._max_tracked_positions[tracking.context_name]
+        if (
+            max_tracked_position is not None
+            and max_tracked_position >= tracking.position
+        ):
             msg = (
                 f"Tracking notification ID {tracking.position} "
-                f"not greater than current max tracking ID {max_tracking_id}"
+                f"not greater than current max tracking ID {max_tracked_position}"
             )
             raise IntegrityError(msg)
 
     @override
-    def insert_tracking(self, tracking: TrackingInfo) -> None:
+    def insert_tracking_info(self, tracking: TrackingInfo) -> None:
         with self._database_lock:
             self._assert_tracking_uniqueness(tracking)
-            self._insert_tracking(tracking)
+            self._insert_tracking_info(tracking)
 
-    def _insert_tracking(self, tracking: TrackingInfo) -> None:
-        self._max_tracking_ids[tracking.context_name] = tracking.position
+    def _insert_tracking_info(self, tracking: TrackingInfo) -> None:
+        self._max_tracked_positions[tracking.context_name] = tracking.position
 
     @override
-    def max_tracking_id(self, context_name: str) -> int | None:
+    def max_tracked_position(self, context_name: str) -> int | None:
         with self._database_lock:
-            return self._max_tracking_ids[context_name]
+            return self._max_tracked_positions[context_name]
 
 
 class POPOProcessRecorder(
@@ -286,7 +289,7 @@ class POPOProcessRecorder(
         notification_ids = super()._update_table(stored_events, **kwargs)
         t: TrackingInfo | None = kwargs.get("tracking")
         if t:
-            self._insert_tracking(t)
+            self._insert_tracking_info(t)
         return notification_ids
 
 
@@ -439,7 +442,7 @@ class POPODcbRecorder(AbstractDcbRecorder, POPOTrackingRecorder):
                     raise IntegrityError(condition)
             if tracking is not None:
                 self._assert_tracking_uniqueness(tracking)
-                self._insert_tracking(tracking)
+                self._insert_tracking_info(tracking)
             if events:
                 sequenced_events = (
                     DcbSequencedEvent(

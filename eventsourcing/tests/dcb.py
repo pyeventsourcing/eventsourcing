@@ -6,7 +6,7 @@ from typing import Any, override
 from unittest import TestCase
 from uuid import uuid4
 
-from eventsourcing.errors import IntegrityError
+from eventsourcing.errors import CancelledByUserError, IntegrityError
 from eventsourcing.persistence.common import TrackingInfo
 from eventsourcing.persistence.dcb import (
     AbstractDcbRecorder,
@@ -640,10 +640,10 @@ class TestDcbRecorder(TestCase):
                 condition=failing_cond,
                 tracking=TrackingInfo(context_name="atomic-ctx", position=1),
             )
-        self.assertIsNone(self.recorder.max_tracking_id("atomic-ctx"))
+        self.assertIsNone(self.recorder.max_tracked_position("atomic-ctx"))
 
         # 4. Duplicate tracking MUST roll back event insertion in the same append().
-        self.recorder.insert_tracking(
+        self.recorder.insert_tracking_info(
             TrackingInfo(context_name="atomic-ctx", position=1)
         )
         with self.assertRaises(IntegrityError):
@@ -711,14 +711,17 @@ class TestDcbRecorder(TestCase):
             assert thread.received_event is not None  # for mypy
             self.assertEqual(position2, thread.received_event.position)
 
-    def test_insert_tracking(self) -> None:
-        max_tracking_id = self.recorder.max_tracking_id("some-context")
-        self.assertIsNone(max_tracking_id)
-        self.recorder.insert_tracking(
+        with self.assertRaises(CancelledByUserError):
+            next(subscription)
+
+    def test_insert_tracking_info(self) -> None:
+        max_tracked_position = self.recorder.max_tracked_position("some-context")
+        self.assertIsNone(max_tracked_position)
+        self.recorder.insert_tracking_info(
             TrackingInfo(context_name="some-context", position=2)
         )
-        max_tracking_id = self.recorder.max_tracking_id("some-context")
-        self.assertEqual(2, max_tracking_id)
+        max_tracked_position = self.recorder.max_tracked_position("some-context")
+        self.assertEqual(2, max_tracked_position)
         self.recorder.append(
             events=[],
             tracking=TrackingInfo(
@@ -726,8 +729,8 @@ class TestDcbRecorder(TestCase):
                 position=4,
             ),
         )
-        max_tracking_id = self.recorder.max_tracking_id("some-context")
-        self.assertEqual(4, max_tracking_id)
+        max_tracked_position = self.recorder.max_tracked_position("some-context")
+        self.assertEqual(4, max_tracked_position)
 
 
 class EnsureSubscriptionBlockAndReceive(threading.Thread):

@@ -17,6 +17,7 @@ from psycopg_pool.base import AttemptWithBackoff
 from eventsourcing.common import Environment
 from eventsourcing.dataclasses import Transcoder
 from eventsourcing.errors import (
+    CancelledByUserError,
     DatabaseError,
     DataError,
     IntegrityError,
@@ -834,8 +835,9 @@ class TestPostgresApplicationRecorder(
 
             # Check __next__ handles queue.Shutdown exception from Queue.get().
             count_notifications = 0
-            for _ in subscription:
-                count_notifications += 1
+            with self.assertRaises(CancelledByUserError):
+                for _ in subscription:
+                    count_notifications += 1
 
             self.assertEqual(0, count_notifications)
 
@@ -876,7 +878,10 @@ class TestPostgresApplicationRecorder(
             self.assertFalse(thread.is_alive())
 
             # Check __next__ handles the ShutDown exception from Queue.get()
-            self.assertEqual(0, len(errors))
+            # and the iterator raises CancelledByUserError (we called stop()).
+            self.assertEqual(1, len(errors), errors)
+            self.assertIsInstance(errors[0], CancelledByUserError)
+            self.assertEqual(str(errors[0]), "Subscription has been stopped")
 
     @override
     def test_concurrent_no_conflicts(self, initial_position: int = 0) -> None:
@@ -1118,8 +1123,8 @@ class TestPostgresTrackingRecorder(SetupPostgresDatastore, TrackingRecorderTestC
         return recorder
 
     @override
-    def test_insert_tracking(self) -> None:
-        super().test_insert_tracking()
+    def test_insert_tracking_info(self) -> None:
+        super().test_insert_tracking_info()
 
     def test_excessively_long_table_names_raise_error(self) -> None:
         with self.assertRaises(ProgrammingError):
@@ -1147,10 +1152,10 @@ class TestPostgresTrackingRecorder(SetupPostgresDatastore, TrackingRecorderTestC
 
         recorder = self.create_recorder(create_table=False)
         with self.assertRaises(ProgrammingError):
-            recorder.insert_tracking(TrackingInfo("upstream1", 10))
+            recorder.insert_tracking_info(TrackingInfo("upstream1", 10))
 
         with self.assertRaises(ProgrammingError):
-            recorder.insert_tracking(TrackingInfo("upstream1", 10))
+            recorder.insert_tracking_info(TrackingInfo("upstream1", 10))
 
     def test_migration_to_single_row_tracking(self) -> None:
         # Insert tracking single-row tracking, no table..."
@@ -1158,7 +1163,7 @@ class TestPostgresTrackingRecorder(SetupPostgresDatastore, TrackingRecorderTestC
         recorder = self.create_recorder(create_table=False)
         # Raises ProgrammingError because we haven't created the table.
         with self.assertRaises(ProgrammingError):
-            recorder.insert_tracking(TrackingInfo("upstream1", 1))
+            recorder.insert_tracking_info(TrackingInfo("upstream1", 1))
         self.assertFalse(recorder.tracking_table_exists)
         self.assertIsNone(recorder.tracking_migration_previous)
 
@@ -1167,7 +1172,7 @@ class TestPostgresTrackingRecorder(SetupPostgresDatastore, TrackingRecorderTestC
         recorder = self.create_recorder(create_table=False)
         # Raises ProgrammingError if we haven't created the table.
         with self.assertRaises(ProgrammingError):
-            recorder.insert_tracking(TrackingInfo("upstream1", 1))
+            recorder.insert_tracking_info(TrackingInfo("upstream1", 1))
         self.assertFalse(recorder.tracking_table_exists)
         self.assertIsNone(recorder.tracking_migration_previous)
 
@@ -1177,15 +1182,15 @@ class TestPostgresTrackingRecorder(SetupPostgresDatastore, TrackingRecorderTestC
         self.assertIsNone(recorder.tracking_migration_previous)
 
         # Insert some tracking records.
-        recorder.insert_tracking(TrackingInfo("upstream1", 1))
-        recorder.insert_tracking(TrackingInfo("upstream1", 3))
-        recorder.insert_tracking(TrackingInfo("upstream2", 1))
-        recorder.insert_tracking(TrackingInfo("upstream2", 2))
-        recorder.insert_tracking(TrackingInfo("upstream2", 3))
-        recorder.insert_tracking(TrackingInfo("upstream2", 4))
-        self.assertEqual(3, recorder.max_tracking_id("upstream1"))
-        self.assertTrue(recorder.has_tracking_id("upstream1", 2))
-        self.assertEqual(4, recorder.max_tracking_id("upstream2"))
+        recorder.insert_tracking_info(TrackingInfo("upstream1", 1))
+        recorder.insert_tracking_info(TrackingInfo("upstream1", 3))
+        recorder.insert_tracking_info(TrackingInfo("upstream2", 1))
+        recorder.insert_tracking_info(TrackingInfo("upstream2", 2))
+        recorder.insert_tracking_info(TrackingInfo("upstream2", 3))
+        recorder.insert_tracking_info(TrackingInfo("upstream2", 4))
+        self.assertEqual(3, recorder.max_tracked_position("upstream1"))
+        self.assertTrue(recorder.has_tracked_position("upstream1", 2))
+        self.assertEqual(4, recorder.max_tracked_position("upstream2"))
 
         # Migrate table for multi-row tracking.
         self.datastore.single_row_tracking = True
@@ -1195,9 +1200,9 @@ class TestPostgresTrackingRecorder(SetupPostgresDatastore, TrackingRecorderTestC
         self.assertEqual(1, recorder.tracking_migration_current)
 
         # Check records have been migrated.
-        self.assertEqual(3, recorder.max_tracking_id("upstream1"))
-        self.assertTrue(recorder.has_tracking_id("upstream1", 2))
-        self.assertEqual(4, recorder.max_tracking_id("upstream2"))
+        self.assertEqual(3, recorder.max_tracked_position("upstream1"))
+        self.assertTrue(recorder.has_tracked_position("upstream1", 2))
+        self.assertEqual(4, recorder.max_tracked_position("upstream2"))
 
         # Recreate table and check records have been migrated.
         recorder = self.create_recorder(create_table=True)
@@ -1205,7 +1210,7 @@ class TestPostgresTrackingRecorder(SetupPostgresDatastore, TrackingRecorderTestC
         self.assertEqual(1, recorder.tracking_migration_previous)
         self.assertEqual(1, recorder.tracking_migration_current)
 
-    def test_max_tracking_id_raises_programming_error_when_table_not_created(
+    def test_max_tracked_position_raises_programming_error_when_table_not_created(
         self,
     ) -> None:
         # Construct the recorder.
@@ -1213,9 +1218,9 @@ class TestPostgresTrackingRecorder(SetupPostgresDatastore, TrackingRecorderTestC
 
         # Select notifications without creating table.
         with self.assertRaises(ProgrammingError):
-            recorder.max_tracking_id(context_name="test")
+            recorder.max_tracked_position(context_name="test")
 
-    def test_insert_tracking_raises_programming_error_when_table_not_created(
+    def test_insert_tracking_info_raises_programming_error_when_table_not_created(
         self,
     ) -> None:
         # Construct the recorder.
@@ -1223,7 +1228,7 @@ class TestPostgresTrackingRecorder(SetupPostgresDatastore, TrackingRecorderTestC
 
         # Select notifications without creating table.
         with self.assertRaises(ProgrammingError):
-            recorder.insert_tracking(tracking=TrackingInfo("test", 10))
+            recorder.insert_tracking_info(tracking=TrackingInfo("test", 10))
 
 
 class TestPostgresProcessRecorder(SetupPostgresDatastore, ProcessRecorderTestCase):
@@ -1258,7 +1263,7 @@ class TestPostgresProcessRecorder(SetupPostgresDatastore, ProcessRecorderTestCas
                 tracking_table_name="n" + TRACKING_TABLE_NAME,
             )
 
-    def test_retry_max_tracking_id_after_closing_connection(self) -> None:
+    def test_retry_max_tracked_position_after_closing_connection(self) -> None:
         # This checks connection is recreated after InterfaceError.
 
         # Construct the recorder.
@@ -1286,7 +1291,7 @@ class TestPostgresProcessRecorder(SetupPostgresDatastore, ProcessRecorderTestCas
         conn_id_before = id(self.datastore.pool._pool[0])
 
         # Get max tracking ID.
-        notification_id = recorder.max_tracking_id("upstream")
+        notification_id = recorder.max_tracked_position("upstream")
         self.assertEqual(notification_id, 1)
 
         # Check the connection has been replaced.
@@ -1306,7 +1311,7 @@ class TestPostgresProcessRecorderErrors(SetupPostgresDatastore, TestCase):
             tracking_table_name=TRACKING_TABLE_NAME,
         )
 
-    def test_max_tracking_id_raises_programming_error_when_table_not_created(
+    def test_max_tracked_position_raises_programming_error_when_table_not_created(
         self,
     ) -> None:
         # Construct the recorder.
@@ -1314,7 +1319,7 @@ class TestPostgresProcessRecorderErrors(SetupPostgresDatastore, TestCase):
 
         # Get max tracking ID without creating table.
         with self.assertRaises(ProgrammingError):
-            recorder.max_tracking_id("upstream")
+            recorder.max_tracked_position("upstream")
 
 
 class TestPostgresFactory(InfrastructureFactoryTestCase[PostgresFactoryStreams]):

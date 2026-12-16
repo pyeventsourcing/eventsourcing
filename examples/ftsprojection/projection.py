@@ -63,7 +63,7 @@ class FtsPolicy(
                 )
                 self.read_model.update_pages_with_tracking([new_page], tracking)
             case _:
-                self.read_model.insert_tracking(tracking)
+                self.read_model.insert_tracking_info(tracking)
 
 
 class PostgresFtsTrackingRecorder(
@@ -75,7 +75,7 @@ class PostgresFtsTrackingRecorder(
     ) -> None:
         with self.datastore.transaction(commit=True) as curs:
             self._insert_pages(curs, pages)
-            self._insert_tracking(curs, tracking)
+            self._insert_tracking_info(curs, tracking)
 
     @override
     def update_pages_with_tracking(
@@ -83,7 +83,7 @@ class PostgresFtsTrackingRecorder(
     ) -> None:
         with self.datastore.transaction(commit=True) as curs:
             self._update_pages(curs, pages)
-            self._insert_tracking(curs, tracking)
+            self._insert_tracking_info(curs, tracking)
 
 
 class SQLiteFtsTrackingRecorder(
@@ -95,7 +95,7 @@ class SQLiteFtsTrackingRecorder(
     ) -> None:
         with self.datastore.transaction(commit=True) as curs:
             self._insert_pages(curs, pages)
-            self._insert_tracking(curs, tracking)
+            self._insert_tracking_info(curs, tracking)
 
     @override
     def update_pages_with_tracking(
@@ -103,4 +103,4 @@ class SQLiteFtsTrackingRecorder(
     ) -> None:
         with self.datastore.transaction(commit=True) as curs:
             self._update_pages(curs, pages)
-            self._insert_tracking(curs, tracking)
+            self._insert_tracking_info(curs, tracking)

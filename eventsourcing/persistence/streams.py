@@ -8,7 +8,11 @@ from typing import TYPE_CHECKING, Any, Self, get_origin, override
 
 from eventsourcing.common import WorksWithDecisions
 from eventsourcing.domain import NIL_UUID, Streamed
-from eventsourcing.errors import MapperDeserialisationError, ProgrammingError
+from eventsourcing.errors import (
+    CancelledByUserError,
+    MapperDeserialisationError,
+    ProgrammingError,
+)
 from eventsourcing.metadata import clear_metadata
 from eventsourcing.persistence.common import (
     AbstractMapper,
@@ -379,7 +383,8 @@ class ListenNotifyApplicationRecorderSubscription[
         # Stop the iteration if subscription has been stopped.
         if self._has_been_stopped:
             self._maybe_raise_thread_error()
-            raise StopIteration
+            msg = "Subscription has been stopped"
+            raise CancelledByUserError(msg)
 
         # Return a notification from previously obtained list.
         notification = self._notifications[self._notifications_index]

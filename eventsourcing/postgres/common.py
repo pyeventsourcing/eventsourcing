@@ -362,7 +362,7 @@ class PostgresTrackingRecorder(PostgresRecorder, AbstractTrackingRecorder):
                     Identifier(self.tracking_table_name),
                 )
             )
-            self.insert_tracking_statement = SQL(
+            self.insert_tracking_info_statement = SQL(
                 "INSERT INTO {0}.{1} "
                 "VALUES (%(context_name)s, %(notification_id)s) "
                 "ON CONFLICT (context_name) DO UPDATE "
@@ -394,14 +394,14 @@ class PostgresTrackingRecorder(PostgresRecorder, AbstractTrackingRecorder):
                     Identifier(self.tracking_table_name),
                 )
             )
-            self.insert_tracking_statement = SQL(
+            self.insert_tracking_info_statement = SQL(
                 "INSERT INTO {0}.{1} VALUES (%(context_name)s, %(notification_id)s)"
             ).format(
                 Identifier(self.datastore.schema),
                 Identifier(self.tracking_table_name),
             )
 
-        self.max_tracking_id_statement = SQL(
+        self.max_tracked_position_statement = SQL(
             "SELECT MAX(notification_id) FROM {0}.{1} WHERE context_name=%s"
         ).format(
             Identifier(self.datastore.schema),
@@ -413,7 +413,7 @@ class PostgresTrackingRecorder(PostgresRecorder, AbstractTrackingRecorder):
         # Get the migration version.
         try:
             self.tracking_migration_current = self.tracking_migration_previous = (
-                self.max_tracking_id(self.table_migration_identifier)
+                self.max_tracked_position(self.table_migration_identifier)
             )
         except ProgrammingError:
             pass
@@ -429,7 +429,7 @@ class PostgresTrackingRecorder(PostgresRecorder, AbstractTrackingRecorder):
 
     @override
     def _create_table(self, curs: Cursor[DictRow]) -> None:
-        max_tracking_ids: dict[str, int] = {}
+        max_tracked_positions: dict[str, int] = {}
         if (
             self.datastore.single_row_tracking
             and self.tracking_table_exists
@@ -461,10 +461,10 @@ class PostgresTrackingRecorder(PostgresRecorder, AbstractTrackingRecorder):
 
             # Get max tracking ID for each application name.
             for context_name in context_names:
-                curs.execute(self.max_tracking_id_statement, (context_name,))
-                max_tracking_id_row = curs.fetchone()
-                assert max_tracking_id_row is not None
-                max_tracking_ids[context_name] = max_tracking_id_row["max"]
+                curs.execute(self.max_tracked_position_statement, (context_name,))
+                max_tracked_position_row = curs.fetchone()
+                assert max_tracked_position_row is not None
+                max_tracked_positions[context_name] = max_tracked_position_row["max"]
             # Rename the table.
             rename = f"bkup1_{self.tracking_table_name}"[: self.MAX_IDENTIFIER_LEN]
             drop_table_statement = SQL("ALTER TABLE {0}.{1} RENAME TO {2}").format(
@@ -481,20 +481,22 @@ class PostgresTrackingRecorder(PostgresRecorder, AbstractTrackingRecorder):
             or (self.tracking_table_exists and not self.tracking_migration_previous)
         ):
             # Assume we just created a table for single-row tracking.
-            self._insert_tracking(
+            self._insert_tracking_info(
                 curs, TrackingInfo(self.table_migration_identifier, 1)
             )
             self.tracking_migration_current = 1
-            for context_name, max_tracking_id in max_tracking_ids.items():
-                self._insert_tracking(curs, TrackingInfo(context_name, max_tracking_id))
+            for context_name, max_tracked_position in max_tracked_positions.items():
+                self._insert_tracking_info(
+                    curs, TrackingInfo(context_name, max_tracked_position)
+                )
 
     @retry((InterfaceError, OperationalError), max_attempts=10, wait=0.2)
     @override
-    def insert_tracking(self, tracking: TrackingInfo) -> None:
+    def insert_tracking_info(self, tracking: TrackingInfo) -> None:
         with self.datastore.transaction(commit=True) as curs:
-            self._insert_tracking(curs, tracking)
+            self._insert_tracking_info(curs, tracking)
 
-    def _insert_tracking(
+    def _insert_tracking_info(
         self,
         curs: Cursor[DictRow],
         tracking: TrackingInfo,
@@ -502,7 +504,7 @@ class PostgresTrackingRecorder(PostgresRecorder, AbstractTrackingRecorder):
         self._check_has_multi_row_tracking_table(curs)
 
         curs.execute(
-            query=self.insert_tracking_statement,
+            query=self.insert_tracking_info_statement,
             params={
                 "context_name": tracking.context_name,
                 "notification_id": tracking.position,
@@ -522,7 +524,7 @@ class PostgresTrackingRecorder(PostgresRecorder, AbstractTrackingRecorder):
         if (
             not self.datastore.single_row_tracking
             and not self.has_checked_for_multi_row_tracking_table
-            and self._max_tracking_id(self.table_migration_identifier, c)
+            and self._max_tracked_position(self.table_migration_identifier, c)
         ):
             msg = "Can't do multi-row tracking with single-row tracking table"
             raise ProgrammingError(msg)
@@ -530,13 +532,15 @@ class PostgresTrackingRecorder(PostgresRecorder, AbstractTrackingRecorder):
 
     @retry((InterfaceError, OperationalError), max_attempts=10, wait=0.2)
     @override
-    def max_tracking_id(self, context_name: str) -> int | None:
+    def max_tracked_position(self, context_name: str) -> int | None:
         with self.datastore.get_connection() as conn, conn.cursor() as curs:
-            return self._max_tracking_id(context_name, curs)
+            return self._max_tracked_position(context_name, curs)
 
-    def _max_tracking_id(self, context_name: str, curs: Cursor[DictRow]) -> int | None:
+    def _max_tracked_position(
+        self, context_name: str, curs: Cursor[DictRow]
+    ) -> int | None:
         curs.execute(
-            query=self.max_tracking_id_statement,
+            query=self.max_tracked_position_statement,
             params=(context_name,),
             prepare=True,
         )
@@ -546,8 +550,8 @@ class PostgresTrackingRecorder(PostgresRecorder, AbstractTrackingRecorder):
 
     @retry((InterfaceError, OperationalError), max_attempts=10, wait=0.2)
     @override
-    def has_tracking_id(self, context_name: str, notification_id: int | None) -> bool:
-        return super().has_tracking_id(context_name, notification_id)
+    def has_tracked_position(self, context_name: str, position: int | None) -> bool:
+        return super().has_tracked_position(context_name, position)
 
 
 class BasePostgresFactory(BaseInfrastructureFactory):

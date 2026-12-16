@@ -16,14 +16,8 @@ class CancelledByUserError(EventSourcingError):
     Raised by read and subscription iterators when stopped by user
     application before reaching the end, for example when a context
     manager exits and then iterating continues, or their stop() method
-    is called.
-    """
-
-
-class CancelledByServerError(EventSourcingError):
-    """
-    Raised by read and subscription iterators when stopped by server
-    before reaching the end, for example when the server drops the call.
+    is called. Also raised by :meth:`~eventsourcing.projection.EventProcessor.wait`
+    and :meth:`~eventsourcing.projection.EventProcessor.run_forever`.
     """
 
 
@@ -103,6 +97,13 @@ class OperationalError(DatabaseError):
 class ConnectionUnavailableError(OperationalError, TimeoutError):
     """Raised when a request to get a connection from a
     connection pool times out.
+    """
+
+
+class CancelledByServerError(OperationalError):
+    """
+    Raised by read and subscription iterators when stopped by server
+    before reaching the end, for example when the server drops the call.
     """
 
 

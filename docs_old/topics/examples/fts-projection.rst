@@ -60,13 +60,13 @@ the :class:`~examples.ftscontentmanagement.postgres.PostgresFtsRecorder` class f
 It implements the method :func:`~examples.ftsprojection.projection.PostgresFtsView.insert_pages_with_tracking`
 required by :class:`~examples.ftsprojection.projection.FtsViewInterface` by calling within a database transaction both
 :func:`~examples.ftscontentmanagement.postgres.PostgresFtsRecorder._insert_pages` of :class:`~examples.ftscontentmanagement.postgres.PostgresFtsRecorder`
-and :func:`~eventsourcing.postgres.PostgresTrackingRecorder._insert_tracking` of :class:`~eventsourcing.postgres.PostgresTrackingRecorder`,
+and :func:`~eventsourcing.postgres.PostgresTrackingRecorder._insert_tracking_info` of :class:`~eventsourcing.postgres.PostgresTrackingRecorder`,
 so that new pages will be inserted in the full text search index atomically with tracking information.
 
 It implements the method :func:`~examples.ftsprojection.projection.PostgresFtsView.update_pages_with_tracking`
 required by :class:`~examples.ftsprojection.projection.FtsViewInterface` by calling within a database transaction both
 :func:`~examples.ftscontentmanagement.postgres.PostgresFtsRecorder._update_pages` of :class:`~examples.ftscontentmanagement.postgres.PostgresFtsRecorder`
-and :func:`~eventsourcing.postgres.PostgresTrackingRecorder._insert_tracking` of :class:`~eventsourcing.postgres.PostgresTrackingRecorder`,
+and :func:`~eventsourcing.postgres.PostgresTrackingRecorder._insert_tracking_info` of :class:`~eventsourcing.postgres.PostgresTrackingRecorder`,
 so that existing pages will be updated in the full text search index atomically with tracking information.
 
 .. literalinclude:: ../../../examples/ftsprojection/projection.py

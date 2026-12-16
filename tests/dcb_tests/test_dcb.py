@@ -135,11 +135,11 @@ class TestDcbSubscription(TestCase):
                 raise NotImplementedError
 
             @override
-            def insert_tracking(self, tracking: TrackingInfo) -> None:
+            def insert_tracking_info(self, tracking: TrackingInfo) -> None:
                 raise NotImplementedError
 
             @override
-            def max_tracking_id(self, context_name: str) -> int | None:
+            def max_tracked_position(self, context_name: str) -> int | None:
                 raise NotImplementedError
 
         class MySubscription(AbstractDcbSubscription[MyRecorder]):

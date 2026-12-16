@@ -6,7 +6,7 @@ from unittest import TestCase
 from uuid import uuid4
 
 from eventsourcing.common import Environment
-from eventsourcing.errors import IntegrityError, ProgrammingError
+from eventsourcing.errors import CancelledByUserError, IntegrityError, ProgrammingError
 from eventsourcing.persistence.dcb import (
     DcbAppendCondition,
     DcbEvent,
@@ -59,7 +59,7 @@ class TestPostgresDcbRecorder(TestDcbRecorder, WithPostgres):
             sleep(1)
 
         # Also check calling __next__ after stop().
-        with self.assertRaises(StopIteration):
+        with self.assertRaises(CancelledByUserError):
             subscription.__next__()
 
         # Also check calling __next__ after stop() after an error.

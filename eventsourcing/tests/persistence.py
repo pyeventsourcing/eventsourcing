@@ -21,7 +21,7 @@ from eventsourcing.domain import (
     Streamed,
     Tagged,
 )
-from eventsourcing.errors import IntegrityError, WaitInterruptedError
+from eventsourcing.errors import CancelledByUserError, IntegrityError
 from eventsourcing.persistence.common import (
     AbstractCipher,
     AbstractCompressor,
@@ -717,8 +717,10 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
             self.assertEqual(event3.stream_id, notifications[0].stream_id)
 
         # Start a subscription, call stop() during iteration.
-        with recorder.subscribe(after=initial_position) as subscription:
-
+        with (
+            recorder.subscribe(after=initial_position) as subscription,
+            self.assertRaises(CancelledByUserError),
+        ):
             # Receive events from the subscription.
             for i, _ in enumerate(subscription):
                 subscription.stop()
@@ -729,15 +731,16 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
         subscription = recorder.subscribe(after=None)
         with subscription:
             subscription.stop()
-            # Receive events from the subscription.
-            for _ in subscription:
-                # Shouldn't get here...
-                self.fail("Got here")
+            with self.assertRaises(CancelledByUserError):
+                # Receive events from the subscription.
+                for _ in subscription:
+                    # Shouldn't get here...
+                    self.fail("Got here")
 
         # Start a subscription, call stop() before entering context manager.
         subscription = recorder.subscribe(after=None)
         subscription.stop()
-        with subscription:
+        with subscription, self.assertRaises(CancelledByUserError):
             # Receive events from the subscription.
             for _ in subscription:
                 # Shouldn't get here...
@@ -763,7 +766,7 @@ class TrackingRecorderTestCase(TestCase, ABC):
     def create_recorder(self) -> AbstractTrackingRecorder:
         """"""
 
-    def test_insert_tracking(self) -> None:
+    def test_insert_tracking_info(self) -> None:
         tracking_recorder = self.create_recorder()
 
         # Construct tracking objects.
@@ -772,51 +775,49 @@ class TrackingRecorderTestCase(TestCase, ABC):
         tracking3 = TrackingInfo("upstream2", 21)
 
         # Insert tracking objects.
-        tracking_recorder.insert_tracking(tracking=tracking1)
-        tracking_recorder.insert_tracking(tracking=tracking2)
-        tracking_recorder.insert_tracking(tracking=tracking3)
-
-        # raise Exception(tracking_recorder.max_tracking_id(tracking1.context_name))
+        tracking_recorder.insert_tracking_info(tracking=tracking1)
+        tracking_recorder.insert_tracking_info(tracking=tracking2)
+        tracking_recorder.insert_tracking_info(tracking=tracking3)
 
         # Fail to insert same tracking object twice.
         with self.assertRaises(IntegrityError):
-            tracking_recorder.insert_tracking(tracking=tracking1)
+            tracking_recorder.insert_tracking_info(tracking=tracking1)
         with self.assertRaises(IntegrityError):
-            tracking_recorder.insert_tracking(tracking=tracking2)
+            tracking_recorder.insert_tracking_info(tracking=tracking2)
         with self.assertRaises(IntegrityError):
-            tracking_recorder.insert_tracking(tracking=tracking3)
+            tracking_recorder.insert_tracking_info(tracking=tracking3)
 
         # Get max tracking ID.
-        self.assertEqual(tracking_recorder.max_tracking_id("upstream1"), 22)
-        self.assertEqual(tracking_recorder.max_tracking_id("upstream2"), 21)
-        self.assertIsNone(tracking_recorder.max_tracking_id("upstream3"))
+        self.assertEqual(tracking_recorder.max_tracked_position("upstream1"), 22)
+        self.assertEqual(tracking_recorder.max_tracked_position("upstream2"), 21)
+        self.assertIsNone(tracking_recorder.max_tracked_position("upstream3"))
 
         # Check if an event notification has been processed.
-        self.assertTrue(tracking_recorder.has_tracking_id("upstream1", None))
-        self.assertTrue(tracking_recorder.has_tracking_id("upstream1", 20))
-        self.assertTrue(tracking_recorder.has_tracking_id("upstream1", 21))
-        self.assertTrue(tracking_recorder.has_tracking_id("upstream1", 22))
-        self.assertFalse(tracking_recorder.has_tracking_id("upstream1", 23))
+        self.assertTrue(tracking_recorder.has_tracked_position("upstream1", None))
+        self.assertTrue(tracking_recorder.has_tracked_position("upstream1", 20))
+        self.assertTrue(tracking_recorder.has_tracked_position("upstream1", 21))
+        self.assertTrue(tracking_recorder.has_tracked_position("upstream1", 22))
+        self.assertFalse(tracking_recorder.has_tracked_position("upstream1", 23))
 
-        self.assertTrue(tracking_recorder.has_tracking_id("upstream2", None))
-        self.assertTrue(tracking_recorder.has_tracking_id("upstream2", 20))
-        self.assertTrue(tracking_recorder.has_tracking_id("upstream2", 21))
-        self.assertFalse(tracking_recorder.has_tracking_id("upstream2", 22))
+        self.assertTrue(tracking_recorder.has_tracked_position("upstream2", None))
+        self.assertTrue(tracking_recorder.has_tracked_position("upstream2", 20))
+        self.assertTrue(tracking_recorder.has_tracked_position("upstream2", 21))
+        self.assertFalse(tracking_recorder.has_tracked_position("upstream2", 22))
 
-        self.assertTrue(tracking_recorder.has_tracking_id("upstream2", None))
-        self.assertFalse(tracking_recorder.has_tracking_id("upstream2", 22))
+        self.assertTrue(tracking_recorder.has_tracked_position("upstream2", None))
+        self.assertFalse(tracking_recorder.has_tracked_position("upstream2", 22))
 
         # Construct more tracking objects.
         tracking4 = TrackingInfo("upstream1", 23)
         tracking5 = TrackingInfo("upstream1", 24)
 
-        tracking_recorder.insert_tracking(tracking5)
+        tracking_recorder.insert_tracking_info(tracking5)
 
         # Can't fill in the gap.
         with self.assertRaises(IntegrityError):
-            tracking_recorder.insert_tracking(tracking4)
+            tracking_recorder.insert_tracking_info(tracking4)
 
-        self.assertTrue(tracking_recorder.has_tracking_id("upstream1", 23))
+        self.assertTrue(tracking_recorder.has_tracked_position("upstream1", 23))
 
     def test_wait(self) -> None:
         tracking_recorder = self.create_recorder()
@@ -827,13 +828,13 @@ class TrackingRecorderTestCase(TestCase, ABC):
             tracking_recorder.wait("upstream1", 21, timeout=0.1)
 
         tracking1 = TrackingInfo(position=21, context_name="upstream1")
-        tracking_recorder.insert_tracking(tracking=tracking1)
+        tracking_recorder.insert_tracking_info(tracking=tracking1)
         tracking_recorder.wait("upstream1", None)
         tracking_recorder.wait("upstream1", 10)
         tracking_recorder.wait("upstream1", 21)
         with self.assertRaises(TimeoutError):
             tracking_recorder.wait("upstream1", 22, timeout=0.1)
-        with self.assertRaises(WaitInterruptedError):
+        with self.assertRaises(CancelledByUserError):
             interrupt = Event()
             interrupt.set()
             tracking_recorder.wait("upstream1", 22, interrupt=interrupt)
@@ -849,7 +850,7 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
         recorder = self.create_recorder()
 
         # Get current position.
-        self.assertIsNone(recorder.max_tracking_id("upstream_app"))
+        self.assertIsNone(recorder.max_tracked_position("upstream_app"))
 
         # Write two stored events.
         stream_id1 = self.new_stream_id()
@@ -906,7 +907,7 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
 
         # Get current position.
         self.assertEqual(
-            recorder.max_tracking_id("upstream_app"),
+            recorder.max_tracked_position("upstream_app"),
             1,
         )
 
@@ -919,7 +920,7 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
 
         # Get current position.
         self.assertEqual(
-            recorder.max_tracking_id("upstream_app"),
+            recorder.max_tracked_position("upstream_app"),
             1,
         )
 
@@ -931,7 +932,7 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
 
         # Get current position.
         self.assertEqual(
-            recorder.max_tracking_id("upstream_app"),
+            recorder.max_tracked_position("upstream_app"),
             2,
         )
 
@@ -942,19 +943,19 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
 
         # Get current position.
         self.assertEqual(
-            recorder.max_tracking_id("upstream_app"),
+            recorder.max_tracked_position("upstream_app"),
             2,
         )
 
-    def test_has_tracking_id(self) -> None:
+    def test_has_tracked_position(self) -> None:
         # Construct the recorder.
         recorder = self.create_recorder()
 
-        self.assertTrue(recorder.has_tracking_id("upstream_app", None))
-        self.assertFalse(recorder.has_tracking_id("upstream_app", 1))
-        self.assertFalse(recorder.has_tracking_id("upstream_app", 2))
-        self.assertFalse(recorder.has_tracking_id("upstream_app", 3))
-        self.assertFalse(recorder.has_tracking_id("upstream_app", 4))
+        self.assertTrue(recorder.has_tracked_position("upstream_app", None))
+        self.assertFalse(recorder.has_tracked_position("upstream_app", 1))
+        self.assertFalse(recorder.has_tracked_position("upstream_app", 2))
+        self.assertFalse(recorder.has_tracked_position("upstream_app", 3))
+        self.assertFalse(recorder.has_tracked_position("upstream_app", 4))
 
         tracking1 = TrackingInfo(
             context_name="upstream_app",
@@ -970,20 +971,20 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
             tracking=tracking1,
         )
 
-        self.assertTrue(recorder.has_tracking_id("upstream_app", 1))
-        self.assertFalse(recorder.has_tracking_id("upstream_app", 2))
-        self.assertFalse(recorder.has_tracking_id("upstream_app", 3))
-        self.assertFalse(recorder.has_tracking_id("upstream_app", 4))
+        self.assertTrue(recorder.has_tracked_position("upstream_app", 1))
+        self.assertFalse(recorder.has_tracked_position("upstream_app", 2))
+        self.assertFalse(recorder.has_tracked_position("upstream_app", 3))
+        self.assertFalse(recorder.has_tracked_position("upstream_app", 4))
 
         recorder.insert_events(
             stored_events=[],
             tracking=tracking3,
         )
 
-        self.assertTrue(recorder.has_tracking_id("upstream_app", 1))
-        self.assertTrue(recorder.has_tracking_id("upstream_app", 2))
-        self.assertTrue(recorder.has_tracking_id("upstream_app", 3))
-        self.assertFalse(recorder.has_tracking_id("upstream_app", 4))
+        self.assertTrue(recorder.has_tracked_position("upstream_app", 1))
+        self.assertTrue(recorder.has_tracked_position("upstream_app", 2))
+        self.assertTrue(recorder.has_tracked_position("upstream_app", 3))
+        self.assertFalse(recorder.has_tracked_position("upstream_app", 4))
 
     def test_raises_when_lower_inserted_later(self) -> None:
         # Construct the recorder.
@@ -1006,7 +1007,7 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
 
         # Get current position.
         self.assertEqual(
-            recorder.max_tracking_id("upstream_app"),
+            recorder.max_tracked_position("upstream_app"),
             2,
         )
 
@@ -1019,7 +1020,7 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
 
         # Get current position.
         self.assertEqual(
-            recorder.max_tracking_id("upstream_app"),
+            recorder.max_tracked_position("upstream_app"),
             2,
         )
 

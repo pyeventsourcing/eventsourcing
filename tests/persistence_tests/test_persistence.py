@@ -2,7 +2,7 @@ from unittest import TestCase
 from unittest.mock import Mock
 from uuid import uuid4
 
-from eventsourcing.errors import ProgrammingError
+from eventsourcing.errors import CancelledByUserError, ProgrammingError
 from eventsourcing.persistence.streams import (
     AbstractApplicationRecorder,
     ListenNotifyApplicationRecorderSubscription,
@@ -27,7 +27,7 @@ class TestListNotifySubscriptionSubscription(TestCase):
 
         subscription._thread_error = None
 
-        with self.assertRaises(StopIteration):
+        with self.assertRaises(CancelledByUserError):
             next(subscription)
 
         subscription._notifications = [
@@ -62,7 +62,7 @@ class TestListNotifySubscriptionSubscription(TestCase):
 
         subscription.stop()
 
-        with self.assertRaises(StopIteration):
+        with self.assertRaises(CancelledByUserError):
             next(subscription)
 
         subscription._notifications = [

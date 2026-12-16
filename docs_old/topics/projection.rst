@@ -256,7 +256,7 @@ The example below indicates how the projection's materialised view can be define
             with self._database_lock:
                 # Insert tracking record...
                 self._assert_tracking_uniqueness(tracking)
-                self._insert_tracking(tracking)
+                self._insert_tracking_info(tracking)
                 # ...and then update materialised view.
 
     class MySQLiteMaterialisedView(MyMaterialisedViewInterface, SQLiteTrackingRecorder):

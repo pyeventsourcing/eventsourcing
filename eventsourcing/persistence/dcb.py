@@ -8,7 +8,11 @@ from typing import TYPE_CHECKING, Any, Self, override
 
 from eventsourcing.common import WorksWithDecisions
 from eventsourcing.domain import Selector, Tagged
-from eventsourcing.errors import MapperDeserialisationError, ProgrammingError
+from eventsourcing.errors import (
+    CancelledByUserError,
+    MapperDeserialisationError,
+    ProgrammingError,
+)
 from eventsourcing.metadata import clear_metadata
 from eventsourcing.persistence.common import (
     AbstractMapper,
@@ -402,8 +406,10 @@ class DcbListenNotifySubscription[TRecorder: AbstractDcbRecorder](
 
     @override
     def __exit__(self, *args: object, **kwargs: Any) -> None:
-        super().__exit__(*args, **kwargs)
-        self._pull_thread.join()
+        try:
+            super().__exit__(*args, **kwargs)
+        finally:
+            self._pull_thread.join()
 
     @override
     def stop(self) -> None:
@@ -431,7 +437,7 @@ class DcbListenNotifySubscription[TRecorder: AbstractDcbRecorder](
             # Maybe raise thread error.
             if self._thread_error is not None:
                 raise self._thread_error
-            raise StopIteration
+            raise CancelledByUserError
 
         # Return an event from previously obtained list.
         event = self._events[self._events_index]

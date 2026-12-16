@@ -160,8 +160,8 @@ class TestPOPOTrackingRecorder(TrackingRecorderTestCase):
         super().test_wait()
 
     @override
-    def test_insert_tracking(self) -> None:
-        super().test_insert_tracking()
+    def test_insert_tracking_info(self) -> None:
+        super().test_insert_tracking_info()
 
 
 class TestPOPOProcessRecorder(ProcessRecorderTestCase):
