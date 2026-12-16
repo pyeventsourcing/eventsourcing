@@ -2,7 +2,7 @@
 
 So far, every query in our Dog School application has looked up a single dog by its ID. What if you want a cross-cutting view—such as a leaderboard of the most popular tricks across all dogs—without scanning every dog's history on each request?
 
-In event sourcing, you solve this with a **read model** updated asynchronously by an **event processing policy**. Version 10 provides `DownstreamDcbPolicy` (for projecting into a downstream DCB application) and `TrackingRecorderPolicy` (for projecting into a custom SQL or key-value store). Both track their progress automatically using `TrackingInfo` so every upstream event is processed at most once, even across restarts.
+In event sourcing, you solve this with a **read model** updated asynchronously by an **event processing policy**. Version 10 provides `DownstreamDcbPolicy` (for projecting into a downstream DCB application) and `TrackingRecorderPolicy` (for projecting into a custom SQL or key-value store). Both track their progress automatically using `TrackingInfo` so every upstream event is processed with exactly-once semantics across crashes and restarts.
 
 By the end of Part 5, you will have:
 
@@ -126,8 +126,9 @@ You should see:
 Trick leaderboard: [('roll over', 2), ('sit', 1)]
 ```
 
-> **Note:** If you want to project directly into a custom SQL table, Redis, or another external store instead of a downstream `DcbApplication`, subclass `eventsourcing.TrackingRecorderPolicy` with an `AbstractTrackingRecorder`. The `policy.process(app)` and `processor.wait(...)` workflow is identical.
-
+```{note}
+If you want to project directly into a custom SQL table, Redis, or another external store instead of a downstream `DcbApplication`, subclass `eventsourcing.TrackingRecorderPolicy` with an `AbstractTrackingRecorder`. The `policy.process(app)` and `processor.wait(...)` workflow is identical.
+```
 ## Next steps
 
 Everything so far has run in memory. In **Part 6: Switching Persistence Backends**, you will run your Dog School application against **PostgreSQL** and **UmaDB** without changing a single line of domain or application code.

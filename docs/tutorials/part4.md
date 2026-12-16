@@ -61,14 +61,9 @@ def test_add_trick() -> None:
 
 
 def test_add_trick_requires_registered_dog() -> None:
-    try:
-        given().when(
-            AddTrick(dog_id="dog-1", trick="roll over")
-        ).then()
-    except AssertionError:
-        pass
-    else:
-        raise AssertionError("Expected AssertionError for unregistered dog")
+    given().when(
+        AddTrick(dog_id="dog-1", trick="roll over")
+    ).then_raises(AssertionError)
 
 
 def test_dog_view() -> None:
