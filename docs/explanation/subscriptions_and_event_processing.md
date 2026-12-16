@@ -72,6 +72,7 @@ Because subscriptions operate at the **database level** rather than through in-m
 | **Bounded read** (`read()`, `get()`) | Raises `StopIteration` when exhausted | Raises `CancelledByUserError` (if supported by backend) | Raises `PersistenceError` / `MapperDeserialisationError` |
 | **`next(subscription)`** | Yields item or blocks (never `StopIteration`) | Raises `CancelledByUserError` | Raises `OperationalError` / `CancelledByServerError` |
 | **`with subscription:` exit** (e.g. after `break`) | Quiet (`None`) | Quiet (`None`) | Quiet (`None`) |
+| **`recorder.wait(pos)`** | Returns `None` once `pos` is tracked (or `TimeoutError`) | Raises `CancelledByUserError` (if `interrupt` is given and set)  | Raises `PersistenceError` |
 | **`processor.wait(pos)`** | Returns `None` once `pos` is tracked (or `TimeoutError`) | Raises `CancelledByUserError` | Re-raises policy or subscription exception |
 | **`processor.run_forever()`** | Never returns `None` (raises `TimeoutError` if timed out) | Raises `CancelledByUserError` | Re-raises policy or subscription exception |
 | **`processor.close()` / `with processor:` exit** | Quiet (`None`) | Quiet (`None`) | Raises unobserved thread error (or attaches note if `with` block already raised) |
