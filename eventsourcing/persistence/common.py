@@ -811,42 +811,43 @@ class AbstractTrackingRecorder(Recorder, ABC):
         timeout: float = 1.0,
         interrupt: Event | None = None,
     ) -> None:
-        """Block until a tracking object with the given application name and a
-        notification ID greater than equal to the given value has been recorded.
+        """Block until a tracking record for ``context_name`` with a position
+        greater than or equal to ``position`` has been recorded.
 
-        Polls max_tracked_position() with exponential backoff until the timeout
-        is reached, or until the optional interrupt event is set.
+        Polls :meth:`has_tracked_position` with exponential backoff until
+        ``timeout`` seconds have elapsed, or until the optional ``interrupt``
+        event is set. Returns immediately if ``position`` is ``None`` or has
+        already been tracked.
 
-        The timeout argument should be a floating point number specifying a
-        timeout for the operation in seconds (or fractions thereof). The default
-        is 1.0 seconds.
+        Raises `TimeoutError` if ``timeout`` is reached first.
 
-        Raises `TimeoutError` if the timeout is reached.
-
-        Raises `~eventsourcing.errors.CancelledByUserError` if the
-        `interrupt` is set before `timeout` is reached.
+        Raises `~eventsourcing.errors.CancelledByUserError` if ``interrupt``
+        is set before ``position`` is tracked.
         """
+        if self.has_tracked_position(context_name, position):
+            return
+
         deadline = monotonic() + timeout
-        sleep_interval_ms = 100.0
-        max_sleep_interval_ms = 800.0
+        sleep_interval = 0.005
+        max_sleep_interval = 0.5
         while True:
-            if self.has_tracked_position(context_name, position):
-                break
-            if interrupt:
-                if interrupt.wait(timeout=sleep_interval_ms / 1000):
-                    raise CancelledByUserError
-            else:
-                sleep(sleep_interval_ms / 1000)
             remaining = deadline - monotonic()
-            if remaining < 0:
+            if remaining <= 0:
                 msg = (
                     f"Timed out waiting for event at position {position} "
                     f"from application '{context_name}' to be processed"
                 )
                 raise TimeoutError(msg)
-            sleep_interval_ms = min(
-                sleep_interval_ms * 2, remaining * 1000, max_sleep_interval_ms
-            )
+            wait_time = min(sleep_interval, remaining)
+            if interrupt is not None:
+                if interrupt.wait(timeout=wait_time):
+                    msg = "Tracking wait has been stopped"
+                    raise CancelledByUserError(msg)
+            else:
+                sleep(wait_time)
+            if self.has_tracked_position(context_name, position):
+                return
+            sleep_interval = min(sleep_interval * 2, max_sleep_interval)
 
 
 class AbstractMapper[TEnvelope: EnvelopeProtocol[Any], TDecision, TSerialized](
