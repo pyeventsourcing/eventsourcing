@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import hashlib
 import threading
 from typing import TYPE_CHECKING, Any, NamedTuple, override
 
@@ -7,7 +9,13 @@ from psycopg.sql import SQL, Composed, Identifier
 from psycopg.types.json import Jsonb
 
 from eventsourcing.domain import NIL_UUID
-from eventsourcing.errors import IntegrityError, InternalError
+from eventsourcing.errors import (
+    IntegrityError,
+    InterfaceError,
+    InternalError,
+    OperationalError,
+    ProgrammingError,
+)
 from eventsourcing.persistence.dcb import (
     AbstractDcbRecorder,
     DcbAppendCondition,
@@ -22,14 +30,16 @@ from eventsourcing.persistence.dcb import (
 from eventsourcing.postgres.common import (
     BasePostgresFactory,
     PostgresDatastore,
+    PostgresRecorder,
     PostgresTrackingRecorder,
 )
+from eventsourcing.utils import retry
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from uuid import UUID
 
-    from psycopg import Connection, Cursor
+    from psycopg import Cursor
     from psycopg.abc import Params
     from psycopg.rows import DictRow
 
@@ -85,8 +95,8 @@ CREATE INDEX IF NOT EXISTS {type_id_index} ON
 
 DB_TABLE_DCB_TAGS = SQL("""
 CREATE TABLE IF NOT EXISTS {schema}.{tags_table} (
-    tag text,
-    id bigint REFERENCES {schema}.{events_table} (id)
+    tag text NOT NULL,
+    id bigint NOT NULL REFERENCES {schema}.{events_table} (id)
 ) WITH (
     autovacuum_enabled = true,
     autovacuum_vacuum_threshold = 100000000,  -- Effectively disables VACUUM
@@ -235,13 +245,22 @@ ORDER BY e.id {direction}
 SQL_UNCONDITIONAL_APPEND = SQL("""
 SELECT * FROM {schema}.{unconditional_append}(%(events)s) as max_id
 """)
-# DB_FUNCTION_NAME_DCB_UNCONDITIONAL_APPEND_TT = "dcb_unconditional_append"
+
 DB_FUNCTION_UNCONDITIONAL_APPEND = SQL("""
 CREATE OR REPLACE FUNCTION {schema}.{unconditional_append}(
     new_events {schema}.{event_type}[]
 ) RETURNS SETOF bigint
 LANGUAGE plpgsql AS $$
 BEGIN
+    IF COALESCE(cardinality(new_events), 0) = 0 THEN
+        RETURN QUERY SELECT 0::bigint;
+        RETURN;
+    END IF;
+
+    -- Serialize writers so sequence allocation matches commit order
+    SET LOCAL lock_timeout = '{lock_timeout}s';
+    LOCK TABLE {schema}.{events_table} IN EXCLUSIVE MODE;
+
     RETURN QUERY
     WITH new_data AS (
         SELECT * FROM unnest(new_events)
@@ -264,7 +283,6 @@ BEGIN
     )
     SELECT MAX(id) FROM inserted;
     NOTIFY {channel};
-
 END
 $$;
 """)
@@ -274,7 +292,7 @@ SELECT * FROM {schema}.{conditional_append}(
     %(query_items)s, %(after)s, %(events)s
 ) as max_id
 """)
-# DB_FUNCTION_NAME_DCB_CONDITIONAL_APPEND_TT = "dcb_conditional_append"
+
 DB_FUNCTION_CONDITIONAL_APPEND = SQL("""
 CREATE OR REPLACE FUNCTION {schema}.{conditional_append}(
     query_items {schema}.{query_item_type}[],
@@ -418,6 +436,17 @@ _BACKWARD_SQL_KWARGS = {
 }
 
 
+def _derive_identifier(base: str, suffix: str) -> str:
+    name = f"{base}{suffix}"
+    if len(name) <= PostgresRecorder.MAX_IDENTIFIER_LEN:
+        return name
+    digest = hashlib.sha256(base.encode("utf-8")).hexdigest()[:8]  # pragma: no cover
+    prefix_len = (  # pragma: no cover
+        PostgresRecorder.MAX_IDENTIFIER_LEN - len(suffix) - len(digest) - 1
+    )
+    return f"{base[:prefix_len]}_{digest}{suffix}"  # pragma: no cover
+
+
 class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
     """
     PostgreSQL DCB recorder using a tag-table schema, PL/pgSQL functions
@@ -429,20 +458,35 @@ class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
         datastore: PostgresDatastore,
         *,
         events_table_name: str = "dcb_events",
+        tracking_table_name: str | None = None,
     ):
-        super().__init__(datastore, tracking_table_name=events_table_name + "_tracking")
+        self.check_identifier_length(events_table_name)
+        resolved_tracking_table = (
+            tracking_table_name
+            if tracking_table_name is not None
+            else _derive_identifier(events_table_name, "_tracking")
+        )
+        super().__init__(datastore, tracking_table_name=resolved_tracking_table)
+
         # Define identifiers.
-        self.events_table_name = events_table_name + "_event"
+        self.events_table_name = events_table_name
         self.channel_name = self.events_table_name.replace(".", "_")
-        self.tags_table_name = events_table_name + "_tag"
-        self.index_name_id_cover_type = self.events_table_name + "_idx_id_type"
-        self.index_name_type_id = self.events_table_name + "_idx_type_id"
-        self.index_name_tag_id = self.tags_table_name + "_idx_tag_id"
-        self.unconditional_append_func_name = events_table_name + "_uappend"
-        self.conditional_append_func_name = events_table_name + "_cappend"
+        self.tags_table_name = _derive_identifier(self.events_table_name, "_tags")
+        self.index_name_id_cover_type = _derive_identifier(
+            self.events_table_name, "_idx_id_type"
+        )
+        self.index_name_type_id = _derive_identifier(
+            self.events_table_name, "_idx_type_id"
+        )
+        self.index_name_tag_id = _derive_identifier(self.tags_table_name, "_idx_tag_id")
+        self.unconditional_append_func_name = _derive_identifier(
+            self.events_table_name, "_uappend"
+        )
+        self.conditional_append_func_name = _derive_identifier(
+            self.events_table_name, "_cappend"
+        )
 
         # Check identifier lengths.
-        self.check_identifier_length(self.events_table_name)
         self.check_identifier_length(self.tags_table_name)
         self.check_identifier_length(self.index_name_id_cover_type)
         self.check_identifier_length(self.index_name_type_id)
@@ -527,6 +571,7 @@ class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
         direction_kwargs = _BACKWARD_SQL_KWARGS if backwards else _FORWARD_SQL_KWARGS
         return sql.format(**self.sql_kwargs, **direction_kwargs)
 
+    @retry((InterfaceError, OperationalError), max_attempts=10, wait=0.2)
     @override
     def head(self) -> int | None:
         with self.datastore.cursor() as curs:
@@ -534,6 +579,7 @@ class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
             row = curs.fetchone()
             return row["max"] if row is not None else None
 
+    @retry((InterfaceError, OperationalError), max_attempts=10, wait=0.2)
     @override
     def read(
         self,
@@ -666,7 +712,7 @@ class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
             DcbSequencedEvent(
                 event=DcbEvent(
                     type=row["type"],
-                    data=row["data"],
+                    data=bytes(row["data"]),
                     tags=row["tags"],
                     event_id=row["event_id"] or NIL_UUID,
                     metadata=row["metadata"] or {},
@@ -743,6 +789,7 @@ class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
             after=after,
         )
 
+    @retry((InterfaceError, OperationalError), max_attempts=10, wait=0.2)
     @override
     def append(
         self,
@@ -757,13 +804,13 @@ class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
 
         # Single-statement appends do not need an explicit outer transaction block
         # unless paired with tracking insertion.
-        needs_transaction = bool(tracking and (events or condition is not None))
+        needs_transaction = tracking is not None
         with (
             self.datastore.transaction(commit=True)
             if needs_transaction
             else self.datastore.cursor()
         ) as curs:
-            if tracking:
+            if tracking is not None:
                 self._insert_tracking_info(curs, tracking)
             if condition is not None:
                 psycopg_dcb_query_items = self._construct_psycopg_query_items(
@@ -808,11 +855,25 @@ class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
 
         return row["max_id"]
 
+    def _get_composite_python_type(self, type_name: str) -> Any:
+        try:
+            return self.datastore.psycopg_python_types[type_name]
+        except KeyError:  # pragma: no cover
+            self.datastore.register_type_adapters()
+        try:  # pragma: no cover
+            return self.datastore.psycopg_python_types[type_name]
+        except KeyError:  # pragma: no cover
+            msg = f"Composite type '{type_name}' not found"
+            raise ProgrammingError(msg) from None
+
     def _construct_psycopg_dcb_events(
         self, dcb_events: Sequence[DcbEvent]
     ) -> list[PsycopgDcbEvent]:
+        if not dcb_events:
+            return []
+        event_cls = self._get_composite_python_type(DB_TYPE_NAME_DCB_EVENT_TT)
         return [
-            self.datastore.psycopg_python_types[DB_TYPE_NAME_DCB_EVENT_TT](
+            event_cls(
                 type=e.type,
                 data=e.data,
                 tags=list(e.tags),
@@ -825,10 +886,13 @@ class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
     def _construct_psycopg_query_items(
         self, query_items: Sequence[DcbQueryItem]
     ) -> list[PsycopgDcbQueryItem]:
+        if not query_items:
+            return []
+        query_item_cls = self._get_composite_python_type(DB_TYPE_NAME_DCB_QUERY_ITEM_TT)
         return [
-            self.datastore.psycopg_python_types[DB_TYPE_NAME_DCB_QUERY_ITEM_TT](
+            query_item_cls(
                 types=list(dict.fromkeys(q.types)),
-                # Deduplicate tags so cardinality(ri.tags) equals COUNT(DISTINCT t.tag)
+                # Deduplicate tags so cardinality matches COUNT(DISTINCT t.tag).
                 tags=list(dict.fromkeys(q.tags)),
             ) for q in query_items
         ]
@@ -885,38 +949,56 @@ class PostgresDcbSubscription(DcbListenNotifySubscription[PostgresDcbRecorder]):
         query: DcbQuery | None = None,
         after: int | None = None,
     ) -> None:
+        assert isinstance(recorder, PostgresDcbRecorder)
+        self._is_listening = threading.Event()
+        self._listen_thread = threading.Thread(target=self._listen_to_db)
         super().__init__(recorder=recorder, query=query, after=after)
-        self._has_listen_connection = threading.Event()
-        self._listen_connection: Connection[dict[str, Any]] | None = None
-        self._listen_thread = threading.Thread(target=self._listen, daemon=True)
-        self._listen_thread.start()
 
     @override
     def __exit__(self, *args: object, **kwargs: Any) -> None:
-        super().__exit__(*args, **kwargs)
-        self._listen_thread.join()
-
-    def _listen(self) -> None:
-        recorder = self._recorder
         try:
-            with recorder.datastore.get_connection() as conn:
-                self._listen_connection = conn
-                self._has_listen_connection.set()
-                conn.execute(
-                    SQL("LISTEN {0}").format(Identifier(recorder.channel_name))
-                )
-                while not self._has_been_stopped and not self._thread_error:
-                    # Wait for at most 1s so that the loop condition is
-                    # checked regularly, and the thread can stop even when
-                    # no notify messages are received. We aren't interested
-                    # in the actual notify messages, just that one arrived.
-                    for _ in conn.notifies(timeout=1, stop_after=1):
-                        self._has_been_notified.set()
+            super().__exit__(*args, **kwargs)
+        finally:
+            self._listen_thread.join()
 
+    @override
+    def _listen(self) -> None:
+        self._listen_thread.start()
+        self._is_listening.wait()
+        try:
+            self._maybe_raise_thread_error()
+        except BaseException:  # pragma: no cover
+            self._listen_thread.join()
+            raise
+
+    def _listen_to_db(self) -> None:
+        try:
+            with self._recorder.datastore.get_connection() as conn:
+                conn.execute(
+                    SQL("LISTEN {0}").format(Identifier(self._recorder.channel_name))
+                )
+                self._is_listening.set()
+                try:
+                    while not self._has_been_stopped and not self._thread_error:
+                        # Wait for at most 0.1s so that the loop condition is
+                        # checked regularly, and the thread can stop even when
+                        # no notify messages are received. We aren't interested
+                        # in the actual notify messages, just that one arrived.
+                        for _ in conn.notifies(timeout=0.1, stop_after=1):
+                            self._has_been_notified.set()
+                finally:
+                    if not conn.closed:
+                        with contextlib.suppress(Exception):
+                            conn.execute(
+                                SQL("UNLISTEN {0}").format(
+                                    Identifier(self._recorder.channel_name)
+                                )
+                            )
         except BaseException as e:  # pragma: no cover
-            if self._thread_error is None:
-                self._thread_error = e
+            self._maybe_set_thread_error(e)
             self.stop()
+        finally:
+            self._is_listening.set()
 
 
 class PostgresFactoryDcb(
@@ -930,11 +1012,10 @@ class PostgresFactoryDcb(
     @override
     def dcb_recorder(self) -> PostgresDcbRecorder:
         prefix = self.env.name.lower() or "dcb"
-
-        dcb_table_name = prefix + "_events"
         recorder = PostgresDcbRecorder(
             datastore=self.datastore,
-            events_table_name=dcb_table_name,
+            events_table_name=f"{prefix}_events",
+            tracking_table_name=f"{prefix}_tracking",
         )
         if self.env_create_table():
             recorder.create_table()

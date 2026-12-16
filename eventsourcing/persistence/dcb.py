@@ -401,8 +401,20 @@ class DcbListenNotifySubscription[TRecorder: AbstractDcbRecorder](
         self._events_queue: Queue[Sequence[DcbSequencedEvent]] = Queue(maxsize=10)
         self._has_been_notified = threading.Event()
         self._thread_error: BaseException | None = None
+        self._listen()
         self._pull_thread = threading.Thread(target=self._loop_on_pull)
         self._pull_thread.start()
+
+    def _listen(self) -> None:
+        """Hook for subclasses to subscribe to notifications before polling starts."""
+
+    def _maybe_set_thread_error(self, e: BaseException) -> None:
+        if self._thread_error is None:
+            self._thread_error = e
+
+    def _maybe_raise_thread_error(self) -> None:
+        if self._thread_error is not None:
+            raise self._thread_error
 
     @override
     def __exit__(self, *args: object, **kwargs: Any) -> None:
@@ -434,10 +446,9 @@ class DcbListenNotifySubscription[TRecorder: AbstractDcbRecorder](
 
         # Stop the iteration if subscription has been stopped.
         if self._has_been_stopped:
-            # Maybe raise thread error.
-            if self._thread_error is not None:
-                raise self._thread_error
-            raise CancelledByUserError
+            self._maybe_raise_thread_error()
+            msg = "Subscription has been stopped"
+            raise CancelledByUserError(msg)
 
         # Return an event from previously obtained list.
         event = self._events[self._events_index]
@@ -451,8 +462,7 @@ class DcbListenNotifySubscription[TRecorder: AbstractDcbRecorder](
                 self._has_been_notified.wait()
                 self._pull()  # Newly recorded events.
         except BaseException as e:  # pragma: no cover
-            if self._thread_error is None:
-                self._thread_error = e
+            self._maybe_set_thread_error(e)
             self.stop()
 
     def _pull(self) -> None:

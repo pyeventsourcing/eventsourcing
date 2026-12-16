@@ -1303,6 +1303,12 @@ class TestPostgresProcessRecorderWithSchema(WithSchema, TestPostgresProcessRecor
     pass
 
 
+class TestPostgresProcessRecorderWithDbFunctions(
+    WithDbFunctions, TestPostgresProcessRecorder
+):
+    pass
+
+
 class TestPostgresProcessRecorderErrors(SetupPostgresDatastore, TestCase):
     def create_recorder(self) -> PostgresProcessRecorder:
         return PostgresProcessRecorder(

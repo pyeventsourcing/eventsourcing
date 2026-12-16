@@ -452,9 +452,12 @@ class POPODcbRecorder(AbstractDcbRecorder, POPOTrackingRecorder):
                     for event in events
                 )
                 self.events.extend(sequenced_events)
-                self._notify_listeners()
-                return self.events[-1].position
-            return 0
+                position = self.events[-1].position
+            else:
+                position = 0
+        if position:
+            self._notify_listeners()
+        return position
 
     def _position_sequence_generator(self) -> Iterator[int]:
         position = 1
@@ -472,14 +475,17 @@ class POPODcbRecorder(AbstractDcbRecorder, POPOTrackingRecorder):
         return POPODcbSubscription(self, query=query, after=after)
 
     def listen(self, event: Event) -> None:
-        self._listeners.add(event)
+        with self._database_lock:
+            self._listeners.add(event)
 
     def unlisten(self, event: Event) -> None:
-        with contextlib.suppress(KeyError):
+        with self._database_lock, contextlib.suppress(KeyError):
             self._listeners.remove(event)
 
     def _notify_listeners(self) -> None:
-        for listener in self._listeners:
+        with self._database_lock:
+            listeners = list(self._listeners)
+        for listener in listeners:
             listener.set()
 
 
@@ -492,7 +498,11 @@ class POPODcbSubscription(DcbListenNotifySubscription[POPODcbRecorder]):
         query: DcbQuery | None = None,
         after: int | None = None,
     ) -> None:
+        assert isinstance(recorder, POPODcbRecorder)
         super().__init__(recorder=recorder, query=query, after=after)
+
+    @override
+    def _listen(self) -> None:
         self._recorder.listen(self._has_been_notified)
 
     @override

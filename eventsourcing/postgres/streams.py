@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 from threading import Event, Thread
 from typing import TYPE_CHECKING, Any, NamedTuple, override
 
 import psycopg
-from psycopg import Cursor
 from psycopg.sql import SQL, Identifier
 from psycopg.types.json import Jsonb
 
@@ -32,12 +32,22 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from uuid import UUID
 
+    from psycopg import Cursor
     from psycopg.abc import Query
     from psycopg.rows import DictRow
 
     from eventsourcing.persistence.common import (
         TrackingInfo,
     )
+
+
+def _derive_identifier(base: str, suffix: str) -> str:
+    name = f"{base}{suffix}"
+    if len(name) <= PostgresRecorder.MAX_IDENTIFIER_LEN:
+        return name
+    digest = hashlib.sha256(base.encode("utf-8")).hexdigest()[:8]
+    prefix_len = PostgresRecorder.MAX_IDENTIFIER_LEN - len(suffix) - len(digest) - 1
+    return f"{base[:prefix_len]}_{digest}{suffix}"
 
 
 class PgStreamEvent(NamedTuple):
@@ -65,8 +75,8 @@ class PostgresAggregateRecorder(PostgresRecorder, AbstractAggregateRecorder):
         self.events_table_name = events_table_name
         # Index names can't be qualified names, but
         # are created in the same schema as the table.
-        self.notification_id_index_name = (
-            f"{self.events_table_name}_notification_id_idx"
+        self.notification_id_index_name = _derive_identifier(
+            self.events_table_name, "_notification_id_idx"
         )
 
         self.stored_event_type_name = "stored_event"
@@ -311,7 +321,9 @@ class PostgresApplicationRecorder(
             ),
         ]
 
-        self.pg_function_name_insert_events = "es_insert_events"
+        self.pg_function_name_insert_events = _derive_identifier(
+            self.events_table_name, "_insert_events"
+        )
         self.sql_invoke_pg_function_insert_events = SQL(
             "SELECT * FROM {schema}.{insert_events}((%s))"
         ).format(
@@ -327,7 +339,11 @@ class PostgresApplicationRecorder(
             "AS "
             "$BODY$"
             "BEGIN"
+            "    IF COALESCE(cardinality(events), 0) = 0 THEN"
+            "        RETURN;"
+            "    END IF;"
             "    SET LOCAL lock_timeout = '{lock_timeout}s';"
+            "    LOCK TABLE {schema}.{table} IN EXCLUSIVE MODE;"
             "    NOTIFY {channel};"
             "    RETURN QUERY"
             "    INSERT INTO {schema}.{table} AS t ("
@@ -366,27 +382,7 @@ class PostgresApplicationRecorder(
         self, stored_events: Sequence[StreamEvent], **kwargs: Any
     ) -> int | None:
         if self.datastore.enable_db_functions:
-            pg_stored_events = [
-                self.construct_pg_stored_event(
-                    stream_id=e.stream_id,
-                    stream_position=e.stream_position,
-                    topic=e.topic,
-                    state=e.state,
-                    event_id=e.event_id,
-                    metadata=e.metadata,
-                )
-                for e in stored_events
-            ]
-            with self.datastore.get_connection() as conn, conn.cursor() as curs:
-                curs.execute(
-                    self.sql_invoke_pg_function_insert_events,
-                    (pg_stored_events,),
-                    prepare=True,
-                )
-                notification_ids: Sequence[int] | None = [
-                    r[self.pg_function_name_insert_events] for r in curs.fetchall()
-                ]
-                return notification_ids[-1] if notification_ids else None
+            return self._insert_events_with_db_function(stored_events, **kwargs)
 
         exc: Exception | None = None
         notification_id: int | None = None
@@ -417,6 +413,38 @@ class PostgresApplicationRecorder(
                 # Reraise exception after pipeline context manager has exited.
                 raise exc
         return notification_id
+
+    def _insert_events_with_db_function(
+        self, stored_events: Sequence[StreamEvent], **_: Any
+    ) -> int | None:
+        pg_stored_events = [
+            self.construct_pg_stored_event(
+                stream_id=e.stream_id,
+                stream_position=e.stream_position,
+                topic=e.topic,
+                state=e.state,
+                event_id=e.event_id,
+                metadata=e.metadata,
+            )
+            for e in stored_events
+        ]
+        with self.datastore.get_connection() as conn, conn.cursor() as curs:
+            return self._execute_db_function_insert_events(curs, pg_stored_events)
+
+    def _execute_db_function_insert_events(
+        self,
+        curs: Cursor[DictRow],
+        pg_stored_events: Sequence[PgStreamEvent],
+    ) -> int | None:
+        curs.execute(
+            self.sql_invoke_pg_function_insert_events,
+            (pg_stored_events,),
+            prepare=True,
+        )
+        notification_ids: Sequence[int] = [
+            r[self.pg_function_name_insert_events] for r in curs.fetchall()
+        ]
+        return notification_ids[-1] if notification_ids else None
 
     def _insert_events(
         self,
@@ -600,7 +628,7 @@ class PostgresApplicationSubscription(
         self._is_listening.wait()
         try:
             self._maybe_raise_thread_error()
-        except Exception:
+        except BaseException:
             self._listen_thread.join()
             raise
 
@@ -666,6 +694,31 @@ class PostgresProcessRecorder(
         if tracking is not None:
             self._insert_tracking_info(curs, tracking=tracking)
         super()._insert_events(curs, stored_events, **kwargs)
+
+    @override
+    def _insert_events_with_db_function(
+        self, stored_events: Sequence[StreamEvent], **kwargs: Any
+    ) -> int | None:
+        tracking: TrackingInfo | None = kwargs.get("tracking")
+        if tracking is None:
+            return super()._insert_events_with_db_function(stored_events, **kwargs)
+
+        pg_stored_events = [
+            self.construct_pg_stored_event(
+                stream_id=e.stream_id,
+                stream_position=e.stream_position,
+                topic=e.topic,
+                state=e.state,
+                event_id=e.event_id,
+                metadata=e.metadata,
+            )
+            for e in stored_events
+        ]
+        with self.datastore.transaction(commit=True) as curs:
+            self._insert_tracking_info(curs, tracking=tracking)
+            if not pg_stored_events:
+                return None
+            return self._execute_db_function_insert_events(curs, pg_stored_events)
 
 
 class PostgresFactoryStreams(
@@ -743,7 +796,7 @@ class PostgresFactoryStreams(
         tracking_table_name = prefix + "_tracking"
         process_recorder_topic = self.env.get(self.PROCESS_RECORDER_TOPIC)
         if process_recorder_topic:
-            process_recorder_class: type[PostgresTrackingRecorder] = resolve_topic(
+            process_recorder_class: type[PostgresProcessRecorder] = resolve_topic(
                 process_recorder_topic
             )
             assert issubclass(process_recorder_class, PostgresProcessRecorder)
