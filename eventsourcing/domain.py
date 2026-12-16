@@ -31,10 +31,10 @@ from eventsourcing.decorator import (
 from eventsourcing.errors import ProgrammingError
 from eventsourcing.metadata import get_metadata, set_metadata
 from eventsourcing.types import (
-    Evolver,
+    EvolverFunc,
     MutableAggregateProtocol,
     MutatorProtocol,
-    Projector,
+    ProjectorFunc,
     StreamedProtocol,
 )
 from eventsourcing.utils import (
@@ -666,8 +666,8 @@ class GenericAggregate[
 
 
 def projector[TState, TEvent](
-    mutator: Evolver[TState, TEvent],
-) -> Projector[TState, TEvent]:
+    mutator: EvolverFunc[TState | None, TEvent],
+) -> ProjectorFunc[TState, TEvent]:
     """
     Decorator that turns a single-event `~eventsourcing.types.Evolver` function
     ``(state, event) -> state`` into a `~eventsourcing.types.Projector` that folds

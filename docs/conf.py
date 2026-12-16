@@ -440,10 +440,14 @@ def _clean_doctree(app, doctree, fromdocname=None):
         # elif target.startswith(("typing.", "collections.abc.")):
         #     node["reftype"] = "obj"
         elif target in {
-            "Projector",
-            "Evolver",
-            "eventsourcing.types.Projector",
-            "eventsourcing.types.Evolver",
+            "InitialStateFunc",
+            "DeciderFunc",
+            "EvolverFunc",
+            "ProjectorFunc",
+            "eventsourcing.types.InitialStateFunc",
+            "eventsourcing.types.DeciderFunc",
+            "eventsourcing.types.EvolverFunc",
+            "eventsourcing.types.ProjectorFunc",
         }:
             node["reftype"] = "type"
     _add_base_type_args(doctree)

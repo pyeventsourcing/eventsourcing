@@ -118,12 +118,16 @@ class SnapshotProtocol[TDecision](Protocol):
         ...
 
 
-type Evolver[TState, TEvent] = Callable[
-    [TState | None, TEvent],
-    TState | None,
+type EvolverFunc[TState, TEvent] = Callable[
+    [TState, TEvent],
+    TState,
 ]
-
-type Projector[TState, TEvent] = Callable[
+type InitialStateFunc[TState] = Callable[[], TState]
+type DeciderFunc[TCommand, TState, TEvent] = Callable[
+    [TCommand, TState],
+    Sequence[TEvent],
+]
+type ProjectorFunc[TState, TEvent] = Callable[
     [TState | None, Iterable[TEvent]],
     TState | None,
 ]

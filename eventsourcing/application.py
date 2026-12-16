@@ -67,7 +67,7 @@ from eventsourcing.types import (
     EnvelopeProtocol,
     MutableAggregateProtocol,
     MutatorProtocol,
-    Projector,
+    ProjectorFunc,
     SnapshotProtocol,
     StreamedProtocol,
 )
@@ -277,7 +277,7 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
         aggregate_id: str,
         *,
         version: int | None = None,
-        projector: Projector[TState, Streamed[TDecision]],
+        projector: ProjectorFunc[TState, Streamed[TDecision]],
         fastforward_skipping: bool = False,
         deepcopy_from_cache: bool = True,
     ) -> TState:
@@ -293,7 +293,7 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
         aggregate_cls: type[TState] | None,
         *,
         version: int | None = None,
-        projector: Projector[TState, Streamed[TDecision]],
+        projector: ProjectorFunc[TState, Streamed[TDecision]],
         fastforward_skipping: bool = False,
         deepcopy_from_cache: bool = True,
     ) -> TState:
@@ -308,7 +308,7 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
         aggregate_cls: type[TState] | None = None,
         *,
         version: int | None = None,
-        projector: Projector[TState, Streamed[TDecision]] | None = None,
+        projector: ProjectorFunc[TState, Streamed[TDecision]] | None = None,
         fastforward_skipping: bool = False,
         deepcopy_from_cache: bool = True,
     ) -> TState:
@@ -330,7 +330,9 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
             # Safely cast evolve_aggregate to match the unbounded TState signature.
             # This is perfectly safe at runtime because Overload 1 guarantees that
             # if we get to this block, TState IS actually a MutableAggregateProtocol.
-            projector = cast(Projector[TState, Streamed[TDecision]], evolve_aggregate)
+            projector = cast(
+                ProjectorFunc[TState, Streamed[TDecision]], evolve_aggregate
+            )
 
         if self.cache and version is None:
             try:
@@ -382,7 +384,7 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
         aggregate_id: str,
         aggregate_cls: type[TState] | None,
         version: int | None,
-        projector: Projector[TState, Streamed[TDecision]],
+        projector: ProjectorFunc[TState, Streamed[TDecision]],
     ) -> TState:
         gt: int | None = None
 
@@ -835,7 +837,7 @@ class GenericAggregatesApplication[TDecision](
     snapshotting_projectors: ClassVar[
         dict[
             type[Any],
-            Projector[Any, Any],
+            ProjectorFunc[Any, Any],
         ]
     ] = {}
     log_section_size = 10
@@ -1043,7 +1045,7 @@ class GenericAggregatesApplication[TDecision](
         aggregate_cls: type[T] | None = None,
         *,
         version: int | None = None,
-        projector: Projector[Any, Any] = evolve_aggregate,
+        projector: ProjectorFunc[Any, Any] = evolve_aggregate,
     ) -> None:
         """Takes a snapshot of the recorded state of the aggregate,
         and puts the snapshot in the snapshot store.
