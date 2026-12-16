@@ -108,8 +108,9 @@ jobs:
         find ./dist -type f -name '*.whl' -exec pip install '{}[postgres,msgspec,pydantic]' \;
         rm -r dist
         rm -r eventsourcing
+        python -m unittest -v eventsourcing.tests.aggregates_application
         python -m unittest -v tests/domain_tests/test_aggregate.py
-        python -m unittest -v eventsourcing/tests/aggregates_application.py
+        python -m unittest -v tests/projection_tests/test_projection_with_popo.py
         python -c "import eventsourcing.postgres"
 
 #  coveralls_finish:
