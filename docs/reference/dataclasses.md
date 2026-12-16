@@ -33,15 +33,3 @@ The `eventsourcing.dataclasses` module implements modeling with Python dataclass
 .. autoclass:: eventsourcing.dataclasses.AggregatesApplication
 .. autoclass:: eventsourcing.dataclasses.DownstreamAggregatesPolicy
 ```
-
-## Legacy JSON transcoding
-
-```{eval-rst}
-.. autoclass:: eventsourcing.dataclasses.legacy.Transcoding
-
-.. autoclass:: eventsourcing.dataclasses.legacy.UUIDAsHex
-
-.. autoclass:: eventsourcing.dataclasses.legacy.DecimalAsStr
-
-.. autoclass:: eventsourcing.dataclasses.legacy.DatetimeAsISO
-```
