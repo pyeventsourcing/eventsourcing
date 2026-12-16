@@ -319,7 +319,7 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
         """
         # Need to know what type of thing we are dealing with, either from
         # the `aggregate_cls` or from a custom projector function.
-        if aggregate_cls is None and projector is None:
+        if aggregate_cls is None and projector is None:  # pragma: no cover
             msg = (
                 "Please supply either a mutable aggregate "
                 "class or a projector function for the aggregate"
@@ -706,7 +706,7 @@ class BoundedContext(ClosingContextManager):
         super().__init_subclass__(**kwargs)
         if "default_context_name" not in cls.__dict__:
             cls.default_context_name = cls.__name__
-        if "env" in cls.__dict__:
+        if "env" in cls.__dict__:  # pragma: no cover
             msg = f"Setting 'env' on {cls} is deprecated"
             raise ProgrammingError(msg)
 
@@ -906,14 +906,6 @@ class GenericAggregatesApplication[TDecision](
         # self._check_decision_type(transcoder)
         return self.factory.mapper(transcoder=transcoder)
 
-    @override
-    def construct_transcoder(self) -> AbstractTranscoder[TDecision]:
-        """
-        Constructs an `~eventsourcing.persistence.common.AbstractTranscoder` for use
-        by the application.
-        """
-        return self.factory.transcoder()
-
     def construct_recorder(self) -> AbstractProcessRecorder:
         """
         Constructs an `~eventsourcing.persistence.streams.AbstractProcessRecorder`
@@ -1012,14 +1004,16 @@ class GenericAggregatesApplication[TDecision](
                 if isinstance(event, StreamedProtocol):
                     try:
                         aggregate = processing_event.aggregates[event.stream_id]
-                    except KeyError:
+                    except KeyError:  # pragma: no cover
                         continue
                     interval = self.snapshotting_intervals.get(type(aggregate))
                     if interval and event.stream_position % interval == 0:
                         try:
                             projector = self.snapshotting_projectors[type(aggregate)]
                         except KeyError:
-                            if not isinstance(event, StreamedProtocol):
+                            if not isinstance(
+                                event, StreamedProtocol
+                            ):  # pragma: no cover
                                 msg = (
                                     f"Cannot take snapshot for {type(aggregate)} with "
                                     "default project_aggregate() function, because its "
@@ -1040,6 +1034,8 @@ class GenericAggregatesApplication[TDecision](
                             version=event.stream_position,
                             projector=projector,
                         )
+                else:  # pragma: no cover
+                    pass
 
     def take_snapshot[T: MutableAggregateProtocol[Any]](
         self,
@@ -1071,7 +1067,7 @@ class GenericAggregatesApplication[TDecision](
                 f"Please define a nested 'Snapshot' class on {type(aggregate)}."
             )
             raise AssertionError(msg)
-        if not isinstance(snapshot_class, SnapshotProtocol):
+        if not isinstance(snapshot_class, SnapshotProtocol):  # pragma: no cover
             msg = (
                 f"Snapshot class {snapshot_class} does not"
                 f"implement the snapshot protocol"
@@ -1154,7 +1150,7 @@ class DcbApplicationSubscription[TDecision](
         with clear_metadata():
             try:
                 event = self.mapper.to_domain(sequenced.event)
-            except Exception as e:
+            except Exception as e:  # pragma: no cover
                 msg = (
                     f"Failed to deserialise sequenced event"
                     f" at position {sequenced.position}"

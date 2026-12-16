@@ -109,7 +109,7 @@ class TestAggregatesApplication(TestCase):
 
         # Check exceptions.
         with self.assertRaises(InfrastructureFactoryError) as cm:
-            GenericAggregatesApplication(
+            pydantic.AggregatesApplication(
                 env={"PERSISTENCE_MODULE": "eventsourcing.application"}
             )
         self.assertIn(
@@ -119,7 +119,7 @@ class TestAggregatesApplication(TestCase):
         )
 
         with self.assertRaises(InfrastructureFactoryError) as cm:
-            GenericAggregatesApplication(
+            pydantic.AggregatesApplication(
                 env={"PERSISTENCE_MODULE": "eventsourcing.application:Application"}
             )
         self.assertIn(
