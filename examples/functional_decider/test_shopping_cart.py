@@ -13,11 +13,7 @@ from examples.functional_decider.commands import (
     ConfirmShoppingCart,
     RemoveProductItem,
 )
-from examples.functional_decider.decider import (
-    decide,
-    evolve,
-    initial_state,
-)
+from examples.functional_decider.decider import cart_decider
 from examples.functional_decider.errors import (
     CartAlreadyConfirmedError,
     CartEmptyError,
@@ -37,11 +33,7 @@ if TYPE_CHECKING:
 class TestShoppingCartDecider(TestCase):
     @override
     def setUp(self) -> None:
-        self.spec = DeciderSpecification(
-            decide=decide,
-            evolve=evolve,
-            initial_state=initial_state,
-        )
+        self.spec = DeciderSpecification(cart_decider)
 
     def test_add_item_to_empty_cart(self) -> None:
         self.spec.given().when(

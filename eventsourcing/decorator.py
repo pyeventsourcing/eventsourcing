@@ -22,17 +22,20 @@ type DecoratableType = CallableType | property
 # 1. Overload for when you pass an event specification (e.g., @event(Created))
 @overload
 def event[T: DecoratableType](
-    arg: EventSpecType | None = None, /, *, topic: str | None = None
+    # arg: EventSpecType | None = None, /, *, topic: str | None = None
+    arg: EventSpecType | None = None,
+    /,
 ) -> Callable[[T], T]: ...
 
 
 # 2. Overload for when you use it directly as a decorator (e.g., @event)
 @overload
-def event[T: DecoratableType](arg: T, /, *, topic: str | None = None) -> T: ...
+# def event[T: DecoratableType](arg: T, /, *, topic: str | None = None) -> T: ...
+def event[T: DecoratableType](arg: T, /) -> T: ...
 
 
 def event[T: DecoratableType](
-    arg: EventSpecType | T | None = None, /, *, topic: str | None = None
+    arg: EventSpecType | T | None = None, /
 ) -> T | Callable[[T], T]:
     """
     Decorator that binds a method or property setter to an
@@ -67,11 +70,12 @@ def event[T: DecoratableType](
             @event(NameChanged)
             def change_name(self, name: str) -> None:
                 self.name = name
-
-    Passing ``topic`` registers an explicit topic string for the decision class,
-    allowing the class to be renamed or moved without breaking deserialisation of
-    historical events (*not yet implemented in v10*).
     """
+    # TODO: Reinstate support for topics.
+    # Passing ``topic`` registers an explicit topic string for the decision class,
+    # allowing the class to be renamed or moved without breaking deserialisation of
+    # historical events (*not yet implemented in v10*).
+    # """
     if isinstance(arg, (FunctionType, property)):
         command_method_decorator = CommandMethodDecorator(
             event_spec=None,
@@ -88,7 +92,7 @@ def event[T: DecoratableType](
             command_method_decorator = CommandMethodDecorator(
                 event_spec=event_spec,
                 decorated_obj=decorated_obj,
-                event_topic=topic,
+                # event_topic=topic,
             )
             return cast(T, command_method_decorator)
 

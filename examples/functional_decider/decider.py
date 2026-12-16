@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from eventsourcing.decider import Decider
 from examples.functional_decider.commands import (
     AddProductItem,
     ConfirmShoppingCart,
@@ -105,3 +106,10 @@ def decide(
             if not isinstance(state, OpenedShoppingCart) or not state.items:
                 raise CartEmptyError(cart_id)
             return [ShoppingCartConfirmed(cart_id=cart_id)]
+
+
+cart_decider = Decider(
+    initial_state=initial_state,
+    evolve=evolve,
+    decide=decide,
+)

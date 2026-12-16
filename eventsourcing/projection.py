@@ -531,14 +531,17 @@ class EventProcessor[
 
     @property
     def name(self) -> str:
+        """Tracking context name used to record processed upstream positions."""
         return self._name
 
     @property
     def upstream(self) -> TUpstream:
+        """The upstream application being consumed."""
         return self._upstream
 
     @property
     def downstream(self) -> TDownstream:
+        """The downstream read model or policy target."""
         return self._downstream
 
     @property

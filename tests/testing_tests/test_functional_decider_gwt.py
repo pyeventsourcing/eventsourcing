@@ -4,6 +4,7 @@ from typing import override
 from unittest import TestCase
 
 from eventsourcing.dataclasses import Decision, Immutable
+from eventsourcing.decider import Decider
 from eventsourcing.testing.decider import DeciderSpecification
 
 
@@ -63,14 +64,17 @@ def decide(command: CounterCommand, state: int) -> list[CounterEvent]:
             return []
 
 
+example_decider = Decider(
+    initial_state=initial_state,
+    evolve=evolve,
+    decide=decide,
+)
+
+
 class TestDeciderSpecification(TestCase):
     @override
     def setUp(self) -> None:
-        self.spec = DeciderSpecification(
-            decide=decide,
-            evolve=evolve,
-            initial_state=initial_state,
-        )
+        self.spec = DeciderSpecification(example_decider)
 
     def test_given_no_events_then_expected_event(self) -> None:
         self.spec.given().when(Increment(amount=3)).then(Incremented(amount=3))

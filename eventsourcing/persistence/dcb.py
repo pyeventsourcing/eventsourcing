@@ -358,6 +358,7 @@ class DcbEventStoreReadResponse[TDecision](Iterator[Tagged[TDecision]]):
     ):
         self._dcb_read_response = dcb_read_response
         self._mapper = mapper
+        self._last_seen_position: int | None = None
 
     @property
     def head(self) -> int | None:
@@ -366,12 +367,24 @@ class DcbEventStoreReadResponse[TDecision](Iterator[Tagged[TDecision]]):
         """
         return self._dcb_read_response.head
 
+    @property
+    def last_seen_position(self) -> int | None:
+        """
+        Highest received sequence position seen by this read response, or `None`.
+        """
+        return self._last_seen_position
+
     @override
     def __next__(self) -> Tagged[TDecision]:
         """
         Deserialises and returns the next `~eventsourcing.domain.Tagged` envelope.
         """
         sequenced = self._dcb_read_response.__next__()
+        if (
+            self._last_seen_position is None
+            or sequenced.position > self._last_seen_position
+        ):
+            self._last_seen_position = sequenced.position
         with clear_metadata():
             try:
                 return self._mapper.to_domain(sequenced.event)

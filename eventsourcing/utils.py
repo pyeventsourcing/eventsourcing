@@ -150,13 +150,17 @@ def retry(  # type: ignore[overload-overlap]
     max_attempts: int | None = 1,
     wait: float = 0.0,
     stall: float = 0.0,
-) -> _RetryDecorator:
-    """Overload 1: Parameterized decorator usage -> @retry(max_attempts=3)"""
+) -> _RetryDecorator: ...
+
+
+# Overload 1: Parameterized decorator usage -> @retry(max_attempts=3)
 
 
 @overload
-def retry[**P, T](exc: Callable[P, T]) -> Callable[P, T]:
-    """Overload 2: Bare decorator usage -> @retry"""
+def retry[**P, T](exc: Callable[P, T]) -> Callable[P, T]: ...
+
+
+# Overload 2: Bare decorator usage -> @retry
 
 
 # Implementation

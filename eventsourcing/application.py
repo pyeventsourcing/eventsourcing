@@ -3,7 +3,7 @@ from __future__ import annotations
 import contextlib
 from abc import ABC, abstractmethod
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from copy import deepcopy
 from dataclasses import dataclass
 from itertools import chain
@@ -18,6 +18,7 @@ from typing import (
 )
 
 from eventsourcing.common import ClosingContextManager, Environment, WorksWithDecisions
+from eventsourcing.decider import Decider, DecisionResult, ProjectedState
 from eventsourcing.domain import (
     NIL_UUID_STR,
     GenericCommandSlice,
@@ -32,11 +33,12 @@ from eventsourcing.domain import (
     mark_slice_executed,
 )
 from eventsourcing.errors import (
+    IntegrityError,
     MapperDeserialisationError,
     NotFoundError,
     ProgrammingError,
 )
-from eventsourcing.metadata import clear_metadata
+from eventsourcing.metadata import clear_metadata, set_metadata
 from eventsourcing.persistence.common import (
     AbstractMapper,
     AbstractTrackingRecorder,
@@ -65,6 +67,9 @@ from eventsourcing.persistence.streams import (
 from eventsourcing.types import (
     CollectorProtocol,
     EnvelopeProtocol,
+    EvolverFunc,
+    ImmutableAggregateProtocol,
+    InitialStateFunc,
     MutableAggregateProtocol,
     MutatorProtocol,
     ProjectorFunc,
@@ -265,11 +270,10 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
         version: int | None = None,
         fastforward_skipping: bool = False,
         deepcopy_from_cache: bool = True,
-    ) -> TState:
-        """
-        OVERLOAD 1: No projector provided.
-        TState is STRICTLY BOUND to MutableAggregateProtocol.
-        """
+    ) -> TState: ...
+
+    # OVERLOAD 1: No projector provided.
+    # TState is STRICTLY BOUND to MutableAggregateProtocol.
 
     @overload
     def get[TState](
@@ -280,11 +284,10 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
         projector: ProjectorFunc[TState, Streamed[TDecision]],
         fastforward_skipping: bool = False,
         deepcopy_from_cache: bool = True,
-    ) -> TState:
-        """
-        OVERLOAD 2: Custom projector provided (no class).
-        TState is UNBOUND (can be immutable, read model, etc.).
-        """
+    ) -> TState: ...
+
+    # OVERLOAD 2: Custom projector provided (no class).
+    # TState is UNBOUND (can be immutable, read model, etc.).
 
     @overload
     def get[TState](
@@ -296,11 +299,10 @@ class Repository[TDecision](WorksWithDecisions[TDecision]):
         projector: ProjectorFunc[TState, Streamed[TDecision]],
         fastforward_skipping: bool = False,
         deepcopy_from_cache: bool = True,
-    ) -> TState:
-        """
-        OVERLOAD 3: Both provided.
-        TState is UNBOUND.
-        """
+    ) -> TState: ...
+
+    # OVERLOAD 3: Both provided.
+    # TState is UNBOUND.
 
     def get[TState](
         self,
@@ -1039,7 +1041,7 @@ class GenericAggregatesApplication[TDecision](
                 else:  # pragma: no cover
                     pass
 
-    def take_snapshot[T: MutableAggregateProtocol[Any]](
+    def take_snapshot[T: MutableAggregateProtocol[Any] | ImmutableAggregateProtocol](
         self,
         aggregate_id: str,
         aggregate_cls: type[T] | None = None,
@@ -1267,6 +1269,72 @@ class GenericDcbApplication[TDecision](
         assert isinstance(s, GenericQuerySlice)
         return self.repository.advance(s)
 
+    def decide[TCommand, TState, TEvent](
+        self,
+        decider: Decider[TCommand, TState, TEvent],
+        command: TCommand,
+        *,
+        cb: Selector | Sequence[Selector],
+        tags: Sequence[str] | Callable[[TEvent], Sequence[str]],
+        expected_position: int | None = None,
+        tracking: TrackingInfo | None = None,
+    ) -> DecisionResult[TState, TEvent]:
+        """
+        Projects state across ``cb`` using ``decider``, invokes ``decider.decide``
+        with ``command``, atomically appends any emitted decisions tagged with
+        ``tags``, and returns a `~eventsourcing.decider.DecisionResult`.
+
+        If ``expected_position`` is given, raises
+        `~eventsourcing.errors.IntegrityError` before invoking ``decider.decide``
+        whenever ``cb`` has advanced past ``expected_position`` or
+        ``expected_position`` exceeds the current read head. When no new decisions
+        are emitted and ``tracking`` is `None`, skips persistence and returns the
+        current projected state and read head.
+        """
+        projected = self.repository.project(
+            cb,
+            initial_state=decider.initial_state,
+            evolve=decider.evolve,
+        )
+        if expected_position is not None and (
+            expected_position > (projected.head or 0)
+            or (projected.last_event_position or 0) > expected_position
+        ):
+            msg = (
+                f"Expected position {expected_position}, "
+                f"but boundary moved to {projected.last_event_position} "
+                f"(head={projected.head})"
+            )
+            raise IntegrityError(msg)
+
+        new_decisions = tuple(decider.decide(command, projected.state))
+        if not new_decisions and tracking is None:
+            return DecisionResult(
+                position=projected.head,
+                state=projected.state,
+                events=(),
+            )
+
+        state = projected.state
+        envelopes: list[Tagged[TEvent]] = []
+        for decision in new_decisions:
+            self.check_decision_type(type(decision))
+            event_tags = list(tags(decision) if callable(tags) else tags)
+            envelopes.append(Tagged(decision=decision, tags=event_tags))
+            state = decider.evolve(state, decision)
+
+        position = self.events.append(
+            cast(list[Tagged[Any]], envelopes),
+            cb=cb,
+            after=projected.head,
+            tracking=tracking,
+        )
+        return DecisionResult(
+            position=position or projected.head,
+            state=state,
+            events=new_decisions,
+        )
+
     @override
     def application_subscription(
         self,
@@ -1417,3 +1485,30 @@ class DcbRepository[TDecision](WorksWithDecisions[TDecision]):
             event.mutate(p)
         p.last_known_position = read_response.head
         return p
+
+    def project[TState, TEvent](
+        self,
+        cb: Selector | Sequence[Selector] | None,
+        *,
+        initial_state: InitialStateFunc[TState],
+        evolve: EvolverFunc[TState, TEvent],
+    ) -> ProjectedState[TState]:
+        """
+        Reads all events matching ``cb``, folds their decisions from
+        ``initial_state()`` using ``evolve()`` (with each envelope's metadata bound
+        into the local metadata context), and returns a
+        `~eventsourcing.decider.ProjectedState`.
+        """
+        response = self.event_store.read(cb)
+        state = initial_state()
+        count = 0
+        for envelope in response:
+            with set_metadata(envelope.metadata, replace=True):
+                state = evolve(state, cast(TEvent, envelope.decision))
+            count += 1
+        return ProjectedState(
+            state=state,
+            head=response.head,
+            last_event_position=response.last_seen_position,
+            count=count,
+        )

@@ -43,3 +43,9 @@ Core abstractions for decisions, event envelopes, consistency boundaries, slices
 .. autoclass:: eventsourcing.domain.EventSourcedLog
 .. autofunction:: eventsourcing.domain.evolve_aggregate
 ```
+
+## Functional decider
+
+```{eval-rst}
+.. automodule:: eventsourcing.decider
+```

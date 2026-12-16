@@ -669,9 +669,10 @@ def projector[TState, TEvent](
     mutator: EvolverFunc[TState | None, TEvent],
 ) -> ProjectorFunc[TState, TEvent]:
     """
-    Decorator that turns a single-event `~eventsourcing.types.Evolver` function
-    ``(state, event) -> state`` into a `~eventsourcing.types.Projector` that folds
-    an iterable of events into a final state.
+    Decorator that turns a single-event `~eventsourcing.types.EvolverFunc`
+    function ``(state, event) -> state`` into a
+    `~eventsourcing.types.ProjectorFunc` that folds an iterable of events
+    into a final state.
     """
 
     @wraps(mutator)
@@ -693,8 +694,8 @@ def evolve_aggregate[
     envelope: Streamed[Any],
 ) -> TState | None:
     """
-    Default `~eventsourcing.types.Projector` for mutable stream-based aggregates
-    that delegates each `Streamed` envelope to `Streamed.mutate`.
+    Default `~eventsourcing.types.ProjectorFunc` for mutable stream-based
+    aggregates that delegates each `Streamed` envelope to `Streamed.mutate`.
     """
     return envelope.mutate(obj)
 

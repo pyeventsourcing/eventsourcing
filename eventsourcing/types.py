@@ -1,7 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
-from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Protocol,
+    runtime_checkable,
+)
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -75,7 +80,10 @@ class MutableAggregateProtocol[
     """
 
     id: str
+    """Unique identifier of the aggregate stream."""
+
     version: int
+    """Current 1-based stream version of the aggregate."""
 
 
 @runtime_checkable
@@ -86,8 +94,13 @@ class ImmutableAggregateProtocol(Protocol):
 
     @property
     def id(self) -> str: ...
+
+    """Unique identifier of the aggregate stream."""
+
     @property
     def version(self) -> int: ...
+
+    """Current 1-based stream version of the aggregate."""
 
 
 @runtime_checkable
@@ -118,16 +131,26 @@ class SnapshotProtocol[TDecision](Protocol):
         ...
 
 
+type InitialStateFunc[TState] = Callable[[], TState]
+"""Zero-argument callable returning the initial state before any events are applied."""
+
 type EvolverFunc[TState, TEvent] = Callable[
     [TState, TEvent],
     TState,
 ]
-type InitialStateFunc[TState] = Callable[[], TState]
+"""Pure state-transition callable ``(state, event) -> state``."""
+
 type DeciderFunc[TCommand, TState, TEvent] = Callable[
     [TCommand, TState],
     Sequence[TEvent],
 ]
+"""Command-handling callable ``(command, state) -> Sequence[event]``."""
+
 type ProjectorFunc[TState, TEvent] = Callable[
     [TState | None, Iterable[TEvent]],
     TState | None,
 ]
+"""
+Stream-folding callable ``(initial, events) -> state | None``
+returned by `~eventsourcing.domain.projector`.
+"""

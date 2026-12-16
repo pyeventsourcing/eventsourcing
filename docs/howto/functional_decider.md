@@ -43,6 +43,8 @@ Write the `initial_state`, `evolve`, `decide` functions.
 * **`evolve(state, event)`** is a pure state transition function—no validation or side effects.
 * **`decide(command, state)`** checks business rules against the current state and returns a list of new `Decision` objects (or raises a domain error).
 
+Then, for convenience, bundle them into a [`Decider`](eventsourcing.decider.Decider), such as `cart_decider` below.
+
 ```{eval-rst}
 .. literalinclude:: ../../examples/functional_decider/decider.py
     :start-at: initial_state
@@ -50,8 +52,7 @@ Write the `initial_state`, `evolve`, `decide` functions.
 
 ## 3. Persistence infrastructure
 
-Create a thin [`DcbApplication`](eventsourcing.pydantic.DcbApplication) subclass whose `handle()` method reads matching events from a
-database, folds them with `evolve()`, invokes `decide()`, and appends the resulting [`Tagged`](eventsourcing.domain.Tagged) envelopes using the same [`Selector`](eventsourcing.domain.Selector) and `after=response.head` for consistency boundary checks:
+Create a thin [`DcbApplication`](eventsourcing.pydantic.DcbApplication) subclass with a `handle()` method that calls [`DcbApplication.decide()`](eventsourcing.application.GenericDcbApplication.decide) with `cart_decider` and the given command.
 
 ```{eval-rst}
 .. literalinclude:: ../../examples/functional_decider/application.py
@@ -62,7 +63,7 @@ Because `ShoppingCarts` inherits from `DcbApplication`, it automatically support
 
 ## 4. Given-When-Then tests
 
-Because `initial_state`, `evolve`, and `decide` are pure functions, you can test them in isolation with a small [`DeciderSpecification`](eventsourcing.testing.decider.DeciderSpecification) harness:
+Because `initial_state`, `evolve`, and `decide` are pure functions, you can test `cart_decider` in isolation with a small [`DeciderSpecification`](eventsourcing.testing.decider.DeciderSpecification) harness:
 
 ```{eval-rst}
 .. literalinclude:: ../../examples/functional_decider/test_shopping_cart.py

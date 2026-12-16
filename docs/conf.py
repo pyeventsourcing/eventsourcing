@@ -136,7 +136,10 @@ def _annotation_to_nodes(tp_expr, env, module_name: str) -> list[nodes.Node]:
     mod = getattr(tp_expr, "__module__", None)
     if name:
         target = f"{mod}.{name}" if mod and mod != "builtins" else name
-        return [type_to_xref(target, env, suppress_prefix=True)]
+        xref = type_to_xref(target, env, suppress_prefix=True)
+        if isinstance(tp_expr, typing.TypeAliasType):
+            xref["reftype"] = "type"
+        return [xref]
 
     raw = re.sub(r"\b(?:[a-zA-Z_]\w*\.)+([a-zA-Z_]\w*)", r"\1", str(tp_expr))
     return [nodes.Text(raw)]
@@ -506,8 +509,10 @@ autodoc_default_options = {
 autodoc_member_order = "bysource"
 
 autodoc_type_aliases = {
-    "Projector": "eventsourcing.types.Projector",
-    "Evolver": "eventsourcing.types.Evolver",
+    "ProjectorFunc": "eventsourcing.types.ProjectorFunc",
+    "EvolverFunc": "eventsourcing.types.EvolverFunc",
+    "DeciderFunc": "eventsourcing.types.DeciderFunc",
+    "InitialStateFunc": "eventsourcing.types.InitialStateFunc",
 }
 
 toc_object_entries = True

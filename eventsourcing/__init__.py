@@ -1,4 +1,5 @@
 from eventsourcing.application import BasicDcbApplication, ProcessingEvent
+from eventsourcing.decider import Decider, expand_types
 from eventsourcing.decorator import event
 from eventsourcing.domain import Selector, Streamed, Tagged, projector
 from eventsourcing.errors import (
@@ -12,6 +13,7 @@ from eventsourcing.errors import (
 from eventsourcing.metadata import get_metadata, set_metadata
 from eventsourcing.persistence.common import TrackingInfo
 from eventsourcing.projection import (
+    EventProcessor,
     TrackingRecorderPolicy,
 )
 from eventsourcing.testing.decider import DeciderSpecification
@@ -23,7 +25,9 @@ __all__ = [
     "BasicDcbApplication",
     "CancelledByServerError",
     "CancelledByUserError",
+    "Decider",
     "DeciderSpecification",
+    "EventProcessor",
     "EventSourcingError",
     "IntegrityError",
     "NotFoundError",
@@ -36,6 +40,7 @@ __all__ = [
     "TrackingRecorderPolicy",
     "datetime_now_with_tzinfo",
     "event",
+    "expand_types",
     "get_metadata",
     "get_topic",
     "given",

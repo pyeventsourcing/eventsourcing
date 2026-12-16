@@ -4,52 +4,49 @@ import re
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Sequence
+
+    from eventsourcing.decider import Decider
 
 
-class DeciderSpecification[TCommand, TEvent, TState]:
+class DeciderSpecification[TCommand, TState, TEvent]:
     """Minimal Given-When-Then harness for pure functional deciders."""
 
     def __init__(
         self,
-        *,
-        decide: Callable[[TCommand, TState], list[TEvent]],
-        evolve: Callable[[TState, TEvent], TState],
-        initial_state: Callable[[], TState],
+        decider: Decider[TCommand, TState, TEvent],
     ) -> None:
-        self.decide = decide
-        self.evolve = evolve
-        self.initial_state = initial_state
+        self.decider = decider
 
-    def given(self, *events: TEvent) -> Given[TCommand, TEvent, TState]:
+    def given(self, *events: TEvent) -> Given[TCommand, TState, TEvent]:
         """
         Specifies events that evolve the initial state.
         """
         return Given(self, events)
 
 
-class Given[TCommand, TEvent, TState]:
+class Given[TCommand, TState, TEvent]:
     """Builder holding historical events for a DeciderSpecification."""
 
     def __init__(
         self,
-        spec: DeciderSpecification[TCommand, TEvent, TState],
+        spec: DeciderSpecification[TCommand, TState, TEvent],
         events: Sequence[TEvent],
     ) -> None:
         self._spec = spec
         self._events = events
 
-    def when(self, command: TCommand) -> When[TCommand, TEvent, TState]:
+    def when(self, command: TCommand) -> When[TCommand, TState, TEvent]:
         """Supplies ``command`` and returns an executable `When` specification."""
         return When(self._spec, self._events, command)
 
 
-class When[TCommand, TEvent, TState]:
+class When[TCommand, TState, TEvent]:
     """Executable Given-When-Then specification for a pure functional decider."""
 
     def __init__(
         self,
-        spec: DeciderSpecification[TCommand, TEvent, TState],
+        spec: DeciderSpecification[TCommand, TState, TEvent],
         events: Sequence[TEvent],
         command: TCommand,
     ) -> None:
@@ -57,18 +54,18 @@ class When[TCommand, TEvent, TState]:
         self._events = events
         self._command = command
 
-    def _run(self) -> list[TEvent]:
-        state = self._spec.initial_state()
+    def _run(self) -> Sequence[TEvent]:
+        state = self._spec.decider.initial_state()
         for event in self._events:
-            state = self._spec.evolve(state, event)
-        return self._spec.decide(self._command, state)
+            state = self._spec.decider.evolve(state, event)
+        return self._spec.decider.decide(self._command, state)
 
     def then(self, *expected: TEvent) -> None:
         """
         Folds historical events, invokes ``decide``, and
         asserts the returned events equal ``expected``.
         """
-        actual = self._run()
+        actual = list(self._run())
         assert actual == list(expected), f"Expected {list(expected)!r}, got {actual!r}"
 
     def then_raises(
