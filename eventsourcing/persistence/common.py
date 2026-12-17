@@ -716,9 +716,6 @@ class AbstractConnectionPool[TConnection: AbstractConnection[Any]](ABC):
         Notifies waiters when connections have been returned,
         and when there are no longer any readers.
         """
-        # Start forgetting if this connection was for reading or writing.
-        is_writer, conn.is_writer = conn.is_writer, None
-
         # Get a lock on tracking usage of connections.
         with self._put_condition:
             # Make sure we aren't dealing with a closed pool
@@ -732,6 +729,9 @@ class AbstractConnectionPool[TConnection: AbstractConnection[Any]](ABC):
             except KeyError:
                 msg = "Connection not in use in this pool"
                 raise ConnectionNotFromPoolError(msg) from None
+
+            # Start forgetting if this connection was for reading or writing.
+            is_writer, conn.is_writer = conn.is_writer, None
 
             if not conn.closed:
                 # Put open connection in pool if not full.
