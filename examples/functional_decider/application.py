@@ -3,7 +3,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from eventsourcing import Selector
-from eventsourcing.decider import expand_types
 from eventsourcing.pydantic import DcbApplication
 from examples.functional_decider.decider import cart_decider
 from examples.functional_decider.events import ShoppingCartEvent
@@ -16,7 +15,7 @@ if TYPE_CHECKING:
 
 class ShoppingCarts(DcbApplication):
     def _boundary(self, cart_id: str) -> Selector:
-        return Selector(types=expand_types(ShoppingCartEvent), tags=[cart_id])
+        return Selector(types=ShoppingCartEvent, tags=[cart_id])
 
     def handle(
         self,

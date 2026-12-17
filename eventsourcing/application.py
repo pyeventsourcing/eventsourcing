@@ -1204,8 +1204,9 @@ class GenericDcbApplication[TDecision](
 ):
     """
     Full-featured Dynamic Consistency Boundaries (DCB) application providing a
-    transcoder-backed `events` store, `repository`, slice executor (`do`), and live
-    `application_subscription`.
+    transcoder-backed `events` store, `repository`, slice executor (:meth:`do`),
+    perspective save method (:meth:`save`), a command method for deciders
+    (:meth:`decide`), and live subscriptions (:meth:`application_subscription`).
 
     Non-generic base classes are provided by
     `eventsourcing.pydantic.DcbApplication`,
@@ -1275,8 +1276,8 @@ class GenericDcbApplication[TDecision](
         tracking: TrackingInfo | None = None,
     ) -> int:
         """
-        Collects pending `~eventsourcing.domain.Tagged` events from ``p`` and appends
-        them to the event store conditional on
+        Collects pending `~eventsourcing.domain.Tagged` events from ``perspective``
+        and appends them to the event store conditional on
         `~eventsourcing.domain.GenericPerspective.consistency_boundary` and
         `~eventsourcing.domain.GenericPerspective.last_known_position` (along with
         optional ``tracking`` info), returning the new sequence position.
@@ -1361,7 +1362,11 @@ class GenericDcbApplication[TDecision](
         """
         return DcbApplicationSubscription(
             subscription=self.recorder.subscribe(
-                query=DcbQuery(items=[DcbQueryItem(types=list(topics))]),
+                query=(
+                    DcbQuery(items=[DcbQueryItem(types=list(topics))])
+                    if topics
+                    else DcbQuery()
+                ),
                 after=after,
             ),
             mapper=self.mapper,

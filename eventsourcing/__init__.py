@@ -1,5 +1,5 @@
 from eventsourcing.application import BasicDcbApplication, ProcessingEvent
-from eventsourcing.decider import Decider, expand_types
+from eventsourcing.decider import Decider
 from eventsourcing.decorator import event
 from eventsourcing.domain import Selector, Streamed, Tagged, projector
 from eventsourcing.errors import (
@@ -40,7 +40,6 @@ __all__ = [
     "TrackingInfo",
     "datetime_now_with_tzinfo",
     "event",
-    "expand_types",
     "get_metadata",
     "get_topic",
     "given",

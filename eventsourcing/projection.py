@@ -170,6 +170,8 @@ class ReadModelPolicy[
         running :class:`~eventsourcing.projection.EventProcessor`
         named as ``processor_name`` or the ``upstream`` context name.
         The processor name is used for tracking progress.
+
+        Closing the returned `EventProcessor` also closes upstream and this policy.
         """
         name = processor_name or upstream.environment.name
         subscription = upstream.application_subscription(
@@ -261,6 +263,8 @@ class GenericDownstreamDcbPolicy[
         running :class:`~eventsourcing.projection.EventProcessor`
         named as ``processor_name`` or the ``upstream`` context name.
         The processor name is used for tracking progress.
+
+        Closing the returned `EventProcessor` also closes upstream and this policy.
         """
         name = processor_name or upstream.environment.name
         subscription = upstream.application_subscription(
@@ -387,6 +391,8 @@ class GenericDownstreamAggregatesPolicy[
         running :class:`~eventsourcing.projection.EventProcessor`
         named as ``processor_name`` or the ``upstream`` context name.
         The processor name is used for tracking progress.
+
+        Closing the returned `EventProcessor` also closes upstream and this policy.
         """
         name = processor_name or upstream.environment.name
         subscription = upstream.application_subscription(
@@ -468,6 +474,11 @@ class EventProcessor[
     subscription, and coordinates tracking waits, error handling, and graceful
     shutdown. Also runs a stopping watch thread that cancels the subscription
     if the event processor is stopped or errors.
+
+    Closing the processor (via :meth:`close` or exiting a ``with`` block) stops
+    its background threads and closes both :attr:`upstream` and the ``policy``.
+    Pass a dedicated ``upstream`` application instance if the processor will be
+    closed while other code continues using the upstream application.
     """
 
     def __init__(

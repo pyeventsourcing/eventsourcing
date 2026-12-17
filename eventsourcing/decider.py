@@ -1,11 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass
-from types import UnionType
-from typing import TYPE_CHECKING, TypeAliasType, get_args
-
-from eventsourcing.domain import AbstractDecision
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from eventsourcing.types import DeciderFunc, EvolverFunc, InitialStateFunc
@@ -73,26 +69,3 @@ class ProjectedState[TState]:
     def exists(self) -> bool:
         """`True` if at least one matching event was folded (`count > 0`)."""
         return self.count > 0
-
-
-type DecisionTypeAtom = type[AbstractDecision] | TypeAliasType | UnionType
-type DecisionTypeSpec = DecisionTypeAtom | Iterable[DecisionTypeAtom]
-
-
-def expand_types(
-    spec: DecisionTypeSpec,
-) -> tuple[type[AbstractDecision], ...]:
-    """
-    Expands a `~eventsourcing.domain.AbstractDecision` class, union expression,
-    PEP 695 ``type`` alias, or iterable thereof into a deduplicated tuple of
-    concrete decision classes suitable for `~eventsourcing.domain.Selector.types`.
-    """
-    if isinstance(spec, type) and issubclass(spec, AbstractDecision):
-        return (spec,)
-    value = getattr(spec, "__value__", spec)
-    if args := get_args(value):
-        return tuple(t for arg in args for t in expand_types(arg))
-    if isinstance(spec, Iterable) and not isinstance(spec, (str, bytes)):
-        return tuple(t for item in spec for t in expand_types(item))
-    msg = f"Expected AbstractDecision subclass or union, got {spec!r}"
-    raise TypeError(msg)

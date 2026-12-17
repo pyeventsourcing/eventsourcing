@@ -3,18 +3,21 @@ from __future__ import annotations
 import inspect
 import weakref
 from abc import ABC, ABCMeta, abstractmethod
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from functools import wraps
-from types import FrameType, NoneType
+from types import FrameType, NoneType, UnionType
 from typing import (
     TYPE_CHECKING,
     Any,
     ClassVar,
     Self,
+    TypeAliasType,
+    Union,
     cast,
     final,
     get_args,
+    get_origin,
     get_type_hints,
     override,
 )
@@ -42,7 +45,7 @@ from eventsourcing.utils import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Sequence
+    from collections.abc import Callable, Sequence
 
     from eventsourcing.persistence.streams import StreamsEventStore
 
@@ -482,6 +485,7 @@ class GenericGroup[
         Triggers ``decision_cls`` tagged with all member enduring object IDs (plus
         any extra ``tags``) and mutates each member object.
         """
+        self.check_decision_type(decision_cls)
         objs = self._enduring_objects
         tags = [o.id for o in objs] + list(tags)
         new_event = Tagged(
@@ -493,7 +497,33 @@ class GenericGroup[
         self._triggered_events.append(new_event)
 
 
-@dataclass(frozen=True)
+type DecisionTypeAtom = type[AbstractDecision] | TypeAliasType | UnionType
+type DecisionTypeSpec = DecisionTypeAtom | Iterable[DecisionTypeAtom]
+
+
+def expand_types(
+    spec: DecisionTypeSpec,
+) -> tuple[type[AbstractDecision], ...]:
+    """
+    Expands a `~eventsourcing.domain.AbstractDecision` class, union expression,
+    PEP 695 ``type`` alias, or iterable thereof into a deduplicated tuple of
+    concrete decision classes suitable for `~eventsourcing.domain.Selector.types`.
+    """
+    if isinstance(spec, type) and issubclass(spec, AbstractDecision):
+        return (spec,)
+    if isinstance(spec, TypeAliasType):
+        return expand_types(spec.__value__)
+    if get_origin(spec) in (Union, UnionType):
+        return tuple(
+            dict.fromkeys(t for arg in get_args(spec) for t in expand_types(arg))
+        )
+    if isinstance(spec, Iterable) and not isinstance(spec, (str, bytes)):
+        return tuple(dict.fromkeys(t for item in spec for t in expand_types(item)))
+    msg = f"Expected AbstractDecision subclass or union, got {spec!r}"
+    raise TypeError(msg)
+
+
+@dataclass(frozen=True, init=False)
 class Selector:
     """
     Selection criteria for reading events and defining consistency boundaries
@@ -504,8 +534,16 @@ class Selector:
     they are ORed.
     """
 
-    types: Sequence[type[AbstractDecision]] = ()
-    tags: Sequence[str] = ()
+    types: tuple[type[AbstractDecision], ...]
+    tags: tuple[str, ...]
+
+    def __init__(
+        self,
+        types: DecisionTypeSpec = (),
+        tags: Sequence[str] = (),
+    ) -> None:
+        object.__setattr__(self, "types", expand_types(types))
+        object.__setattr__(self, "tags", tuple(tags))
 
 
 _executed_slice_ids: set[int] = set()
