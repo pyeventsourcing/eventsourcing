@@ -13,10 +13,10 @@ class NotFoundError(EventSourcingError):
 
 class CancelledByUserError(EventSourcingError):
     """
-    Raised by read and subscription iterators when stopped by user
-    application before reaching the end, for example when a context
-    manager exits and then iterating continues, or their stop() method
-    is called. Also raised by :meth:`~eventsourcing.projection.EventProcessor.wait`
+    Raised by read and subscription iterators when stopped by user application before
+    reaching the end, for example when a context manager exits and then iterating
+    continues, or their stop() method is called. Also raised by
+    :meth:`~eventsourcing.projection.EventProcessor.wait_for`
     and :meth:`~eventsourcing.projection.EventProcessor.run_forever`.
     """
 

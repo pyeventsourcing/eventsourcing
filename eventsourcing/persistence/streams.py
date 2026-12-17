@@ -107,7 +107,7 @@ class AbstractApplicationRecorder(AbstractAggregateRecorder):
         """
 
     @abstractmethod
-    def max_notification_id(self) -> int | None:
+    def head(self) -> int | None:
         """Returns the largest notification ID in an application sequence,
         or None if no stored events have been recorded.
         """

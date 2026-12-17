@@ -850,7 +850,7 @@ The :func:`~eventsourcing.persistence.ApplicationRecorder.select_notifications` 
 defines a method signature for selecting :ref:`notification objects <Notification objects>`
 from an application sequence.
 
-The :func:`~eventsourcing.persistence.ApplicationRecorder.max_notification_id` method
+The :func:`~eventsourcing.persistence.ApplicationRecorder.head` method
 defines a method signature for discovering last notification ID of the application
 sequence, for example when estimating progress when processing the event notifications
 of an application.

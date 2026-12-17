@@ -754,14 +754,14 @@ class TestPostgresApplicationRecorder(
 
         print("Concurrent...")
         # Get the max notification ID (for the subscription).
-        last_notification_id = recorder.max_notification_id()
+        last_notification_id = recorder.head()
         write_job = thread_pool.submit(write)
         read_job = thread_pool.submit(read, last_notification_id)
         write_job.result()
         read_job.result()
 
         print("Sequential...")
-        last_notification_id = recorder.max_notification_id()
+        last_notification_id = recorder.head()
         write_job = thread_pool.submit(write)
         write_job.result()
         read_job = thread_pool.submit(read, last_notification_id)
@@ -826,7 +826,7 @@ class TestPostgresApplicationRecorder(
 
             # Pull thread now blocked on putting notifications on the queue...
             self.assertGreater(
-                recorder.max_notification_id() or 0,
+                recorder.head() or 0,
                 subscription._last_notification_id or 0,
             )
 
@@ -929,7 +929,7 @@ class TestPostgresApplicationRecorder(
         conn_id_after = id(self.datastore.pool._pool[0])
         self.assertNotEqual(conn_id_before, conn_id_after)
 
-    def test_retry_max_notification_id_after_closing_connection(self) -> None:
+    def test_retry_head_after_closing_connection(self) -> None:
         # This checks connection is recreated after InterfaceError.
 
         # Construct the recorder.
@@ -953,7 +953,7 @@ class TestPostgresApplicationRecorder(
         pg_close_all_connections()
 
         # Get max notification ID.
-        recorder.max_notification_id()
+        recorder.head()
 
         self.assertEqual(len(self.datastore.pool._pool), 1)
         self.assertFalse(self.datastore.pool._pool[0].closed)
@@ -1052,7 +1052,7 @@ class TestPostgresApplicationRecorderErrors(SetupPostgresDatastore, TestCase):
         with self.assertRaises(ProgrammingError):
             recorder.select_notifications(start=1, limit=1)
 
-    def test_max_notification_id_raises_programming_error_when_table_not_created(
+    def test_head_raises_programming_error_when_table_not_created(
         self,
     ) -> None:
         # Construct the recorder.
@@ -1062,7 +1062,7 @@ class TestPostgresApplicationRecorderErrors(SetupPostgresDatastore, TestCase):
 
         # Select notifications without creating table.
         with self.assertRaises(ProgrammingError):
-            recorder.max_notification_id()
+            recorder.head()
 
     def test_fetch_ids_after_insert_events(self) -> None:
         recorder = PostgresApplicationRecorder(

@@ -230,7 +230,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
         # Construct the recorder.
         recorder = self.create_recorder()
 
-        initial_notification_id = recorder.max_notification_id()
+        initial_notification_id = recorder.head()
 
         # Check notifications methods work when there aren't any.
         start = initial_notification_id or 0
@@ -246,7 +246,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
             0,
         )
 
-        self.assertEqual(recorder.max_notification_id(), initial_notification_id)
+        self.assertEqual(recorder.head(), initial_notification_id)
 
         # Write two stored events.
         stream_id1 = self.new_stream_id()
@@ -370,7 +370,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
         self.assert_event_eq(stored_event1, notifications[0])
         self.assert_event_eq(stored_event3, notifications[1])
 
-        self.assertEqual(recorder.max_notification_id(), start + 3)
+        self.assertEqual(recorder.head(), start + 3)
 
         # Check limit is working
         notifications = recorder.select_notifications(start + 1, 1)
@@ -621,7 +621,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
         recorder = self.create_recorder()
 
         # Get the max notification ID.
-        max_notification_id1 = recorder.max_notification_id()
+        head1 = recorder.head()
 
         # Write two stored events.
         stream_id1 = self.new_stream_id()
@@ -645,7 +645,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
             self.assertEqual(notification_ids, 2 + initial_position)
 
         # Get the max notification ID.
-        max_notification_id2 = recorder.max_notification_id()
+        head2 = recorder.head()
 
         # Start a subscription with default value for 'start'.
         with recorder.subscribe(after=initial_position) as subscription:
@@ -662,7 +662,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
                 break
 
         # Start a subscription with int value for 'start'.
-        with recorder.subscribe(after=max_notification_id1) as subscription:
+        with recorder.subscribe(after=head1) as subscription:
 
             # Receive events from the subscription.
             notifications: list[Notification] = []
@@ -704,7 +704,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
                 self.assertEqual(3 + initial_position, notifications[2].id)
 
         # Start a subscription with int value for 'start'.
-        with recorder.subscribe(after=max_notification_id2) as subscription:
+        with recorder.subscribe(after=head2) as subscription:
 
             # Receive events from the subscription.
             notifications = []
@@ -822,22 +822,24 @@ class TrackingRecorderTestCase(TestCase, ABC):
     def test_wait(self) -> None:
         tracking_recorder = self.create_recorder()
 
-        tracking_recorder.wait("upstream1", None)
+        tracking_recorder.wait_for_tracked_position("upstream1", None)
 
         with self.assertRaises(TimeoutError):
-            tracking_recorder.wait("upstream1", 21, timeout=0.1)
+            tracking_recorder.wait_for_tracked_position("upstream1", 21, timeout=0.1)
 
         tracking1 = TrackingInfo(position=21, context_name="upstream1")
         tracking_recorder.insert_tracking_info(tracking=tracking1)
-        tracking_recorder.wait("upstream1", None)
-        tracking_recorder.wait("upstream1", 10)
-        tracking_recorder.wait("upstream1", 21)
+        tracking_recorder.wait_for_tracked_position("upstream1", None)
+        tracking_recorder.wait_for_tracked_position("upstream1", 10)
+        tracking_recorder.wait_for_tracked_position("upstream1", 21)
         with self.assertRaises(TimeoutError):
-            tracking_recorder.wait("upstream1", 22, timeout=0.1)
+            tracking_recorder.wait_for_tracked_position("upstream1", 22, timeout=0.1)
         with self.assertRaises(CancelledByUserError):
             interrupt = Event()
             interrupt.set()
-            tracking_recorder.wait("upstream1", 22, interrupt=interrupt)
+            tracking_recorder.wait_for_tracked_position(
+                "upstream1", 22, interrupt=interrupt
+            )
 
 
 class ProcessRecorderTestCase(RecorderTestCase, ABC):
@@ -1067,7 +1069,7 @@ class NonInterleavingNotificationIDsBaseCase(RecorderTestCase, ABC):
     def test(self) -> None:
         recorder = self.create_recorder()
 
-        max_notification_id = recorder.max_notification_id()
+        head = recorder.head()
 
         race_started = Event()
 
@@ -1102,7 +1104,7 @@ class NonInterleavingNotificationIDsBaseCase(RecorderTestCase, ABC):
 
         # sleep(1)  # Added to make eventsourcing-axon tests work.
         notifications = recorder.select_notifications(
-            start=max_notification_id,
+            start=head,
             limit=2 * self.insert_num,
             inclusive_of_start=False,
         )

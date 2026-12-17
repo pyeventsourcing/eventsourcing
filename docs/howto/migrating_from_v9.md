@@ -188,7 +188,7 @@ Key updates from v9's `Application`:
 * **Pass the class to `repository.get()`:** Call `self.repository.get(dog_id, Dog)` (or pass a custom `projector=`) so the repository knows how to project the stream and type-check the return value.
 * **`save()` return value:** `self.save(dog)` returns the last recorded notification ID (`int | None`) rather than a `list[Recording]`.
 * **Snapshots:** Configure automatic snapshots with `is_snapshotting_enabled = True` and `snapshotting_intervals = {Dog: 50}`, or call `app.take_snapshot(dog_id, Dog)`.
-* **Subscriptions:** `app.application_subscription(after=..., topics=...)` uses `after` instead of `gt`, and yields `(Streamed, TrackingInfo)` pairs.
+* **Subscriptions:** `app.subscribe(after=..., topics=...)` uses `after` instead of `gt`, and yields `(Streamed, TrackingInfo)` pairs.
 
 ### DCB applications (migrating from `eventsourcing.dcb`)
 
@@ -204,7 +204,7 @@ The separate `eventsourcing.dcb` package from v9 has been folded into the main a
 
 In v9, `eventsourcing.system` (`System`, `ProcessApplication`, `SingleThreadedRunner`, `MultiThreadedRunner`) coordinated components through in-memory prompts and application-level notification logs. This module started as demonstration of the principle of "exactly-once semantics". While convenient inside a single process, this approach to propagating state is poorly suited to horizontally scaled web servers accompanied by eventually consistent read models—the most common deployment pattern—because when multiple stateless web workers write concurrently, there is no single upstream application object for a downstream processor to connect to.
 
-v10 removes `eventsourcing.system` and continues with a greatly improved `eventsourcing.projection` module. Instead of coupling to a live upstream application instance, downstream event-processing components subscribe directly to the upstream event store database (via `application_subscription()`, e.g. PostgreSQL `LISTEN`/`NOTIFY` or UmaDB subscriptions). Any number of web workers can append events concurrently, while standalone read-model or workflow workers follow the database sequence directly—preserving the exact same atomic tracking and "exactly-once semantics" (atomically committing downstream state updates and the upstream tracking position in the same database transaction, plus resuming from the last recorded upstream position) as v9.
+v10 removes `eventsourcing.system` and continues with a greatly improved `eventsourcing.projection` module. Instead of coupling to a live upstream application instance, downstream event-processing components subscribe directly to the upstream event store database (via `subscribe()`, e.g. PostgreSQL `LISTEN`/`NOTIFY` or UmaDB subscriptions). Any number of web workers can append events concurrently, while standalone read-model or workflow workers follow the database sequence directly—preserving the exact same atomic tracking and "exactly-once semantics" (atomically committing downstream state updates and the upstream tracking position in the same database transaction, plus resuming from the last recorded upstream position) as v9.
 
 Downstream processing is expressed through **policies** driven by an **`EventProcessor`**:
 
@@ -217,7 +217,7 @@ To run any policy, instantiate an upstream application handle configured against
 ```python
 with policy.process(upstream_app) as processor:
     notification_id = upstream_app.register_dog("Fido")
-    processor.wait(notification_id)
+    processor.wait_for(notification_id)
 ```
 
 *(Note: v9's `Tracking` dataclass has been renamed to `TrackingInfo` in `eventsourcing.persistence.common`.)*

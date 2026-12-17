@@ -21,7 +21,7 @@ class TestDogSchool(TestCase):
         # Construct application object.
         school = DogSchool(env=self.env)
 
-        max_notification_id = school.recorder.max_notification_id()
+        head = school.recorder.head()
 
         # Evolve application state.
         dog_id = school.register_dog("Fido")
@@ -35,7 +35,7 @@ class TestDogSchool(TestCase):
 
         # Select notifications.
         notifications = school.notification_log.select(
-            start=max_notification_id, limit=10, inclusive_of_start=False
+            start=head, limit=10, inclusive_of_start=False
         )
         self.assertEqual(3, len(notifications))
 

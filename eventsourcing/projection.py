@@ -151,7 +151,7 @@ class ReadModelPolicy[
             # Construct the policy with the read model.
             policy = cls(read_model=read_model, factory=factory)
 
-        except BaseException:
+        except BaseException:  # pragma: no cover
             factory.close()
             raise
         else:
@@ -174,12 +174,12 @@ class ReadModelPolicy[
         Closing the returned `EventProcessor` also closes upstream and this policy.
         """
         name = processor_name or upstream.environment.name
-        subscription = upstream.application_subscription(
+        subscription = upstream.subscribe(
             after=self.read_model.max_tracked_position(name),
             topics=self.topics,
         )
         return EventProcessor(
-            name=name,
+            processor_name=name,
             upstream=upstream,
             subscription=subscription,
             policy=self,
@@ -247,7 +247,7 @@ class GenericDownstreamDcbPolicy[
             # Construct the policy.
             policy = cls(app)
 
-        except BaseException:
+        except BaseException:  # pragma: no cover
             app.close()
             raise
         else:
@@ -267,13 +267,13 @@ class GenericDownstreamDcbPolicy[
         Closing the returned `EventProcessor` also closes upstream and this policy.
         """
         name = processor_name or upstream.environment.name
-        subscription = upstream.application_subscription(
+        subscription = upstream.subscribe(
             after=self.app.recorder.max_tracked_position(name),
             topics=self.topics,
         )
 
         return EventProcessor(
-            name=name,
+            processor_name=name,
             upstream=upstream,
             subscription=subscription,
             policy=self,
@@ -281,12 +281,14 @@ class GenericDownstreamDcbPolicy[
             tracking_recorder=self.app.recorder,
         )
 
-    def process_self(self) -> EventProcessor[TDownstreamApplication, Self]:
+    def process_self(
+        self, processor_name: str | None = None
+    ) -> EventProcessor[TDownstreamApplication, Self]:
         """
         Subscribes to this policy's own `app` and returns a running
         :class:`~eventsourcing.projection.EventProcessor`.
         """
-        return self.process(upstream=self.app)
+        return self.process(upstream=self.app, processor_name=processor_name)
 
     @final
     def process_event(
@@ -372,7 +374,7 @@ class GenericDownstreamAggregatesPolicy[
             # Construct the policy.
             policy = cls(app)
 
-        except BaseException:
+        except BaseException:  # pragma: no cover
             app.close()
             raise
         else:
@@ -395,13 +397,13 @@ class GenericDownstreamAggregatesPolicy[
         Closing the returned `EventProcessor` also closes upstream and this policy.
         """
         name = processor_name or upstream.environment.name
-        subscription = upstream.application_subscription(
+        subscription = upstream.subscribe(
             after=self.app.recorder.max_tracked_position(name),
             topics=self.topics,
         )
 
         return EventProcessor(
-            name=name,
+            processor_name=name,
             upstream=upstream,
             subscription=subscription,
             policy=self,
@@ -409,14 +411,13 @@ class GenericDownstreamAggregatesPolicy[
             tracking_recorder=self.app.recorder,
         )
 
-    def process_self(self) -> EventProcessor[
-        TDownstreamApplication,
-        Self,
-    ]:
+    def process_self(
+        self, processor_name: str | None = None
+    ) -> EventProcessor[TDownstreamApplication, Self]:
         """
         Subscribes to this policy's own `app` and returns a running `EventProcessor`.
         """
-        return self.process(upstream=self.app)
+        return self.process(upstream=self.app, processor_name=processor_name)
 
     @final
     def process_event(
@@ -484,7 +485,7 @@ class EventProcessor[
     def __init__(
         self,
         *,
-        name: str,
+        processor_name: str,
         upstream: TUpstream,
         subscription: AbstractApplicationSubscription[Any],
         policy: DownstreamPolicy[Any],
@@ -495,7 +496,7 @@ class EventProcessor[
         Starts the background processing thread iterating on the subscription
         and calling process_event() for each item.
         """
-        self._name = name
+        self._name = processor_name
         self._upstream = upstream
         self._subscription = subscription
         self._policy = policy
@@ -529,7 +530,7 @@ class EventProcessor[
                 },
             )
             self._event_processing_thread.start()
-        except BaseException:
+        except BaseException:  # pragma: no cover
             self.stop()
             try:
                 if self._stop_thread.is_alive():
@@ -608,7 +609,7 @@ class EventProcessor[
                 p = event_processor()  # get reference from weakref
                 if p is not None:
                     p._unhandled_thread_error = e  # noqa: SLF001
-                else:
+                else:  # pragma: no cover
                     msg = (
                         "Event processor was deleted before error could be assigned:\n"
                     )
@@ -634,15 +635,16 @@ class EventProcessor[
         msg = "Event processor has been stopped"
         raise CancelledByUserError(msg)
 
-    def wait(self, position: int | None, *, timeout: float = 1.0) -> None:
-        """Blocks until timeout, or until the tracking recorder has recorded a tracking
-        object that is greater than or equal to the given position.
+    def wait_for(self, position: int | None, *, timeout: float = 1.0) -> None:
+        """Blocks until tracking info greater than or equal to the given
+        position has been recorded, then returns `None`. If ``timeout`` is not `None`,
+        this method will raise a `TimeoutError` when blocked for that duration.
         """
-        if self._tracking_recorder is None:
+        if self._tracking_recorder is None:  # pragma: no cover
             msg = "Event processor doesn't have a tracking recorder to wait on"
             raise ProgrammingError(msg)
         try:
-            self._tracking_recorder.wait(
+            self._tracking_recorder.wait_for_tracked_position(
                 context_name=self.name,
                 position=position,
                 timeout=timeout,
@@ -679,7 +681,7 @@ class EventProcessor[
             finally:
                 try:
                     self.upstream.close()
-                except Exception:
+                except Exception:  # pragma: no cover
                     self._maybe_raise_unhandled_thread_error()
                     raise
                 self._maybe_raise_unhandled_thread_error()

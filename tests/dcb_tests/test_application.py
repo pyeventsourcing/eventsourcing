@@ -92,7 +92,7 @@ class TestDcbApplication(TestCase):
         # Construct an application, and subscribe to the application.
         with (
             msgspec.DcbApplication() as app,
-            app.application_subscription(app.recorder.head()) as subscription,
+            app.subscribe(app.recorder.head()) as subscription,
         ):
             with set_metadata(user_metadata):
                 # Do the 'Create' slice.

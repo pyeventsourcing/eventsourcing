@@ -306,7 +306,7 @@ class PostgresApplicationRecorder(
         self.channel_name = self.events_table_name.replace(".", "_")
         self.insert_events_statement += SQL(" RETURNING notification_id")
 
-        self.max_notification_id_statement = SQL(
+        self.head_statement = SQL(
             "SELECT MAX(notification_id) FROM {schema}.{table}"
         ).format(
             schema=Identifier(self.datastore.schema),
@@ -537,10 +537,10 @@ class PostgresApplicationRecorder(
 
     @retry((InterfaceError, OperationalError), max_attempts=10, wait=0.2)
     @override
-    def max_notification_id(self) -> int | None:
+    def head(self) -> int | None:
         """Returns the maximum notification ID."""
         with self.datastore.get_connection() as conn, conn.cursor() as curs:
-            curs.execute(self.max_notification_id_statement)
+            curs.execute(self.head_statement)
             fetchone = curs.fetchone()
             assert fetchone is not None
             return fetchone["max"]

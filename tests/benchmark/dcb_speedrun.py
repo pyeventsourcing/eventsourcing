@@ -186,7 +186,7 @@ def count_events(app: EnrolmentInterface) -> int:
                 result = conn.execute(statement).fetchone()
                 count = result["count"] if result is not None else 0
         elif isinstance(recorder, POPOApplicationRecorder):
-            return recorder.max_notification_id() or 0
+            return recorder.head() or 0
         else:
             msg = f"TODO implement counting rows for recorder: {type(recorder)}"
             raise NotImplementedError(msg)

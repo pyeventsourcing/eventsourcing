@@ -423,9 +423,7 @@ class SQLiteApplicationRecorder(
         events_table_name: str = "stored_events",
     ):
         super().__init__(datastore, events_table_name)
-        self.select_max_notification_id_statement = (
-            f"SELECT MAX(rowid) FROM {self.events_table_name}"
-        )
+        self.select_head_statement = f"SELECT MAX(rowid) FROM {self.events_table_name}"
 
     @override
     def construct_create_table_statements(self) -> list[str]:
@@ -527,13 +525,13 @@ class SQLiteApplicationRecorder(
             ]
 
     @override
-    def max_notification_id(self) -> int | None:
+    def head(self) -> int | None:
         """Returns the maximum notification ID."""
         with self.datastore.transaction(commit=False) as c:
-            return self._max_notification_id(c)
+            return self._head(c)
 
-    def _max_notification_id(self, c: SQLiteCursor) -> int | None:
-        c.execute(self.select_max_notification_id_statement)
+    def _head(self, c: SQLiteCursor) -> int | None:
+        c.execute(self.select_head_statement)
         return c.fetchone()[0]
 
     @override

@@ -129,14 +129,14 @@ class TestPOPOApplicationRecorder(ApplicationRecorderTestCase[POPOApplicationRec
 
         print("Concurrent...")
         # Get the max notification ID (for the subscription).
-        last_notification_id = recorder.max_notification_id()
+        last_notification_id = recorder.head()
         write_job = thread_pool.submit(write)
         read_job = thread_pool.submit(read, last_notification_id)
         write_job.result()
         read_job.result()
 
         print("Sequential...")
-        last_notification_id = recorder.max_notification_id()
+        last_notification_id = recorder.head()
         assert isinstance(last_notification_id, int)  # Should be int by now.
         write_job = thread_pool.submit(write)
         write_job.result()

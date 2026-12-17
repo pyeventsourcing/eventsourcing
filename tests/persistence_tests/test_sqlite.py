@@ -299,7 +299,7 @@ class TestSQLiteApplicationRecorderErrors(TestCase):
             recorder.select_notifications(start=1, limit=1)
 
         with self.assertRaises(OperationalError):
-            recorder.max_notification_id()
+            recorder.head()
 
     def test_subscribe_raised_not_implemented_error(self) -> None:
         recorder = SQLiteApplicationRecorder(SQLiteDatastore(":memory:"))

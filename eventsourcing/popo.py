@@ -182,7 +182,7 @@ class POPOApplicationRecorder(POPOAggregateRecorder, AbstractApplicationRecorder
             return results
 
     @override
-    def max_notification_id(self) -> int | None:
+    def head(self) -> int | None:
         with self._database_lock:
             return len(self._stored_events) or None
 

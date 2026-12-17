@@ -16,9 +16,9 @@ These pages cover first-class v10 capabilities that already exist in code (and a
     - Why `StopIteration` is reserved exclusively for bounded reads (`read()`, `get()`) and never raised by live subscriptions.
     - Gapless catch-up + push handover (`LISTEN`/`NOTIFY`, UmaDB gRPC, `POPO`).
     - Consumer-driven `break` (quiet `with` exit) vs. `stop()` (`CancelledByUserError`) vs. server disconnect (`OperationalError` / `CancelledByServerError`).
-    - Blocking calls (`processor.wait()`, `processor.run_forever()`) vs. quiet context-manager teardown (`ClosingContextManager.__exit__` and `add_note()`).
+    - Blocking calls (`processor.wait_for()`, `processor.run_forever()`) vs. quiet context-manager teardown (`ClosingContextManager.__exit__` and `add_note()`).
     - Lifecycle contract summary table.
-    - Avoiding stale UI reads after commands using `recorder.wait(context_name, position, timeout=...)` across processes vs. `processor.wait(position)` in single-process tests.
+    - Avoiding stale UI reads after commands using `recorder.wait(context_name, position, timeout=...)` across processes vs. `processor.wait_for(position)` in single-process tests.
     - Production worker loop with `SIGTERM`/`SIGINT` handling.
 
 - [ ] **2. How-To: Stream-Based Aggregates and Snapshots** (`docs/howto/aggregates_and_snapshots.md`)

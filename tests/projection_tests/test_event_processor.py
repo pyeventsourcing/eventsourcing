@@ -23,12 +23,10 @@ from eventsourcing.tests.projection import (
     StudentAggregate,
     StudentAnalyticsReadModel,
     StudentAnalyticsReadModelPolicy,
+    StudentAnalyticsReadModelWithPOPO,
     StudentNameChanged,
 )
 from eventsourcing.utils import get_topic
-from tests.projection_tests.test_projection_with_popo import (
-    StudentAnalyticsReadModelWithPOPO,
-)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -36,7 +34,7 @@ if TYPE_CHECKING:
     from eventsourcing.persistence.common import TrackingInfo
 
 
-class TestEventProcessor(TestCase):
+class TestEventProcessorWithReadModelPolicy(TestCase):
     env: ClassVar[dict[str, str]] = {
         "MAPPER_TOPIC": get_topic(StreamedDecisionMapper),
         "TRANSCODER_TOPIC": get_topic(Transcoder),
@@ -56,24 +54,24 @@ class TestEventProcessor(TestCase):
             aggregate = StudentAggregate(student_id=str(uuid4()))
             aggregate.change_name()
             aggregate.change_name()
-            notification_id = p.upstream.save(aggregate)
+            position = p.upstream.save(aggregate)
 
-            p.wait(notification_id)
+            p.wait_for(position)
             self.assertEqual(p.downstream.get_student_registered_counter(), 1)
             self.assertEqual(p.downstream.get_student_name_changed_counter(), 2)
 
             aggregate = StudentAggregate(student_id=str(uuid4()))
             aggregate.change_name()
             aggregate.change_name()
-            notification_id = p.upstream.save(aggregate)
+            position = p.upstream.save(aggregate)
 
-            p.wait(notification_id)
+            p.wait_for(position)
             self.assertEqual(p.downstream.get_student_registered_counter(), 2)
             self.assertEqual(p.downstream.get_student_name_changed_counter(), 4)
 
             with self.assertRaises(TimeoutError):
-                p.wait(
-                    position=(p.upstream.recorder.max_notification_id() or 0) + 1,
+                p.wait_for(
+                    position=(p.upstream.recorder.head() or 0) + 1,
                     timeout=0.1,
                 )
 
@@ -93,7 +91,7 @@ class TestEventProcessor(TestCase):
             p.upstream.save(aggregate)
 
             with self.assertRaises(SpannerThrownError):
-                p.wait(p.upstream.recorder.max_notification_id())
+                p.wait_for(p.upstream.recorder.head())
 
             self.assertTrue(p.has_been_stopped)
 
@@ -110,9 +108,9 @@ class TestEventProcessor(TestCase):
             aggregate = StudentAggregate(student_id=str(uuid4()))
             aggregate.change_name()
             aggregate.change_name()
-            notification_id = p.upstream.save(aggregate)
+            position = p.upstream.save(aggregate)
 
-            p.wait(notification_id)
+            p.wait_for(position)
             # Should be zero because we didn't include Aggregate.Created topic.
             self.assertEqual(p.downstream.get_student_registered_counter(), 0)
             # Should be two because we did include Student.NameChanged topic.
@@ -152,7 +150,7 @@ class TestEventProcessor(TestCase):
             self.assertRaises(CancelledByUserError),
         ):
             p.stop()
-            p.wait(10000)
+            p.wait_for(10000)
 
         exception_raised = Event()
         thread_started = Event()
@@ -185,7 +183,7 @@ class TestEventProcessor(TestCase):
             exception_raised.clear()
             thread_started.set()
             try:
-                p.wait(1)
+                p.wait_for(1)
             except Exception as e:
                 errors.append(e)
                 exception_raised.set()
@@ -268,7 +266,7 @@ class TestEventProcessor(TestCase):
         ):
             # Write an event.
             p.upstream.save(StudentAggregate(student_id=str(uuid4())))
-            p.wait(1000, timeout=10)
+            p.wait_for(1000, timeout=10)
 
     def test_warning_error_not_assigned_to_deleted_runner(self) -> None:
 
@@ -293,7 +291,7 @@ class TestEventProcessor(TestCase):
         p.upstream.save(StudentAggregate(student_id=str(uuid4())))
 
         # Get another application subscription
-        subscription = p.upstream.application_subscription()
+        subscription = p.upstream.subscribe()
 
         # Get a reference to the policy.
         policy = p._policy
@@ -346,7 +344,7 @@ class TestEventProcessor(TestCase):
             sleep(0.5)
             p.stop()
             with self.assertRaises(CancelledByUserError):
-                p.wait(1000, timeout=10)
+                p.wait_for(1000, timeout=10)
 
     def test_wait_raises_timeout_error(self) -> None:
         with VerySlowReadModelPolicy.construct(
@@ -356,7 +354,7 @@ class TestEventProcessor(TestCase):
             p.upstream.save(StudentAggregate(student_id=str(uuid4())))
             with self.assertRaises(TimeoutError):
                 sleep(0.5)
-                p.wait(1000, timeout=0.1)
+                p.wait_for(1000, timeout=0.1)
 
 
 class BrokenPolicyError(Exception):

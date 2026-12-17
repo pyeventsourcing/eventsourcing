@@ -27,7 +27,7 @@ class TestApplicationSubscription(TestCase):
     def test(self) -> None:
         app = AggregatesApplication()
 
-        max_notification_id = app.recorder.max_notification_id()
+        head = app.recorder.head()
 
         aggregate = SubscriptionFixture()
         aggregate.do()
@@ -37,7 +37,7 @@ class TestApplicationSubscription(TestCase):
 
         subscription = AggregatesApplicationSubscription[Decision](
             subscription=app.recorder.subscribe(
-                after=max_notification_id,
+                after=head,
             ),
             mapper=app.mapper,
             context_name=app.environment.name,
@@ -48,19 +48,19 @@ class TestApplicationSubscription(TestCase):
         self.assertIsInstance(event.decision, SubscriptionFixture.Created)
         self.assertIsInstance(tracking, TrackingInfo)
         self.assertEqual(tracking.context_name, app.environment.name)
-        if max_notification_id is not None:
-            self.assertGreater(tracking.position, max_notification_id)
+        if head is not None:
+            self.assertGreater(tracking.position, head)
 
         for event, tracking in subscription:
             self.assertIsInstance(event.decision, SubscriptionFixture.Next)
             self.assertIsInstance(tracking, TrackingInfo)
             self.assertEqual(tracking.context_name, app.environment.name)
-            if max_notification_id is not None:
-                self.assertGreater(tracking.position, max_notification_id)
-            if tracking.position == app.recorder.max_notification_id():
+            if head is not None:
+                self.assertGreater(tracking.position, head)
+            if tracking.position == app.recorder.head():
                 break
 
-        max_notification_id = app.recorder.max_notification_id()
+        head = app.recorder.head()
 
         aggregate.do()
         aggregate.do()
@@ -72,9 +72,9 @@ class TestApplicationSubscription(TestCase):
             self.assertIsInstance(event.decision, SubscriptionFixture.Next)
             self.assertIsInstance(tracking, TrackingInfo)
             self.assertEqual(tracking.context_name, app.environment.name)
-            if max_notification_id is not None:
-                self.assertGreater(tracking.position, max_notification_id)
-            if tracking.position == app.recorder.max_notification_id():
+            if head is not None:
+                self.assertGreater(tracking.position, head)
+            if tracking.position == app.recorder.head():
                 break
 
         # Check 'topics' are effective.
@@ -86,7 +86,7 @@ class TestApplicationSubscription(TestCase):
 
         subscription = AggregatesApplicationSubscription(
             subscription=app.recorder.subscribe(
-                after=max_notification_id,
+                after=head,
                 topics=[get_topic(FilteredEvent)],
             ),
             mapper=app.mapper,

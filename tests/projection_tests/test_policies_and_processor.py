@@ -4,7 +4,7 @@ import multiprocessing
 import multiprocessing.synchronize
 import traceback
 from threading import Thread
-from typing import Any, ClassVar, override
+from typing import Any, override
 from uuid import uuid4
 
 from psycopg.sql import SQL, Identifier
@@ -13,6 +13,7 @@ from sphinx import TYPE_CHECKING
 from eventsourcing.common import Environment
 from eventsourcing.errors import OperationalError
 from eventsourcing.msgspec import AggregatesApplication
+from eventsourcing.persistence.common import AbstractTrackingRecorder
 from eventsourcing.persistence.streams import StreamsInfrastructureFactory
 from eventsourcing.postgres import (
     PostgresDatastore,
@@ -20,18 +21,19 @@ from eventsourcing.postgres import (
 )
 from eventsourcing.tests.postgres_utils import drop_tables, pg_close_all_connections
 from eventsourcing.tests.projection import (
-    AggregatesToAggregatesTestCase,
-    AggregatesToReadModelTestCase,
-    DcbToDcbReadModelTestCase,
-    DcbToReadModelTestCase,
-    EventCountingAggregatesReadModel,
+    EventCountingWithAggregates,
+    ProcessorTestCase,
     SpannerThrownError,
     StudentAggregate,
     StudentAnalyticsReadModel,
     StudentAnalyticsReadModelPolicy,
-    StudentAnalyticsReadModelTestCase,
     StudentNameChanged,
     StudentRegistered,
+    TestAggregatesToAggregates,
+    TestAggregatesToReadModel,
+    TestDcbToDcb,
+    TestDcbToReadModel,
+    TestStudentAnalyticsReadModel,
 )
 
 if TYPE_CHECKING:
@@ -40,6 +42,29 @@ if TYPE_CHECKING:
     from eventsourcing.persistence.common import (
         TrackingInfo,
     )
+
+
+class TestCaseWithPostgresEnv(ProcessorTestCase):
+    @override
+    def build_env(self) -> dict[str, str]:
+        return {
+            "PERSISTENCE_MODULE": "eventsourcing.postgres",
+            "POSTGRES_DBNAME": "eventsourcing",
+            "POSTGRES_HOST": "127.0.0.1",
+            "POSTGRES_PORT": "5432",
+            "POSTGRES_USER": "eventsourcing",
+            "POSTGRES_PASSWORD": "eventsourcing",
+        }
+
+    @override
+    def setUp(self) -> None:
+        drop_tables()
+        super().setUp()
+
+    @override
+    def tearDown(self) -> None:
+        super().tearDown()
+        drop_tables()
 
 
 class StudentAnalyticsReadModelWithPostgres(
@@ -122,30 +147,19 @@ class StudentAnalyticsReadModelWithPostgres(
             )
 
 
-class TestStudentAnalyticsReadModelWithPostgres(StudentAnalyticsReadModelTestCase):
+class TestStudentAnalyticsReadModelWithPostgres(
+    TestCaseWithPostgresEnv, TestStudentAnalyticsReadModel
+):
     expected_factory_topic = "eventsourcing.postgres:PostgresFactory"
 
     @override
     def setUp(self) -> None:
+        super().setUp()
         self.factory = self.enterContext(
             StreamsInfrastructureFactory[StudentAnalyticsReadModel].construct(
-                Environment(
-                    env={
-                        "PERSISTENCE_MODULE": "eventsourcing.postgres",
-                        "POSTGRES_DBNAME": "eventsourcing",
-                        "POSTGRES_HOST": "127.0.0.1",
-                        "POSTGRES_PORT": "5432",
-                        "POSTGRES_USER": "eventsourcing",
-                        "POSTGRES_PASSWORD": "eventsourcing",
-                        "POSTGRES_SCHEMA": "public",
-                    }
-                )
+                Environment(env=self.env)
             )
         )
-
-    @override
-    def tearDown(self) -> None:
-        drop_tables()
 
     @override
     def construct_read_model(self) -> StudentAnalyticsReadModel:
@@ -153,31 +167,13 @@ class TestStudentAnalyticsReadModelWithPostgres(StudentAnalyticsReadModelTestCas
 
 
 class TestAggregatesToReadModelWithPostgres(
-    AggregatesToReadModelTestCase[StudentAnalyticsReadModelWithPostgres]
+    TestCaseWithPostgresEnv, TestAggregatesToReadModel
 ):
     read_model_class = StudentAnalyticsReadModelWithPostgres
-    env: ClassVar[dict[str, str]] = {
-        "PERSISTENCE_MODULE": "eventsourcing.postgres",
-        "POSTGRES_DBNAME": "eventsourcing",
-        "POSTGRES_HOST": "127.0.0.1",
-        "POSTGRES_PORT": "5432",
-        "POSTGRES_USER": "eventsourcing",
-        "POSTGRES_PASSWORD": "eventsourcing",
-    }
 
     @override
-    def setUp(self) -> None:
-        drop_tables()
-        super().setUp()
-
-    @override
-    def tearDown(self) -> None:
-        super().tearDown()
-        drop_tables()
-
-    @override
-    def test_event_counters_projection(self) -> None:
-        super().test_event_counters_projection()
+    def test_event_counters_projection_no_error(self) -> None:
+        super().test_event_counters_projection_no_error()
 
         # Resume....
         # Construct separate instances of "write model" and "read model".
@@ -193,7 +189,7 @@ class TestAggregatesToReadModelWithPostgres(
                 read_model_class=self.read_model_class,
                 env=self.env,
             ) as policy,
-            policy.process(AggregatesApplication(env=self.env)),
+            policy.process(AggregatesApplication(env=self.env), self.processor_name),
         ):
 
             # Construct separate instance of "read model".
@@ -206,8 +202,8 @@ class TestAggregatesToReadModelWithPostgres(
             position = write_model.save(aggregate)
 
             # Wait for events to be processed.
-            read_model.wait(
-                context_name=write_model.environment.name, position=position
+            read_model.wait_for_tracked_position(
+                context_name=self.processor_name, position=position
             )
 
             # Query the read model.
@@ -221,8 +217,8 @@ class TestAggregatesToReadModelWithPostgres(
             position = write_model.save(aggregate)
 
             # Wait for events to be processed.
-            read_model.wait(
-                context_name=write_model.environment.name, position=position
+            read_model.wait_for_tracked_position(
+                context_name=self.processor_name, position=position
             )
 
             # Query the read model.
@@ -230,98 +226,58 @@ class TestAggregatesToReadModelWithPostgres(
             self.assertEqual(read_model.get_student_name_changed_counter(), 8)
 
     @override
-    def test_run_forever_raises_projection_error(self) -> None:
-        super().test_run_forever_raises_projection_error()
+    def test_waiting_after_processing_error_raises_processing_error(self) -> None:
+        super().test_waiting_after_processing_error_raises_processing_error()
 
         # Resume...
         with StudentAnalyticsReadModelPolicy.construct(
             read_model_class=self.read_model_class,
             env=self.env,
-        ).process(AggregatesApplication(env=self.env)) as p:
+        ).process(AggregatesApplication(env=self.env)) as processor:
 
             # Construct separate instance of "write model".
             write_model = AggregatesApplication(env=self.env)
 
             # Construct separate instance of "read model".
-            factory: StreamsInfrastructureFactory[PostgresTrackingRecorder] = (
-                StreamsInfrastructureFactory.construct(
-                    environment=Environment(
-                        name=StudentAnalyticsReadModelPolicy.default_context_name,
-                        env=self.env,
-                    )
+            factory = StreamsInfrastructureFactory[AbstractTrackingRecorder].construct(
+                environment=Environment(
+                    name=StudentAnalyticsReadModelPolicy.default_context_name,
+                    env=self.env,
                 )
             )
             read_model = factory.tracking_recorder(self.read_model_class)
 
             # Still terminates with projection error.
             with self.assertRaises(SpannerThrownError):
-                p.run_forever(timeout=5)
+                processor.run_forever(timeout=5)
 
             # Wait times out (event has not been processed).
             with self.assertRaises(TimeoutError):
-                read_model.wait(
+                read_model.wait_for_tracked_position(
                     context_name=write_model.environment.name,
-                    position=write_model.recorder.max_notification_id(),
+                    position=write_model.recorder.head(),
                 )
 
 
-class TestDcbToReadModelWithPostgres(DcbToReadModelTestCase):
+class TestDcbToReadModelWithPostgres(TestCaseWithPostgresEnv, TestDcbToReadModel):
     read_model_class: type[StudentAnalyticsReadModel] = (
         StudentAnalyticsReadModelWithPostgres
     )
 
+
+class TestAggregatesToAggregatesWithPostgres(
+    TestCaseWithPostgresEnv, TestAggregatesToAggregates
+):
     @override
-    def setUp(self) -> None:
-        drop_tables()
-        super().setUp()
-
-    @override
-    def build_env(self) -> dict[str, str]:
-        return {
-            "PERSISTENCE_MODULE": "eventsourcing.postgres.dcb",
-            "POSTGRES_DBNAME": "eventsourcing",
-            "POSTGRES_HOST": "127.0.0.1",
-            "POSTGRES_PORT": "5432",
-            "POSTGRES_USER": "eventsourcing",
-            "POSTGRES_PASSWORD": "eventsourcing",
-            f"{StudentAnalyticsReadModelPolicy.default_context_name.upper()}"
-            f"_PERSISTENCE_MODULE": "eventsourcing.postgres",
-        }
-
-    @override
-    def tearDown(self) -> None:
-        super().tearDown()
-        drop_tables()
-
-
-class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
-    env: ClassVar[dict[str, str]] = {
-        "PERSISTENCE_MODULE": "eventsourcing.postgres",
-        "POSTGRES_DBNAME": "eventsourcing",
-        "POSTGRES_HOST": "127.0.0.1",
-        "POSTGRES_PORT": "5432",
-        "POSTGRES_USER": "eventsourcing",
-        "POSTGRES_PASSWORD": "eventsourcing",
-    }
-
-    @override
-    def setUp(self) -> None:
-        drop_tables()
-
-    @override
-    def tearDown(self) -> None:
-        drop_tables()
-
-    @override
-    def test_event_sourced_projection(self) -> None:
-        super().test_event_sourced_projection()
+    def test_event_sourced_projection_separate_upstream_and_downstream(self) -> None:
+        super().test_event_sourced_projection_separate_upstream_and_downstream()
 
     def test_server_closes_connections_before_run_forever(self) -> None:
-        with EventCountingAggregatesReadModel.construct(env=self.env).process(
+        with EventCountingWithAggregates.construct(env=self.env).process(
             AggregatesApplication(env=self.env)
         ) as p:
             notification_id = p.upstream.save(StudentAggregate(student_id=str(uuid4())))
-            p.wait(notification_id)
+            p.wait_for(notification_id)
             self.assertEqual(1, p.downstream.get_count(StudentRegistered))
             self.assertEqual(0, p.downstream.get_count(StudentNameChanged))
 
@@ -333,19 +289,21 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
             self.assertIn("server closed the connection", str(cm.exception))
 
     def test_server_closes_connections_with_run_forever_in_thread(self) -> None:
-        with EventCountingAggregatesReadModel.construct(env=self.env).process(
-            AggregatesApplication(env=self.env)
-        ) as p:
-            notification_id = p.upstream.save(StudentAggregate(student_id=str(uuid4())))
-            p.wait(notification_id)
-            self.assertEqual(1, p.downstream.get_count(StudentRegistered))
-            self.assertEqual(0, p.downstream.get_count(StudentNameChanged))
+        processor_name = "policy-" + str(uuid4())
+        with EventCountingWithAggregates.construct(env=self.env).process(
+            AggregatesApplication(env=self.env), processor_name
+        ) as processor:
+            aggregate = StudentAggregate(student_id=str(uuid4()))
+            position = processor.upstream.save(aggregate)
+            processor.wait_for(position)
+            self.assertEqual(1, processor.downstream.get_count(StudentRegistered))
+            self.assertEqual(0, processor.downstream.get_count(StudentNameChanged))
 
             errors = []
 
             def thread_target() -> None:
                 try:
-                    p.run_forever(timeout=5)
+                    processor.run_forever(timeout=5)
                 except BaseException as e:
                     errors.append(e)
 
@@ -362,13 +320,14 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
 
     def test_server_closes_connections_with_projection_in_thread(self) -> None:
         app = AggregatesApplication(env=self.env)
-        policy = EventCountingAggregatesReadModel.construct(env=self.env)
+        policy = EventCountingWithAggregates.construct(env=self.env)
+        processor_name = "policy-" + str(uuid4())
 
         errors = []
 
         def thread_target() -> None:
-            with EventCountingAggregatesReadModel.construct(env=self.env).process(
-                AggregatesApplication(env=self.env)
+            with EventCountingWithAggregates.construct(env=self.env).process(
+                AggregatesApplication(env=self.env), processor_name
             ) as p:
                 try:
                     p.run_forever(timeout=5)
@@ -379,7 +338,7 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
         projection_thread.start()
 
         notification_id = app.save(StudentAggregate(student_id=str(uuid4())))
-        policy.app.recorder.wait(app.environment.name, notification_id)
+        policy.app.recorder.wait_for_tracked_position(processor_name, notification_id)
         self.assertEqual(1, policy.get_count(StudentRegistered))
         self.assertEqual(0, policy.get_count(StudentNameChanged))
 
@@ -396,12 +355,12 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
         projection_started: multiprocessing.synchronize.Event,
         projection_errored: multiprocessing.synchronize.Event,
         projection_stopped: multiprocessing.synchronize.Event,
+        processor_name: str,
+        env: dict[str, str],
     ) -> None:
         try:
-            with EventCountingAggregatesReadModel.construct(
-                env=TestAggregatesToAggregatesWithPostgres.env
-            ).process(
-                AggregatesApplication(env=TestAggregatesToAggregatesWithPostgres.env)
+            with EventCountingWithAggregates.construct(env=env).process(
+                AggregatesApplication(env=env), processor_name
             ) as p:
                 projection_started.set()
                 p.run_forever(timeout=5)
@@ -445,20 +404,27 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
         projection_started = multiprocessing.Event()
         projection_errored = multiprocessing.Event()
         projection_stopped = multiprocessing.Event()
+        processor_name = "policy-" + str(uuid4())
 
         with (
-            AggregatesApplication(env=self.env) as app,
-            EventCountingAggregatesReadModel.construct(env=self.env) as policy,
+            AggregatesApplication(env=self.env) as upstream,
+            EventCountingWithAggregates.construct(env=self.env) as policy,
         ):
 
             projection_process = self.MonitoredProcess(
                 target=self.run_projection,
-                args=(projection_started, projection_errored, projection_stopped),
+                args=(
+                    projection_started,
+                    projection_errored,
+                    projection_stopped,
+                    processor_name,
+                    self.env,
+                ),
             )
             projection_process.start()
 
-            notification_id = app.save(StudentAggregate(student_id=str(uuid4())))
-            policy.app.recorder.wait(app.environment.name, notification_id)
+            position = upstream.save(StudentAggregate(student_id=str(uuid4())))
+            policy.app.recorder.wait_for_tracked_position(processor_name, position)
             self.assertEqual(1, policy.get_count(StudentRegistered))
             self.assertEqual(0, policy.get_count(StudentNameChanged))
 
@@ -478,29 +444,5 @@ class TestAggregatesToAggregatesWithPostgres(AggregatesToAggregatesTestCase):
             self.assertTrue(projection_stopped.is_set())
 
 
-class TestDcbToDcbReadModelWithPostgres(DcbToDcbReadModelTestCase):
-    @override
-    def setUp(self) -> None:
-        drop_tables()
-        super().setUp()
-
-    @override
-    def build_env(self) -> dict[str, str]:
-        return {
-            "PERSISTENCE_MODULE": "eventsourcing.postgres",
-            "POSTGRES_DBNAME": "eventsourcing",
-            "POSTGRES_HOST": "127.0.0.1",
-            "POSTGRES_PORT": "5432",
-            "POSTGRES_USER": "eventsourcing",
-            "POSTGRES_PASSWORD": "eventsourcing",
-        }
-
-    @override
-    def tearDown(self) -> None:
-        drop_tables()
-
-
-del AggregatesToReadModelTestCase
-del StudentAnalyticsReadModelTestCase
-del AggregatesToAggregatesTestCase
-del DcbToReadModelTestCase
+class TestDcbToDcbWithPostgres(TestCaseWithPostgresEnv, TestDcbToDcb):
+    pass

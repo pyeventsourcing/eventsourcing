@@ -18,11 +18,11 @@ If a read iterator or subscription were allowed to terminate via {py:class}`Stop
 To prevent silent partial reads:
 
 * **Bounded read responses**—such as [`DcbEventStore.read()`](eventsourcing.persistence.dcb.DcbEventStore.read) and [`StreamsEventStore.get()`](eventsourcing.persistence.streams.StreamsEventStore.get)—raise {py:class}`StopIteration` *only* when all matching events in the requested range have been yielded.
-* **Live subscriptions**—such as [`application_subscription()`](eventsourcing.application.SupportsApplicationSubscriptions.application_subscription) and recorder [`subscribe()`](eventsourcing.persistence.dcb.AbstractDcbRecorder.subscribe) methods—**never raise {py:class}`StopIteration`**. Because new events can always be recorded in the future, a subscription catches up to the current head and then blocks waiting for subsequent commits.
+* **Live subscriptions**—such as [`subscribe()`](eventsourcing.application.SupportsApplicationSubscriptions.subscribe) and recorder [`subscribe()`](eventsourcing.persistence.dcb.AbstractDcbRecorder.subscribe) methods—**never raise {py:class}`StopIteration`**. Because new events can always be recorded in the future, a subscription catches up to the current head and then blocks waiting for subsequent commits.
 
 ## Live subscriptions: catching up, blocking, and stopping
 
-Calling [`app.application_subscription(after=...)`](eventsourcing.application.SupportsApplicationSubscriptions.application_subscription) on either [`DcbApplication`](eventsourcing.pydantic.DcbApplication) or [`AggregatesApplication`](eventsourcing.pydantic.AggregatesApplication) returns a context-managed iterator yielding `(envelope, tracking)` pairs—where `envelope` is [`Tagged`](eventsourcing.domain.Tagged) or [`Streamed`](eventsourcing.domain.Streamed), and `tracking` is [`TrackingInfo`](eventsourcing.persistence.common.TrackingInfo).
+Calling [`app.subscribe(after=...)`](eventsourcing.application.SupportsApplicationSubscriptions.subscribe) on either [`DcbApplication`](eventsourcing.pydantic.DcbApplication) or [`AggregatesApplication`](eventsourcing.pydantic.AggregatesApplication) returns a context-managed iterator yielding `(envelope, tracking)` pairs—where `envelope` is [`Tagged`](eventsourcing.domain.Tagged) or [`Streamed`](eventsourcing.domain.Streamed), and `tracking` is [`TrackingInfo`](eventsourcing.persistence.common.TrackingInfo).
 
 Push-backed subscriptions (such as PostgreSQL `LISTEN`/`NOTIFY`, UmaDB gRPC streams, and in-memory `POPO` listeners) register their notification listener *before* pulling existing events in batches. This guarantees a gapless handover from historical catch-up to real-time push notifications.
 
@@ -31,7 +31,7 @@ Because a subscription never exhausts the store, iteration ends in one of three 
 1. **Consumer-driven `break` (quiet exit):** If your loop reads as many events as it needs and executes `break`, no further call to `__next__()` is made. Exiting the `with` block stops the subscription, unregisters listeners, joins background pull threads, and returns cleanly without raising an exception:
 
    ```python
-   with app.application_subscription(after=0) as subscription:
+   with app.subscribe(after=0) as subscription:
        for envelope, tracking in subscription:
            if tracking.position >= target_position:
                break
@@ -49,7 +49,7 @@ Downstream projections and durable workflows are defined as subclasses of [`Down
 * [`DownstreamDcbPolicy`](eventsourcing.pydantic.DownstreamDcbPolicy) — reacts to upstream envelopes by returning a DCB perspective (or `None`) whose triggered events are appended atomically with upstream [`TrackingInfo`](eventsourcing.persistence.common.TrackingInfo).
 * [`DownstreamAggregatesPolicy`](eventsourcing.pydantic.DownstreamAggregatesPolicy) — reacts to upstream envelopes by saving downstream aggregates onto a [`ProcessingEvent`](eventsourcing.application.ProcessingEvent) persisted atomically with upstream [`TrackingInfo`](eventsourcing.persistence.common.TrackingInfo).
 
-Calling `policy.process(upstream)` (or `policy.process_self()` when a policy consumes from its own application) looks up [`position = max_tracked_position(name)`](eventsourcing.persistence.common.AbstractTrackingRecorder.max_tracked_position) in the downstream recorder, opens an [`application_subscription(after=position)`](eventsourcing.application.SupportsApplicationSubscriptions.application_subscription) directly against the upstream database, and starts a background [`EventProcessor`](eventsourcing.projection.EventProcessor).
+Calling `policy.process(upstream)` (or `policy.process_self()` when a policy consumes from its own application) looks up [`position = max_tracked_position(name)`](eventsourcing.persistence.common.AbstractTrackingRecorder.max_tracked_position) in the downstream recorder, opens an [`subscribe(after=position)`](eventsourcing.application.SupportsApplicationSubscriptions.subscribe) directly against the upstream database, and starts a background [`EventProcessor`](eventsourcing.projection.EventProcessor).
 
 Because subscriptions operate at the **database level** rather than through in-memory callbacks on a specific application instance, any number of stateless web workers can write to the upstream store concurrently while standalone [`EventProcessor`](eventsourcing.projection.EventProcessor) workers follow the committed sequence with atomic position tracking.
 
@@ -58,7 +58,7 @@ Because subscriptions operate at the **database level** rather than through in-m
 [`EventProcessor`](eventsourcing.projection.EventProcessor) separates **blocking consumer calls** from **resource teardown**:
 
 * **Blocking consumer calls are noisy when interrupted.**
-  * [`processor.wait(position, timeout=1.0)`](eventsourcing.projection.EventProcessor.wait) blocks until the downstream tracking recorder has recorded at least `position`, raising {py:class}`TimeoutError` if the deadline expires, any unhandled exception raised by the policy or subscription thread, or [`CancelledByUserError`](eventsourcing.errors.CancelledByUserError) if [`processor.stop()`](eventsourcing.projection.EventProcessor.stop) was called.
+  * [`processor.wait_for(position, timeout=1.0)`](eventsourcing.projection.EventProcessor.wait_for) blocks until the downstream tracking recorder has recorded at least `position`, raising {py:class}`TimeoutError` if the deadline expires, any unhandled exception raised by the policy or subscription thread, or [`CancelledByUserError`](eventsourcing.errors.CancelledByUserError) if [`processor.stop()`](eventsourcing.projection.EventProcessor.stop) was called.
   * [`processor.run_forever(timeout=None)`](eventsourcing.projection.EventProcessor.run_forever) blocks indefinitely in daemon/worker processes. It never returns `None`: it raises the policy or subscription exception on failure, {py:class}`TimeoutError` if `timeout` elapses, or [`CancelledByUserError`](eventsourcing.errors.CancelledByUserError) when [`processor.stop()`](eventsourcing.projection.EventProcessor.stop) is called.
 * **Context-manager teardown is quiet unless an unraised error occurred.**
   * Exiting `with policy.process(upstream) as processor:` (or calling [`processor.close()`](eventsourcing.projection.EventProcessor.close)) stops the processor's subscription internally, joins its background threads, and closes both `upstream` and `policy`. Because `close()` itself requested the stop, the resulting subscription cancellation is treated as expected shutdown rather than an error.
@@ -73,7 +73,7 @@ Because subscriptions operate at the **database level** rather than through in-m
 | **`next(subscription)`** | Yields item or blocks (never `StopIteration`) | Raises `CancelledByUserError` | Raises `OperationalError` / `CancelledByServerError` |
 | **`with subscription:` exit** (e.g. after `break`) | Quiet (`None`) | Quiet (`None`) | Quiet (`None`) |
 | **`recorder.wait(pos)`** | Returns `None` once `pos` is tracked (or `TimeoutError`) | Raises `CancelledByUserError` (if `interrupt` is given and set)  | Raises `PersistenceError` |
-| **`processor.wait(pos)`** | Returns `None` once `pos` is tracked (or `TimeoutError`) | Raises `CancelledByUserError` | Re-raises policy or subscription exception |
+| **`processor.wait_for(pos)`** | Returns `None` once `pos` is tracked (or `TimeoutError`) | Raises `CancelledByUserError` | Re-raises policy or subscription exception |
 | **`processor.run_forever()`** | Never returns `None` (raises `TimeoutError` if timed out) | Raises `CancelledByUserError` | Re-raises policy or subscription exception |
 | **`processor.close()` / `with processor:` exit** | Quiet (`None`) | Quiet (`None`) | Raises unobserved thread error (or attaches note if `with` block already raised) |
 
@@ -115,7 +115,7 @@ Two details make [`recorder.wait()`](eventsourcing.persistence.common.AbstractTr
 
 ## Running an `EventProcessor` in tests vs. worker processes
 
-In **single-process integration tests**, you hold the [`EventProcessor`](eventsourcing.projection.EventProcessor) instance directly. Prefer [`processor.wait(position)`](eventsourcing.projection.EventProcessor.wait) over `recorder.wait(...)` in tests: [`processor.wait()`](eventsourcing.projection.EventProcessor.wait) links waiting to the processor's stop signal, so if the background thread raises a policy error, [`processor.wait()`](eventsourcing.projection.EventProcessor.wait) aborts immediately and re-raises that exception rather than waiting for the timeout to expire:
+In **single-process integration tests**, you hold the [`EventProcessor`](eventsourcing.projection.EventProcessor) instance directly. Prefer [`processor.wait_for(position)`](eventsourcing.projection.EventProcessor.wait_for) over `recorder.wait(...)` in tests: [`processor.wait_for()`](eventsourcing.projection.EventProcessor.wait_for) links waiting to the processor's stop signal, so if the background thread raises a policy error, [`processor.wait_for()`](eventsourcing.projection.EventProcessor.wait_for) aborts immediately and re-raises that exception rather than waiting for the timeout to expire:
 
 ```python
 with (
@@ -124,7 +124,7 @@ with (
     policy.process(upstream) as processor,
 ):
     position, _ = upstream.register_dog("Fido")
-    processor.wait(position, timeout=5.0)
+    processor.wait_for(position, timeout=5.0)
     assert processor.downstream.dog_count == 1
 ```
 

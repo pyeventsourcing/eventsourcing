@@ -8,7 +8,7 @@ By the end of Part 5, you will have:
 
 * Built a `TrickLeaderboardPolicy` using `eventsourcing.pydantic.DownstreamDcbPolicy`
 * Connected it to `DogSchoolWithSlices` using `policy.process(app)`
-* Synchronised tests deterministically using `processor.wait(position)`
+* Synchronised tests deterministically using `processor.wait_for(position)`
 
 ## 1. Define the read model's events and slices
 
@@ -106,7 +106,7 @@ with (
     last_position = app.add_trick(rex_id, "roll over")
 
     # Wait until the processor has caught up to the last recorded event.
-    processor.wait(last_position)
+    processor.wait_for(last_position)
 
     # Query the downstream read model.
     leaderboard = policy.app.do(TrickLeaderboard())
@@ -128,7 +128,7 @@ Trick leaderboard: [('roll over', 2), ('sit', 1)]
 
 ```{note}
 If you want to project directly into a custom SQL table, Redis, or another external store instead of a downstream `DcbApplication`, subclass `eventsourcing.ReadModelPolicy` to define an event-processing policy and extend a tracking recorder to define a read model that it can work with. The
-`policy.process(app)` and `processor.wait(...)` workflow is identical.
+`policy.process(app)` and `processor.wait_for(...)` workflow is identical.
 ```
 
 ## Next steps

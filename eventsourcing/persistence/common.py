@@ -823,7 +823,7 @@ class AbstractTrackingRecorder(Recorder, ABC):
         max_tracked_position = self.max_tracked_position(context_name)
         return max_tracked_position is not None and max_tracked_position >= position
 
-    def wait(
+    def wait_for_tracked_position(
         self,
         context_name: str,
         position: int | None,

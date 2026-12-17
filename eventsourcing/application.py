@@ -759,7 +759,7 @@ class SupportsApplicationSubscriptions[
     """
 
     @abstractmethod
-    def application_subscription(
+    def subscribe(
         self,
         after: int | None = None,
         topics: Sequence[str] = (),
@@ -1090,7 +1090,7 @@ class GenericAggregatesApplication[TDecision](
         """
 
     @override
-    def application_subscription(
+    def subscribe(
         self,
         after: int | None = None,
         topics: Sequence[str] = (),
@@ -1206,7 +1206,7 @@ class GenericDcbApplication[TDecision](
     Full-featured Dynamic Consistency Boundaries (DCB) application providing a
     transcoder-backed `events` store, `repository`, slice executor (:meth:`do`),
     perspective save method (:meth:`save`), a command method for deciders
-    (:meth:`decide`), and live subscriptions (:meth:`application_subscription`).
+    (:meth:`decide`), and live subscriptions (:meth:`subscribe`).
 
     Non-generic base classes are provided by
     `eventsourcing.pydantic.DcbApplication`,
@@ -1351,7 +1351,7 @@ class GenericDcbApplication[TDecision](
         )
 
     @override
-    def application_subscription(
+    def subscribe(
         self,
         after: int | None = None,
         topics: Sequence[str] = (),
@@ -1388,7 +1388,7 @@ class DcbRepository[TDecision](WorksWithDecisions[TDecision]):
 
     def save(
         self,
-        p: GenericPerspective[TDecision] | None,
+        perspective: GenericPerspective[TDecision] | None,
         tracking: TrackingInfo | None = None,
     ) -> int:
         """
@@ -1398,12 +1398,18 @@ class DcbRepository[TDecision](WorksWithDecisions[TDecision]):
         `~eventsourcing.domain.GenericPerspective.last_known_position` (along with
         optional ``tracking`` info), returning the new sequence position.
         """
-        return self.event_store.append(
-            events=() if p is None else p.collect_triggered_events(),
-            cb=None if p is None else p.consistency_boundary(),
-            after=None if p is None else p.last_known_position,
+        events = () if perspective is None else perspective.collect_triggered_events()
+        cb = None if perspective is None else perspective.consistency_boundary()
+        after = None if perspective is None else perspective.last_known_position
+        position = self.event_store.append(
+            events=events,
+            cb=cb,
+            after=after,
             tracking=tracking,
         )
+        if perspective is not None and position is not None:
+            perspective.last_known_position = position
+        return position
 
     def get[TState: GenericEnduringObject[Any]](
         self, enduring_object_id: str, enduring_object_cls: type[TState]
