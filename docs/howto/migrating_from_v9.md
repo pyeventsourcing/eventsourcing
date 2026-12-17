@@ -194,7 +194,7 @@ Key updates from v9's `Application`:
 The separate `eventsourcing.dcb` package from v9 has been folded into the main architecture, with APIs aligned as closely as possible to their stream-based counterparts:
 
 * **Slices split into commands and queries:** v9's `Slice` is now `CommandSlice` (which implements `execute()` to validate invariants and trigger events) and `QuerySlice` (which projects read state on demand). Both are executed via `app.do(slice_instance)` on `DcbApplication`—returning the new sequence position (`int`) for a `CommandSlice`, or the populated slice itself for a `QuerySlice`.
-* **Enduring objects and groups:** `EnduringObject` and `Group` work with `app.repository.save(..., tracking=...)`, `app.repository.get(id, Cls)`, `app.repository.get_many(...)`, `app.repository.get_group(GroupCls, *ids)`, and `app.repository.advance(perspective)`.
+* **Enduring objects and groups:** `EnduringObject` and `Group` work with `app.save(..., tracking=...)`, `app.repository.get(id, Cls)`, `app.repository.get_many(...)`, `app.repository.get_group(GroupCls, *ids)`, and `app.repository.advance(perspective)`.
 * **Continuity IDs on enduring objects:** `EnduringObject` automatically populates the decision's continuity ID attribute (e.g. `dog_id: str` on `DogRegistered` for `class Dog(EnduringObject)`) and tags triggered envelopes with `self.id`.
 
 ---

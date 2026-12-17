@@ -137,7 +137,7 @@ all implement the required :func:`~eventsourcing.dcb.api.DcbRecorder.subscribe` 
 
     # Record an event.
     perspective = Thing(thing_id=str(uuid4()))
-    app.repository.save(perspective)
+    app.save(perspective)
 
     # Position in application sequence from which to subscribe.
     max_tracking_id = 0

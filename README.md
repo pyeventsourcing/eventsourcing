@@ -118,9 +118,9 @@ can define module-level functions that have an application object argument, or a
 define equivalent command handler and query handler classes.
 
 The `eventsourcing.pydantic.DcbApplication` class works with the Pydantic `EnduringObject` and
-`Decision` classes. The `save()` and `get()` methods of the application's repository are
-designed to work with enduring objects. One collects and stores new events, the other
-reconstructs an enduring object from stored events.
+`Decision` classes. The application's `save()` method, and `get()` method of the application's
+repository are designed to work with enduring objects. One collects and stores new events, the
+other reconstructs an enduring object from stored events.
 
 In this example, the application methods `register_dog()`, `add_trick()`, and `get_dog()` can be easily
 used by interfaces and integration tests.
@@ -139,13 +139,13 @@ class DogSummary(TypedDict):
 class DogSchool(DcbApplication):
     def register_dog(self, name: str) -> tuple[int, str]:
         dog = Dog(name=name)
-        position = self.repository.save(dog)
+        position = self.save(dog)
         return position, dog.id
 
     def add_trick(self, dog_id: str, trick: str) -> int:
         dog = self.repository.get(dog_id, Dog)
         dog.add_trick(trick)
-        return self.repository.save(dog)
+        return self.save(dog)
 
     def get_dog(self, dog_id: str) -> DogSummary:
         dog = self.repository.get(dog_id, Dog)

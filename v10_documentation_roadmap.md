@@ -71,7 +71,7 @@ Short, recipe-oriented pages that close remaining feature gaps and fulfil the re
   - **Why:** `Group` and `DcbRepository.get_group()` are exported by every serialization flavour and mentioned in `modeling_styles.md`, but have no code example in the docs.
   - **Scope:**
     - Declaring member `EnduringObject` types via `Group.__init__` type annotations (including `Entity | None`).
-    - Reconstructing and saving atomic multi-entity decisions with `app.repository.get_group(GroupCls, id1, id2)` and `app.repository.save(group)`.
+    - Reconstructing and saving atomic multi-entity decisions with `app.repository.get_group(GroupCls, id1, id2)` and `app.save(group)`.
     - When to use `Group` vs. a multi-selector `CommandSlice`.
 
 - [ ] **8. How-To: Evolve Event Schemas and Rename Decision Classes** (`docs/howto/schema_evolution.md`)

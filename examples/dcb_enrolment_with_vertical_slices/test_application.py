@@ -138,7 +138,7 @@ class TestEnrolmentWithVerticalSlices(EnrolmentTestCase):
         leave.execute()
         app.update_student_name(student_id, "Mollie")
         app.update_course_name(course_id, "Bio-science")
-        app.repository.save(leave)
+        app.save(leave)
 
         # Check leaving a course doesn't conflict with concurrent name changes.
         join = StudentJoinsCourse(student_id, course_id)
@@ -146,7 +146,7 @@ class TestEnrolmentWithVerticalSlices(EnrolmentTestCase):
         join.execute()
         app.update_student_name(student_id, "Millie")
         app.update_course_name(course_id, "Biological-science")
-        app.repository.save(join)
+        app.save(join)
 
         # Check leaving doesn't conflict with updating max_courses and places.
         leave = StudentLeavesCourse(student_id, course_id)
@@ -154,7 +154,7 @@ class TestEnrolmentWithVerticalSlices(EnrolmentTestCase):
         leave.execute()
         app.update_max_courses(student_id, 31)
         app.update_places(course_id, 28)
-        app.repository.save(leave)
+        app.save(leave)
 
         # Check joining does conflict with updating max_courses and places.
         join = StudentJoinsCourse(student_id, course_id)
@@ -163,20 +163,20 @@ class TestEnrolmentWithVerticalSlices(EnrolmentTestCase):
         app.update_max_courses(student_id, 39)
         app.update_places(course_id, 43)
         with self.assertRaises(IntegrityError):
-            app.repository.save(join)
+            app.save(join)
 
         # Check updating max_courses doesn't conflict with updating name.
         rename = UpdateStudentName(student_id, "Maddy")
         app.repository.advance(rename)
         rename.execute()
         app.update_max_courses(student_id, 101)
-        app.repository.save(rename)
+        app.save(rename)
 
         max_courses = UpdateMaxCourses(student_id, 50)
         app.repository.advance(max_courses)
         max_courses.execute()
         app.update_student_name(student_id, "Mandy")
-        app.repository.save(max_courses)
+        app.save(max_courses)
 
         student = app.get_student(student_id)
         self.assertEqual("Mandy", student.name)

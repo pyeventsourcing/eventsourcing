@@ -151,11 +151,11 @@ with DogSchoolWithSlices() as app:
     app.repository.advance(cmd2).execute()
 
     # The first save succeeds.
-    app.repository.save(cmd1)
+    app.save(cmd1)
 
     # The second save conflicts on the consistency boundary and raises IntegrityError.
     try:
-        app.repository.save(cmd2)
+        app.save(cmd2)
     except IntegrityError:
         print("IntegrityError raised as expected on conflicting concurrent write.")
 ```

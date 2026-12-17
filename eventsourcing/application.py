@@ -1265,9 +1265,23 @@ class GenericDcbApplication[TDecision](
         self.check_decision_type(s.works_with_decision_type)
         if isinstance(s, GenericCommandSlice):
             self.repository.advance(s).execute()
-            return self.repository.save(s)
+            return self.save(s)
         assert isinstance(s, GenericQuerySlice)
         return self.repository.advance(s)
+
+    def save(
+        self,
+        perspective: GenericPerspective[TDecision] | None,
+        tracking: TrackingInfo | None = None,
+    ) -> int:
+        """
+        Collects pending `~eventsourcing.domain.Tagged` events from ``p`` and appends
+        them to the event store conditional on
+        `~eventsourcing.domain.GenericPerspective.consistency_boundary` and
+        `~eventsourcing.domain.GenericPerspective.last_known_position` (along with
+        optional ``tracking`` info), returning the new sequence position.
+        """
+        return self.repository.save(perspective, tracking)
 
     def decide[TCommand, TState, TEvent](
         self,

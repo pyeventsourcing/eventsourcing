@@ -190,7 +190,7 @@ class TestDcbRepository(TestCase):
             self.assertEqual(obj.created_by, "user-1")
 
             # Save the object.
-            app.repository.save(obj)
+            app.save(obj)
 
             # Check the reconstructed object via the get() method.
             copy = app.repository.get(obj.id, MyEnduringObject)

@@ -296,7 +296,7 @@ class GenericDownstreamDcbPolicy[
         """
         perspective = self.policy(envelope)
         # TODO: Performance: checkpoint only at intervals when perspective is None.
-        self.app.repository.save(perspective, tracking=tracking)
+        self.app.save(perspective, tracking=tracking)
 
     @abstractmethod
     def policy(

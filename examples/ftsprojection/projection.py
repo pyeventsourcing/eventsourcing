@@ -35,9 +35,7 @@ class AbstractFtsTrackingRecorder(AbstractFtsRecorder, AbstractTrackingRecorder,
         pass
 
 
-class FtsPolicy(
-    ReadModelPolicy[Streamed[Decision], AbstractFtsTrackingRecorder]
-):
+class FtsPolicy(ReadModelPolicy[Streamed[Decision], AbstractFtsTrackingRecorder]):
     default_context_name = "FtsProjection"
 
     @override

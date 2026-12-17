@@ -99,7 +99,7 @@ class TestEnrolmentWithEnduringObjects(EnrolmentTestCase):
         # Can operate on enduring objects in group.
         group = app.repository.get_group(StudentAndCourse, student_id, course_id)
         group.student.update_max_courses(100)
-        position = app.repository.save(group.student)
+        position = app.save(group.student)
         self.assertEqual(position, position0 + 8)
         student = app.get_student(student_id)
         self.assertEqual(100, student.max_courses)
@@ -109,14 +109,14 @@ class TestEnrolmentWithEnduringObjects(EnrolmentTestCase):
         group.student_joins_course()
         app.update_max_courses(student_id, 1)
         with self.assertRaises(IntegrityError):
-            app.repository.save(group)
+            app.save(group)
 
         # Check concurrent change raises IntegrityError.
         group = app.repository.get_group(StudentAndCourse, student_id, course_id)
         group.student_joins_course()
         app.update_student_name(student_id, "Maxy")
         with self.assertRaises(IntegrityError):
-            app.repository.save(group)
+            app.save(group)
 
         # Check get_many() preserves order.
         objs = app.repository.get_many(

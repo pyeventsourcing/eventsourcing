@@ -59,22 +59,22 @@ class DogSummary(TypedDict):
 class DogSchool(DcbApplication):
     def register_dog(self, name: str) -> tuple[int, str]:
         dog = Dog(name=name)
-        position = self.repository.save(dog)
+        position = self.save(dog)
         return position, dog.id
 
     def add_trick(self, dog_id: str, trick: str) -> int:
         dog = self.repository.get(dog_id, Dog)
         dog.add_trick(trick)
-        return self.repository.save(dog)
+        return self.save(dog)
 
     def get_dog(self, dog_id: str) -> DogSummary:
         dog = self.repository.get(dog_id, Dog)
         return {"name": dog.name, "tricks": tuple(dog.tricks)}
 ```
 
-Here is what `self.repository` does in each method:
+Here is what `save()` and `repository.get()` do in each method:
 
-* `self.repository.save(dog)` collects any newly triggered envelopes from `dog`, appends them to the event store with an optimistic concurrency check, and returns the sequence position of the last recorded event.
+* `self.save(dog)` collects any newly triggered envelopes from `dog`, appends them to the event store with an optimistic concurrency check, and returns the sequence position of the last recorded event.
 * `self.repository.get(dog_id, Dog)` reads all events tagged with `dog_id`, replays them to reconstruct the `Dog` instance, and raises `NotFoundError` if no matching events exist.
 
 ## 3. Exercise the application and inspect envelopes

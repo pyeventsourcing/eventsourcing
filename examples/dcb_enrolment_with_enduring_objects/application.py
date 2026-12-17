@@ -155,23 +155,23 @@ class EnrolmentWithEnduringObjects(DcbApplication, EnrolmentInterface):
     @override
     def register_student(self, name: str, max_courses: int) -> tuple[int, str]:
         student = Student(name=name, max_courses=max_courses)
-        return self.repository.save(student), student.id
+        return self.save(student), student.id
 
     @override
     def register_course(self, name: str, places: int) -> tuple[int, str]:
         course = Course(name=name, places=places)
-        return self.repository.save(course), course.id
+        return self.save(course), course.id
 
     @override
     def join_course(self, student_id: str, course_id: str) -> int:
         group = self.repository.get_group(StudentAndCourse, student_id, course_id)
         group.student_joins_course()
-        return self.repository.save(group)
+        return self.save(group)
 
     def leave_course(self, student_id: str, course_id: str) -> int:
         group = self.repository.get_group(StudentAndCourse, student_id, course_id)
         group.student_leaves_course()
-        return self.repository.save(group)
+        return self.save(group)
 
     @override
     def list_students_for_course(self, course_id: str) -> list[str]:
@@ -188,22 +188,22 @@ class EnrolmentWithEnduringObjects(DcbApplication, EnrolmentInterface):
     def update_student_name(self, student_id: str, name: str) -> int:
         student = self.get_student(student_id)
         student.update_name(name)
-        return self.repository.save(student)
+        return self.save(student)
 
     def update_max_courses(self, student_id: str, max_courses: int) -> int:
         student = self.get_student(student_id)
         student.update_max_courses(max_courses)
-        return self.repository.save(student)
+        return self.save(student)
 
     def update_course_name(self, course_id: str, name: str) -> int:
         course = self.get_course(course_id)
         course.update_name(name)
-        return self.repository.save(course)
+        return self.save(course)
 
     def update_places(self, course_id: str, max_courses: int) -> int:
         course = self.get_course(course_id)
         course.update_places(max_courses)
-        return self.repository.save(course)
+        return self.save(course)
 
     def get_student(self, student_id: str) -> Student:
         return self.repository.get(student_id, Student)

@@ -1147,7 +1147,7 @@ The example below shows how to write command and query methods using :ref:`endur
     class CourseSubscriptions(DcbApplication):
         def register_student(self, name: str) -> str:
             student = Student(student_id=f"student-{uuid4()}", name=name, max_courses=5)
-            self.repository.save(student)
+            self.save(student)
             return student.id
 
         def update_student_name(self, student_id: str, new_name: str) -> None:
@@ -1155,13 +1155,13 @@ The example below shows how to write command and query methods using :ref:`endur
 
         def register_course(self, name: str) -> str:
             course = Course(course_id=f"course-{uuid4()}", name=name, max_students=30)
-            self.repository.save(course)
+            self.save(course)
             return course.id
 
         def enrol_student_on_course(self, student_id: str, course_id: str) -> None:
             group = self.repository.get_group(StudentAndCourse, student_id, course_id)
             group.student_joins_course()
-            self.repository.save(group)
+            self.save(group)
 
         def list_courses_for_student(self, student_id: str) -> list[str]:
             student = self.repository.get(student_id, Student)

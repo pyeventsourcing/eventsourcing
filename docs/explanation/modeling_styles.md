@@ -10,7 +10,7 @@ All three styles read and write the exact same [`Tagged`](eventsourcing.domain.T
 
 ## Enduring objects
 
-An [`EnduringObject`](eventsourcing.pydantic.EnduringObject) groups related commands, state, and `@event` mutators into a single class, hydrated and saved through `self.repository.get()` and `self.repository.save()`.
+An [`EnduringObject`](eventsourcing.pydantic.EnduringObject) groups related commands, state, and `@event` mutators into a single class, hydrated and saved through `self.repository.get()` and `self.save()`.
 
 **Strengths**
 
