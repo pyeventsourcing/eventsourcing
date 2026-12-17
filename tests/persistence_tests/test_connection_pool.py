@@ -824,6 +824,68 @@ class TestConnectionPoolErrorCleanup(TestCase):
             finally:
                 pool.close()
 
+    def test_invalid_put_connection_preserves_writer_and_reader_state(self) -> None:
+        for exclusive in (True, False):
+            pool1 = DummyConnectionPool(
+                pool_size=2,
+                max_overflow=0,
+                pool_timeout=0.0,
+                mutually_exclusive_read_write=exclusive,
+            )
+            pool2 = DummyConnectionPool(
+                pool_size=2,
+                max_overflow=0,
+                pool_timeout=0.0,
+                mutually_exclusive_read_write=exclusive,
+            )
+            closed_pool = DummyConnectionPool(
+                pool_size=1,
+                max_overflow=0,
+                pool_timeout=0.0,
+                mutually_exclusive_read_write=exclusive,
+            )
+            closed_pool.close()
+            try:
+                writer_conn = pool1.get_connection(is_writer=True, timeout=0)
+                self.assertTrue(writer_conn.is_writer)
+                with self.assertRaises(ConnectionNotFromPoolError):
+                    pool2.put_connection(writer_conn)
+                self.assertTrue(writer_conn.is_writer)
+                self.assertEqual(1, pool1._num_writers)
+
+                with self.assertRaises(ConnectionPoolClosedError):
+                    closed_pool.put_connection(writer_conn)
+                self.assertTrue(writer_conn.is_writer)
+
+                pool1.put_connection(writer_conn)
+                self.assertIsNone(writer_conn.is_writer)
+                self.assertEqual(0, pool1._num_writers)
+
+                reacquired_writer = pool1.get_connection(is_writer=True, timeout=0)
+                pool1.put_connection(reacquired_writer)
+                self.assertIsNone(reacquired_writer.is_writer)
+
+                reader_conn = pool1.get_connection(is_writer=False, timeout=0)
+                self.assertFalse(reader_conn.is_writer)
+                with self.assertRaises(ConnectionNotFromPoolError):
+                    pool2.put_connection(reader_conn)
+                self.assertFalse(reader_conn.is_writer)
+
+                with self.assertRaises(ConnectionPoolClosedError):
+                    closed_pool.put_connection(reader_conn)
+                self.assertFalse(reader_conn.is_writer)
+
+                pool1.put_connection(reader_conn)
+                self.assertIsNone(reader_conn.is_writer)
+                self.assertEqual(0, pool1._num_readers)
+
+                reacquired_writer2 = pool1.get_connection(is_writer=True, timeout=0)
+                pool1.put_connection(reacquired_writer2)
+            finally:
+                pool1.close()
+                pool2.close()
+                closed_pool.close()
+
 
 _print = print
 
