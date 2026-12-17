@@ -572,53 +572,19 @@ class AbstractConnectionPool[TConnection: AbstractConnection[Any]](ABC):
         # Join queue of threads waiting to get a connection ("fairness").
         if self._get_semaphore.acquire(timeout=timeout):
             try:
-                # If connection is for writing, get write lock and wait for no readers.
-                if is_writer is True:
-                    if not self._writer_lock.acquire(
-                        timeout=self._time_remaining(timeout, started)
-                    ):
-                        msg = "Timed out waiting for return of writer"
-                        raise ConnectionUnavailableError(msg)
-                    if self._mutually_exclusive_read_write:
-                        with self._no_readers:
-                            if self._num_readers > 0 and not self._no_readers.wait(
-                                timeout=self._time_remaining(timeout, started)
-                            ):
-                                self._writer_lock.release()
-                                msg = "Timed out waiting for return of reader"
-                                raise ConnectionUnavailableError(msg)
-                    self._num_writers += 1
+                self._acquire_reader_writer(
+                    is_writer=is_writer,
+                    timeout=timeout,
+                    started=started,
+                )
 
-                # If connection is for reading, and writing excludes reading,
-                # then wait for the writer lock, and increment number of readers.
-                elif is_writer is False:
-                    if self._mutually_exclusive_read_write:
-                        if not self._writer_lock.acquire(
-                            timeout=self._time_remaining(timeout, started)
-                        ):
-                            msg = "Timed out waiting for return of writer"
-                            raise ConnectionUnavailableError(msg)
-                        self._writer_lock.release()
-                    with self._no_readers:
-                        self._num_readers += 1
-
+                # Actually try to get a connection within the time remaining.
                 try:
-                    # Actually try to get a connection within the time remaining.
                     conn = self._get_connection(
                         timeout=self._time_remaining(timeout, started)
                     )
                 except BaseException:
-                    if is_writer is True:
-                        self._num_writers -= 1
-                        self._writer_lock.release()
-                    elif is_writer is False:
-                        with self._no_readers:
-                            self._num_readers -= 1
-                            if (
-                                self._num_readers == 0
-                                and self._mutually_exclusive_read_write
-                            ):
-                                self._no_readers.notify()
+                    self._release_reader_writer(is_writer=is_writer)
                     raise
 
                 # Remember if this connection is for reading or writing.
@@ -632,6 +598,45 @@ class AbstractConnectionPool[TConnection: AbstractConnection[Any]](ABC):
             # Timed out waiting for semaphore.
             msg = "Timed out waiting for connection pool semaphore"
             raise ConnectionUnavailableError(msg)
+
+    def _acquire_reader_writer(
+        self, *, is_writer: bool | None, timeout: float, started: float
+    ) -> None:
+        # If connection is for writing, get write lock and wait for no readers.
+        if is_writer is True:
+            if not self._writer_lock.acquire(
+                timeout=self._time_remaining(timeout, started)
+            ):
+                msg = "Timed out waiting for return of writer"
+                raise ConnectionUnavailableError(msg)
+            try:
+                self._wait_for_no_readers(timeout=timeout, started=started)
+                self._num_writers += 1
+            except BaseException:
+                self._writer_lock.release()
+                raise
+
+        # If connection is for reading, and writing excludes reading,
+        # then wait for the writer lock, and increment number of readers.
+        elif is_writer is False:
+            if self._mutually_exclusive_read_write:
+                if not self._writer_lock.acquire(
+                    timeout=self._time_remaining(timeout, started)
+                ):
+                    msg = "Timed out waiting for return of writer"
+                    raise ConnectionUnavailableError(msg)
+                self._writer_lock.release()
+            with self._no_readers:
+                self._num_readers += 1
+
+    def _wait_for_no_readers(self, *, timeout: float, started: float) -> None:
+        if self._mutually_exclusive_read_write:
+            with self._no_readers:
+                if self._num_readers > 0 and not self._no_readers.wait(
+                    timeout=self._time_remaining(timeout, started)
+                ):
+                    msg = "Timed out waiting for return of reader"
+                    raise ConnectionUnavailableError(msg)
 
     def _get_connection(self, timeout: float = 0.0) -> TConnection:
         """Gets or creates connections from pool within given
@@ -740,20 +745,21 @@ class AbstractConnectionPool[TConnection: AbstractConnection[Any]](ABC):
             # Unlock the connection for subsequent use (and for closing by the timer).
             conn.in_use.release()
 
-            # If the connection was for writing, unlock the writer lock.
-            if is_writer is True:
-                self._num_writers -= 1
-                self._writer_lock.release()
-
-            # Or if it was for reading, decrement the number of readers.
-            elif is_writer is False:
-                with self._no_readers:
-                    self._num_readers -= 1
-                    if self._num_readers == 0 and self._mutually_exclusive_read_write:
-                        self._no_readers.notify()
+            # Release reader/writer tracking state.
+            self._release_reader_writer(is_writer=is_writer)
 
             # Notify a thread that is waiting for a connection to be returned.
             self._put_condition.notify()
+
+    def _release_reader_writer(self, *, is_writer: bool | None) -> None:
+        if is_writer is True:
+            self._num_writers -= 1
+            self._writer_lock.release()
+        elif is_writer is False:
+            with self._no_readers:
+                self._num_readers -= 1
+                if self._num_readers == 0 and self._mutually_exclusive_read_write:
+                    self._no_readers.notify()
 
     @abstractmethod
     def _create_connection(self) -> TConnection:

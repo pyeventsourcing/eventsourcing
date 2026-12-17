@@ -557,24 +557,6 @@ class TestConnectionPool(TestCase):
         self.assertEqual(0, pool._num_writers)
         self.assertEqual(0, pool._num_readers)
 
-        exhaust_pool = self.create_pool(
-            pool_size=1,
-            max_overflow=0,
-            mutually_exclusive_read_write=True,
-        )
-        conn = exhaust_pool.get_connection()
-        with self.assertRaises(ConnectionUnavailableError):
-            exhaust_pool.get_connection(is_writer=True, timeout=0)
-        self.assertEqual(0, exhaust_pool._num_writers)
-        with self.assertRaises(ConnectionUnavailableError):
-            exhaust_pool.get_connection(is_writer=False, timeout=0)
-        self.assertEqual(0, exhaust_pool._num_readers)
-        exhaust_pool.put_connection(conn)
-        writer_conn = exhaust_pool.get_connection(is_writer=True, timeout=0)
-        exhaust_pool.put_connection(writer_conn)
-        reader_conn = exhaust_pool.get_connection(is_writer=False, timeout=0)
-        exhaust_pool.put_connection(reader_conn)
-
         # Get writer.
         writer_conn = pool.get_connection(is_writer=True, timeout=0)
 
@@ -620,23 +602,30 @@ class TestConnectionPool(TestCase):
         self.assertEqual(0, pool._num_writers)
         self.assertEqual(0, pool._num_readers)
 
+        # Verify pool exhaustion rolls back reader/writer state cleanly.
         exhaust_pool = self.create_pool(
             pool_size=1,
             max_overflow=0,
             mutually_exclusive_read_write=True,
         )
-        conn = exhaust_pool.get_connection()
-        with self.assertRaises(ConnectionUnavailableError):
-            exhaust_pool.get_connection(is_writer=True, timeout=0)
-        self.assertEqual(0, exhaust_pool._num_writers)
-        with self.assertRaises(ConnectionUnavailableError):
-            exhaust_pool.get_connection(is_writer=False, timeout=0)
-        self.assertEqual(0, exhaust_pool._num_readers)
-        exhaust_pool.put_connection(conn)
-        writer_conn = exhaust_pool.get_connection(is_writer=True, timeout=0)
-        exhaust_pool.put_connection(writer_conn)
-        reader_conn = exhaust_pool.get_connection(is_writer=False, timeout=0)
-        exhaust_pool.put_connection(reader_conn)
+        try:
+            conn = exhaust_pool.get_connection()
+            with self.assertRaises(ConnectionUnavailableError):
+                exhaust_pool.get_connection(is_writer=True, timeout=0)
+            self.assertEqual(0, exhaust_pool._num_writers)
+            self.assertFalse(exhaust_pool._writer_lock.locked())
+
+            with self.assertRaises(ConnectionUnavailableError):
+                exhaust_pool.get_connection(is_writer=False, timeout=0)
+            self.assertEqual(0, exhaust_pool._num_readers)
+            exhaust_pool.put_connection(conn)
+
+            writer_conn = exhaust_pool.get_connection(is_writer=True, timeout=0)
+            exhaust_pool.put_connection(writer_conn)
+            reader_conn = exhaust_pool.get_connection(is_writer=False, timeout=0)
+            exhaust_pool.put_connection(reader_conn)
+        finally:
+            exhaust_pool.close()
 
     def _test_reader_writer_without_mutually_exclusive_read_write(self) -> None:
         pool = self.create_pool(pool_size=3, mutually_exclusive_read_write=False)
@@ -683,24 +672,6 @@ class TestConnectionPool(TestCase):
         self.assertEqual(0, pool._num_writers)
         self.assertEqual(0, pool._num_readers)
 
-        exhaust_pool = self.create_pool(
-            pool_size=1,
-            max_overflow=0,
-            mutually_exclusive_read_write=True,
-        )
-        conn = exhaust_pool.get_connection()
-        with self.assertRaises(ConnectionUnavailableError):
-            exhaust_pool.get_connection(is_writer=True, timeout=0)
-        self.assertEqual(0, exhaust_pool._num_writers)
-        with self.assertRaises(ConnectionUnavailableError):
-            exhaust_pool.get_connection(is_writer=False, timeout=0)
-        self.assertEqual(0, exhaust_pool._num_readers)
-        exhaust_pool.put_connection(conn)
-        writer_conn = exhaust_pool.get_connection(is_writer=True, timeout=0)
-        exhaust_pool.put_connection(writer_conn)
-        reader_conn = exhaust_pool.get_connection(is_writer=False, timeout=0)
-        exhaust_pool.put_connection(reader_conn)
-
         # Get two readers.
         pool.get_connection(is_writer=False)
         pool.get_connection(is_writer=False)
@@ -735,27 +706,32 @@ class TestConnectionPool(TestCase):
         self.assertEqual(0, pool._num_writers)
         self.assertEqual(2, pool._num_readers)
 
+        # Verify pool exhaustion rolls back reader/writer state cleanly.
         exhaust_pool = self.create_pool(
             pool_size=1,
             max_overflow=0,
             mutually_exclusive_read_write=False,
         )
-        reader = exhaust_pool.get_connection(is_writer=False, timeout=0)
-        with self.assertRaises(ConnectionUnavailableError):
-            exhaust_pool.get_connection(is_writer=True, timeout=0)
-        self.assertEqual(0, exhaust_pool._num_writers)
-        exhaust_pool.put_connection(reader)
+        try:
+            reader = exhaust_pool.get_connection(is_writer=False, timeout=0)
+            with self.assertRaises(ConnectionUnavailableError):
+                exhaust_pool.get_connection(is_writer=True, timeout=0)
+            self.assertEqual(0, exhaust_pool._num_writers)
+            self.assertFalse(exhaust_pool._writer_lock.locked())
+            exhaust_pool.put_connection(reader)
 
-        writer = exhaust_pool.get_connection(is_writer=True, timeout=0)
-        with self.assertRaises(ConnectionUnavailableError):
-            exhaust_pool.get_connection(is_writer=False, timeout=0)
-        self.assertEqual(0, exhaust_pool._num_readers)
-        exhaust_pool.put_connection(writer)
+            writer = exhaust_pool.get_connection(is_writer=True, timeout=0)
+            with self.assertRaises(ConnectionUnavailableError):
+                exhaust_pool.get_connection(is_writer=False, timeout=0)
+            self.assertEqual(0, exhaust_pool._num_readers)
+            exhaust_pool.put_connection(writer)
 
-        writer = exhaust_pool.get_connection(is_writer=True, timeout=0)
-        exhaust_pool.put_connection(writer)
-        reader = exhaust_pool.get_connection(is_writer=False, timeout=0)
-        exhaust_pool.put_connection(reader)
+            writer = exhaust_pool.get_connection(is_writer=True, timeout=0)
+            exhaust_pool.put_connection(writer)
+            reader = exhaust_pool.get_connection(is_writer=False, timeout=0)
+            exhaust_pool.put_connection(reader)
+        finally:
+            exhaust_pool.close()
 
     def test_semaphore_timeout_branch(self) -> None:
         # This test exercises unusual path where waiting for
@@ -825,21 +801,28 @@ class TestConnectionPoolErrorCleanup(TestCase):
     def test_get_connection_failure_releases_writer_and_reader_state(self) -> None:
         for exclusive in (True, False):
             pool = FailingDummyConnectionPool(mutually_exclusive_read_write=exclusive)
-            with self.assertRaises(PersistenceError):
-                pool.get_connection(is_writer=True, timeout=0)
-            self.assertEqual(0, pool._num_writers)
-            self.assertFalse(pool._writer_lock.locked())
+            try:
+                with self.assertRaises(PersistenceError):
+                    pool.get_connection(is_writer=True, timeout=0)
+                self.assertEqual(0, pool._num_writers)
+                self.assertFalse(pool._writer_lock.locked())
 
-            with self.assertRaises(PersistenceError):
-                pool.get_connection(is_writer=False, timeout=0)
-            self.assertEqual(0, pool._num_readers)
+                with self.assertRaises(PersistenceError):
+                    pool.get_connection(is_writer=False, timeout=0)
+                self.assertEqual(0, pool._num_readers)
 
-            pool.should_fail = False
-            writer = pool.get_connection(is_writer=True, timeout=0)
-            pool.put_connection(writer)
-            reader = pool.get_connection(is_writer=False, timeout=0)
-            pool.put_connection(reader)
-            pool.close()
+                with self.assertRaises(PersistenceError):
+                    pool.get_connection(timeout=0)
+                self.assertEqual(0, pool._num_writers)
+                self.assertEqual(0, pool._num_readers)
+
+                pool.should_fail = False
+                writer = pool.get_connection(is_writer=True, timeout=0)
+                pool.put_connection(writer)
+                reader = pool.get_connection(is_writer=False, timeout=0)
+                pool.put_connection(reader)
+            finally:
+                pool.close()
 
 
 _print = print
