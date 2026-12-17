@@ -602,10 +602,24 @@ class AbstractConnectionPool[TConnection: AbstractConnection[Any]](ABC):
                     with self._no_readers:
                         self._num_readers += 1
 
-                # Actually try to get a connection withing the time remaining.
-                conn = self._get_connection(
-                    timeout=self._time_remaining(timeout, started)
-                )
+                try:
+                    # Actually try to get a connection within the time remaining.
+                    conn = self._get_connection(
+                        timeout=self._time_remaining(timeout, started)
+                    )
+                except BaseException:
+                    if is_writer is True:
+                        self._num_writers -= 1
+                        self._writer_lock.release()
+                    elif is_writer is False:
+                        with self._no_readers:
+                            self._num_readers -= 1
+                            if (
+                                self._num_readers == 0
+                                and self._mutually_exclusive_read_write
+                            ):
+                                self._no_readers.notify()
+                    raise
 
                 # Remember if this connection is for reading or writing.
                 conn.is_writer = is_writer
