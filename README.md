@@ -10,7 +10,7 @@
 This project is a comprehensive Python library for implementing event sourcing, a design pattern where all
 changes to application state are stored as a sequence of events. This library provides a solid foundation
 for building event-sourced applications in Python, with a focus on reliability, performance, and developer
-experience. Please [read the docs](https://eventsourcing.readthedocs.io/). See also [extension projects](https://github.com/pyeventsourcing).
+experience. Please [read the latest v10 docs](https://eventsourcing.readthedocs.io/en/latest/index.html). See also [extension projects](https://github.com/pyeventsourcing).
 
 *"totally amazing and a pleasure to use"*
 
