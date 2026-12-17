@@ -1298,11 +1298,11 @@ class GenericDcbApplication[TDecision](
         )
         if expected_position is not None and (
             expected_position > (projected.head or 0)
-            or (projected.last_event_position or 0) > expected_position
+            or (projected.max_seen_position or 0) > expected_position
         ):
             msg = (
                 f"Expected position {expected_position}, "
-                f"but boundary moved to {projected.last_event_position} "
+                f"but boundary moved to {projected.max_seen_position} "
                 f"(head={projected.head})"
             )
             raise IntegrityError(msg)
@@ -1509,6 +1509,6 @@ class DcbRepository[TDecision](WorksWithDecisions[TDecision]):
         return ProjectedState(
             state=state,
             head=response.head,
-            last_event_position=response.last_seen_position,
+            max_seen_position=response.max_seen_position,
             count=count,
         )

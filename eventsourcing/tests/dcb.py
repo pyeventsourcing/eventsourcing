@@ -578,7 +578,7 @@ class TestDcbRecorder(TestCase):
         self.assertEqual(4, self.recorder.read(q_odd, after=0).head)
         self.assertEqual(4, self.recorder.read(q_none).head)
 
-        # Limited from start: head is last_event_position (NOT global max_id!)
+        # Limited from start: head is max_seen_position (NOT global max_id!)
         resp_limit_1 = self.recorder.read(q_odd, limit=1)
         self.assertEqual(1, len(list(resp_limit_1)))
         self.assertEqual(1, resp_limit_1.head)

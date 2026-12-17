@@ -736,7 +736,7 @@ class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
             backwards=backwards,
             limit=limit,
             last_committed_position=last_committed_position,
-            last_event_position=events[-1].position if events else None,
+            max_seen_position=events[-1].position if events else None,
         )
         return events, head
 
@@ -747,7 +747,7 @@ class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
         backwards: bool,
         limit: int | None,
         last_committed_position: int | None,
-        last_event_position: int | None,
+        max_seen_position: int | None,
     ) -> int | None:
         # Exact mirror of UmaDB's calc_read_response_head using exclusive `after`:
         #   forward:  start = None if after is None else after + 1
@@ -758,7 +758,7 @@ class PostgresDcbRecorder(AbstractDcbRecorder, PostgresTrackingRecorder):
                 return None
             if limit is not None:
                 # Forward with limit from the beginning: safe up to the last event read
-                return last_event_position
+                return max_seen_position
             # Forward from the beginning (after is None or after <= 0) with no limit
             return last_committed_position
 

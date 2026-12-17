@@ -63,7 +63,7 @@ class ProjectedState[TState]:
     head: int | None
     """Highest known store sequence position covered by the read, or `None`."""
 
-    last_event_position: int | None
+    max_seen_position: int | None
     """Highest sequence position among events that matched the query, or `None`."""
 
     count: int
