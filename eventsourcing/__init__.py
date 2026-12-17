@@ -14,7 +14,7 @@ from eventsourcing.metadata import get_metadata, set_metadata
 from eventsourcing.persistence.common import TrackingInfo
 from eventsourcing.projection import (
     EventProcessor,
-    TrackingRecorderPolicy,
+    ReadModelPolicy,
 )
 from eventsourcing.testing.decider import DeciderSpecification
 from eventsourcing.testing.slices import given, when
@@ -37,7 +37,7 @@ __all__ = [
     "Streamed",
     "Tagged",
     "TrackingInfo",
-    "TrackingRecorderPolicy",
+    "ReadModelPolicy",
     "datetime_now_with_tzinfo",
     "event",
     "expand_types",

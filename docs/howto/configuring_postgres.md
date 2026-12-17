@@ -63,7 +63,7 @@ The exact same environment variables work for
 {py:class}`~eventsourcing.pydantic.AggregatesApplication`,
  [read-models backed by a DCB application](eventsourcing.pydantic.DownstreamDcbPolicy),
 [read-models backed by an aggregates application](eventsourcing.pydantic.DownstreamAggregatesPolicy),
-and [non-event-sourced read-models](eventsourcing.projection.TrackingRecorderPolicy) backed by a subclass of {py:class}`~eventsourcing.postgres.common.PostgresTrackingRecorder`.
+and [non-event-sourced read-models](eventsourcing.projection.ReadModelPolicy) backed by a subclass of {py:class}`~eventsourcing.postgres.common.PostgresTrackingRecorder`.
 
 You can also set them as OS environment variables instead of passing `env`.
 

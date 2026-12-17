@@ -19,7 +19,7 @@ from eventsourcing.msgspec import (
     EnduringObject,
 )
 from eventsourcing.persistence.common import AbstractTrackingRecorder, TrackingInfo
-from eventsourcing.projection import TrackingRecorderPolicy
+from eventsourcing.projection import ReadModelPolicy
 from eventsourcing.types import EnvelopeProtocol
 from eventsourcing.utils import get_topic
 
@@ -172,7 +172,7 @@ class StudentEntity(EnduringObject):
 
 
 class StudentAnalyticsReadModelPolicy(
-    TrackingRecorderPolicy[GenericEnvelope[Decision], StudentAnalyticsReadModel]
+    ReadModelPolicy[GenericEnvelope[Decision], StudentAnalyticsReadModel]
 ):
     default_context_name = "eventcounters"
     topics: ClassVar[Sequence[str]] = (

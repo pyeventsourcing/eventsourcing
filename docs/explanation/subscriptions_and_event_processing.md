@@ -45,7 +45,7 @@ Because a subscription never exhausts the store, iteration ends in one of three 
 
 Downstream projections and durable workflows are defined as subclasses of [`DownstreamPolicy`](eventsourcing.projection.DownstreamPolicy):
 
-* [`TrackingRecorderPolicy`](eventsourcing.projection.TrackingRecorderPolicy) — projects upstream envelopes into a materialised read model implementing [`AbstractTrackingRecorder`](eventsourcing.persistence.common.AbstractTrackingRecorder).
+* [`ReadModelPolicy`](eventsourcing.projection.ReadModelPolicy) — projects upstream envelopes into a materialised read model implementing [`AbstractTrackingRecorder`](eventsourcing.persistence.common.AbstractTrackingRecorder).
 * [`DownstreamDcbPolicy`](eventsourcing.pydantic.DownstreamDcbPolicy) — reacts to upstream envelopes by returning a DCB perspective (or `None`) whose triggered events are appended atomically with upstream [`TrackingInfo`](eventsourcing.persistence.common.TrackingInfo).
 * [`DownstreamAggregatesPolicy`](eventsourcing.pydantic.DownstreamAggregatesPolicy) — reacts to upstream envelopes by saving downstream aggregates onto a [`ProcessingEvent`](eventsourcing.application.ProcessingEvent) persisted atomically with upstream [`TrackingInfo`](eventsourcing.persistence.common.TrackingInfo).
 
@@ -111,7 +111,7 @@ rows = read_model.get_leaderboard()
 Two details make [`recorder.wait()`](eventsourcing.persistence.common.AbstractTrackingRecorder.wait) convenient in request handlers:
 
 * **`None`-safe positions:** Passing `position=None` (for example, when no `?after=` parameter was supplied, or when an idempotent command recorded no events) returns immediately without querying the database.
-* **Works for all downstream policy types:** For a [`TrackingRecorderPolicy`](eventsourcing.projection.TrackingRecorderPolicy), the read model itself is a tracking recorder. Event-sourced downstream applications ([`DownstreamDcbPolicy`](eventsourcing.pydantic.DownstreamDcbPolicy) or [`DownstreamAggregatesPolicy`](eventsourcing.pydantic.DownstreamAggregatesPolicy)) have a tracking recorder, so call `downstream_app.recorder.wait(...)`.
+* **Works for all downstream policy types:** For a [`ReadModelPolicy`](eventsourcing.projection.ReadModelPolicy), the read model itself is a tracking recorder. Event-sourced downstream applications ([`DownstreamDcbPolicy`](eventsourcing.pydantic.DownstreamDcbPolicy) or [`DownstreamAggregatesPolicy`](eventsourcing.pydantic.DownstreamAggregatesPolicy)) have a tracking recorder, so call `downstream_app.recorder.wait(...)`.
 
 ## Running an `EventProcessor` in tests vs. worker processes
 

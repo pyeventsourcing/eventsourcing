@@ -37,7 +37,7 @@ These pages cover first-class v10 capabilities that already exist in code (and a
     - Optimistic concurrency comparison: per-stream sequential version check vs. `DcbAppendCondition(fail_if_events_match, after)`.
     - Cross-entity invariants: eventual consistency / process managers across streams vs. multi-selector atomic decisions in DCB.
     - Storage backend support matrix (`popo`, `postgres`, `sqlite`, `umadb`, external stream stores).
-    - Decision guide: when to choose `AggregatesApplication` vs. `DcbApplication` (and how downstream policies can bridge between them, e.g. `AggregatesApplication` upstream -> `DownstreamDcbPolicy` or `TrackingRecorderPolicy` downstream).
+    - Decision guide: when to choose `AggregatesApplication` vs. `DcbApplication` (and how downstream policies can bridge between them, e.g. `AggregatesApplication` upstream -> `DownstreamDcbPolicy` or `ReadModelPolicy` downstream).
 
 - [ ] **4. Explanation: Decisions, Envelopes, and Metadata** (`docs/explanation/decisions_and_envelopes.md`)
   - **Why:** Explicitly promised in `part6.md` ("Next steps") and explains the single biggest conceptual shift from v9.

@@ -64,7 +64,7 @@ Core decorators, envelopes, metadata helpers, testing helpers, and common except
 | `eventsourcing.application.AggregateNotFoundError` | `eventsourcing.NotFoundError` |
 | `eventsourcing.persistence.IntegrityError` | `eventsourcing.IntegrityError` |
 | `eventsourcing.dcb.domain.Selector` | `eventsourcing.domain.Selector` |
-| `eventsourcing.projection.Projection`| `eventsourcing.projection.TrackingRecorderPolicy` |
+| `eventsourcing.projection.Projection`| `eventsourcing.projection.ReadModelPolicy` |
 | `eventsourcing.projection.ProjectionRunner` / `eventsourcing.projection.EventSourcedProjectionRunner` | `eventsourcing.EventProcessor` |
 | *(new in v10)* infrastructural metadata| `eventsourcing.metadata.set_metadata`, `eventsourcing.metadata.get_metadata` |
 | *(new in v10)* GWTs for DCB slices| `eventsourcing.given`, `eventsourcing.when` |
@@ -207,7 +207,7 @@ v10 removes `eventsourcing.system` in continues with a greatly improved `eventso
 
 Downstream processing is expressed through **policies** driven by an **`EventProcessor`**:
 
-* **`TrackingRecorderPolicy`** (exported from `eventsourcing`) — projects upstream events into a materialised view backed by a read-model implemented on top of a tracking recorder (replaces v9's `Projection`).
+* **`ReadModelPolicy`** (exported from `eventsourcing`) — projects upstream events into a materialised view backed by a read-model implemented on top of a tracking recorder (replaces v9's `Projection`).
 * **`DownstreamAggregatesPolicy`** (in `eventsourcing.pydantic`, etc.) — reacts to upstream events by updating aggregates in a downstream `AggregatesApplication` via `ProcessingEvent` (replaces v9's `ProcessApplication`).
 * **`DownstreamDcbPolicy`** (in `eventsourcing.pydantic`, etc.) — reacts to upstream events by manipulating and returning a DCB perspective to save in a downstream `DcbApplication`. Because DCB recorders now persist `TrackingInfo` atomically alongside newly appended tagged events, you can build process managers and durable workflows directly against a DCB event store with exactly-once semantics.
 

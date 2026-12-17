@@ -91,7 +91,7 @@ class DownstreamPolicy[TUpstreamEnvelope: EnvelopeProtocol[Any]](
         """
 
 
-class TrackingRecorderPolicy[
+class ReadModelPolicy[
     TUpstreamEnvelope: EnvelopeProtocol[Any],
     TReadModel: AbstractTrackingRecorder,
 ](DownstreamPolicy[TUpstreamEnvelope], ABC):
@@ -103,7 +103,7 @@ class TrackingRecorderPolicy[
 
     Subclasses implement
     :meth:`~eventsourcing.projection.DownstreamPolicy.process_event` to process upstream
-    events into :attr:`~eventsourcing.projection.TrackingRecorderPolicy.read_model`
+    events into :attr:`~eventsourcing.projection.ReadModelPolicy.read_model`
     by calling methods that can both update the read model and record tracking
     information atomically.
     """

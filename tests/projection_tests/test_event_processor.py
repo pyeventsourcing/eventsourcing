@@ -15,7 +15,7 @@ from eventsourcing.persistence.common import AbstractTrackingRecorder
 from eventsourcing.persistence.streams import StreamedDecisionMapper
 from eventsourcing.projection import (
     EventProcessor,
-    TrackingRecorderPolicy,
+    ReadModelPolicy,
 )
 from eventsourcing.tests.projection import (
     SpannerThrown,
@@ -364,14 +364,14 @@ class BrokenPolicyError(Exception):
 
 
 # Define a policy that raises an exception.
-class BrokenReadModelPolicy(TrackingRecorderPolicy[Any, AbstractTrackingRecorder]):
+class BrokenReadModelPolicy(ReadModelPolicy[Any, AbstractTrackingRecorder]):
     @override
     def process_event(self, envelope: Any, tracking: TrackingInfo) -> None:
         raise BrokenPolicyError
 
 
 # Define a policy that stalls.
-class VerySlowReadModelPolicy(TrackingRecorderPolicy[Any, AbstractTrackingRecorder]):
+class VerySlowReadModelPolicy(ReadModelPolicy[Any, AbstractTrackingRecorder]):
     @override
     def process_event(self, envelope: Any, tracking: TrackingInfo) -> None:
         sleep(2)

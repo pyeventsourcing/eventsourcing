@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, override
 from eventsourcing.domain import Streamed
 from eventsourcing.persistence.common import AbstractTrackingRecorder
 from eventsourcing.postgres import PostgresTrackingRecorder
-from eventsourcing.projection import TrackingRecorderPolicy
+from eventsourcing.projection import ReadModelPolicy
 from eventsourcing.pydantic import Decision
 from eventsourcing.sqlite import SQLiteTrackingRecorder
 from examples.contentmanagement.domainmodel import Page
@@ -36,7 +36,7 @@ class AbstractFtsTrackingRecorder(AbstractFtsRecorder, AbstractTrackingRecorder,
 
 
 class FtsPolicy(
-    TrackingRecorderPolicy[Streamed[Decision], AbstractFtsTrackingRecorder]
+    ReadModelPolicy[Streamed[Decision], AbstractFtsTrackingRecorder]
 ):
     default_context_name = "FtsProjection"
 

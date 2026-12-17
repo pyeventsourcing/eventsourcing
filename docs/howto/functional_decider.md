@@ -59,7 +59,7 @@ Create a thin [`DcbApplication`](eventsourcing.pydantic.DcbApplication) subclass
     :start-at: ShoppingCarts
 ```
 
-Because `ShoppingCarts` inherits from `DcbApplication`, it automatically supports in-memory POPO, PostgreSQL, UmaDB, request metadata (`set_metadata`), and downstream `DownstreamDcbPolicy` / `TrackingRecorderPolicy` projections.
+Because `ShoppingCarts` inherits from `DcbApplication`, it automatically supports in-memory POPO, PostgreSQL, UmaDB, request metadata (`set_metadata`), and downstream `DownstreamDcbPolicy` / `ReadModelPolicy` projections.
 
 ## 4. Given-When-Then tests
 
