@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 
 @pytest.mark.benchmark(group="mapper-encode")
-def test_encode_with_dataclasstranscoder(benchmark: BenchmarkFixture) -> None:
+def test_encode_with_dataclasses(benchmark: BenchmarkFixture) -> None:
     class MyObj(dataclasses.Decision):
         a: int
         b: str
@@ -43,7 +43,7 @@ def test_encode_with_dataclasstranscoder(benchmark: BenchmarkFixture) -> None:
 
 
 @pytest.mark.benchmark(group="mapper-decode")
-def test_decode_with_jsontranscoder(benchmark: BenchmarkFixture) -> None:
+def test_decode_with_dataclasses(benchmark: BenchmarkFixture) -> None:
     class MyObj(dataclasses.Decision):
         a: int
         b: str
