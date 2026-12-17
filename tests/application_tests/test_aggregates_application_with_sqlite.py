@@ -12,7 +12,7 @@ from eventsourcing.tests.persistence import tmpfile_uris
 
 
 class WithSQLite(TestCase, ABC):
-    expected_factory_topic = "eventsourcing.sqlite:SQLiteFactoryStreams"
+    expected_factory_topic = "eventsourcing.sqlite:SQLiteStreamsFactory"
     uris: Iterator[str] = iter(())
 
     @override

@@ -16,8 +16,8 @@ from eventsourcing.persistence.streams import (
 from eventsourcing.popo import (
     POPOAggregateRecorder,
     POPOApplicationRecorder,
-    POPOFactoryStreams,
     POPOProcessRecorder,
+    POPOStreamsFactory,
     POPOTrackingRecorder,
 )
 from eventsourcing.tests.persistence import (
@@ -174,18 +174,18 @@ class TestPOPOProcessRecorder(ProcessRecorderTestCase):
         super().test_performance()
 
 
-class TestPOPOInfrastructureFactory(InfrastructureFactoryTestCase[POPOFactoryStreams]):
+class TestPOPOInfrastructureFactory(InfrastructureFactoryTestCase[POPOStreamsFactory]):
     @override
     def setUp(self) -> None:
         self.env = Environment("TestCase")
-        self.env[POPOFactoryStreams.MAPPER_TOPIC] = get_topic(StreamedDecisionMapper)
-        self.env[POPOFactoryStreams.TRANSCODER_TOPIC] = get_topic(Transcoder)
+        self.env[POPOStreamsFactory.MAPPER_TOPIC] = get_topic(StreamedDecisionMapper)
+        self.env[POPOStreamsFactory.TRANSCODER_TOPIC] = get_topic(Transcoder)
 
         super().setUp()
 
     @override
-    def expected_factory_class(self) -> type[POPOFactoryStreams]:
-        return POPOFactoryStreams
+    def expected_factory_class(self) -> type[POPOStreamsFactory]:
+        return POPOStreamsFactory
 
     @override
     def expected_aggregate_recorder_class(self) -> type[AbstractAggregateRecorder]:

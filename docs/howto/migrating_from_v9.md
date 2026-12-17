@@ -233,7 +233,7 @@ with policy.process(upstream_app) as processor:
 
 Storage backend modules are **unified across streams and DCB**:
 
-* **`eventsourcing.postgres`** (`PERSISTENCE_MODULE="eventsourcing.postgres"`) supports both `AggregatesApplication` (via `PostgresFactoryStreams`) and `DcbApplication` (via `PostgresFactoryDcb`, including tracking tables), replacing the separate `eventsourcing.dcb.postgres_tt` module from v9.
+* **`eventsourcing.postgres`** (`PERSISTENCE_MODULE="eventsourcing.postgres"`) supports both `AggregatesApplication` (via `PostgresStreamsFactory`) and `DcbApplication` (via `PostgresDcbFactory`, including tracking tables), replacing the separate `eventsourcing.dcb.postgres_tt` module from v9.
 * **`eventsourcing.popo`** (the default in-memory backend) supports both `AggregatesApplication` and `DcbApplication` (with tracking).
 * **`eventsourcing.sqlite`** (`PERSISTENCE_MODULE="eventsourcing.sqlite"`) supports stream-based applications (`AggregatesApplication`) and tracking read models.
 * **`eventsourcing_umadb`** (`PERSISTENCE_MODULE="eventsourcing_umadb"`, installed via `pip install "eventsourcing[umadb]"`) provides purpose-built DCB storage with native tracking in UmaDB.

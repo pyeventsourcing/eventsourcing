@@ -24,7 +24,7 @@ class TestStreamsInfrastructureFactory(TestCase):
             StreamsInfrastructureFactory.construct(Environment())
         )
         self.assertIsInstance(factory, StreamsInfrastructureFactory)
-        self.assertIsInstance(factory, eventsourcing.popo.POPOFactoryStreams)
+        self.assertIsInstance(factory, eventsourcing.popo.POPOStreamsFactory)
 
     def test_construct_raises_exception_when_persistence_module_is_invalid(
         self,

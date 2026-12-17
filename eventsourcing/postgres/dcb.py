@@ -1001,7 +1001,7 @@ class PostgresDcbSubscription(DcbListenNotifySubscription[PostgresDcbRecorder]):
             self._is_listening.set()
 
 
-class PostgresFactoryDcb(
+class PostgresDcbFactory(
     BasePostgresFactory,
     DcbInfrastructureFactory,
 ):

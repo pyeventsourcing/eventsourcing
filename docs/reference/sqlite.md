@@ -31,5 +31,5 @@ The `eventsourcing.sqlite` module implements storage with [SQLite](https://www.s
 
 ## Factory
 ```{eval-rst}
-.. autoclass:: eventsourcing.sqlite.SQLiteFactoryStreams
+.. autoclass:: eventsourcing.sqlite.SQLiteStreamsFactory
 ```

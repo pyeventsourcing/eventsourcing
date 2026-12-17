@@ -23,7 +23,7 @@ The `eventsourcing.popo` module implements storage in memory with plain-old Pyth
 
 ## Factories
 ```{eval-rst}
-.. autoclass:: eventsourcing.popo.POPOFactoryDcb
+.. autoclass:: eventsourcing.popo.POPODcbFactory
 
-.. autoclass:: eventsourcing.popo.POPOFactoryStreams
+.. autoclass:: eventsourcing.popo.POPOStreamsFactory
 ```

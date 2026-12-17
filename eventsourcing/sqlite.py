@@ -737,7 +737,7 @@ class SQLiteProcessRecorder(
         return notification_id
 
 
-class SQLiteFactoryStreams(StreamsInfrastructureFactory[SQLiteTrackingRecorder]):
+class SQLiteStreamsFactory(StreamsInfrastructureFactory[SQLiteTrackingRecorder]):
     """Infrastructure factory constructing SQLite stream-based recorders."""
 
     SQLITE_DBNAME = "SQLITE_DBNAME"
@@ -865,4 +865,4 @@ class SQLiteFactoryStreams(StreamsInfrastructureFactory[SQLiteTrackingRecorder])
         self.datastore.close()
 
 
-Factory = SQLiteFactoryStreams
+Factory = SQLiteStreamsFactory

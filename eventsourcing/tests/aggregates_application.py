@@ -407,7 +407,7 @@ class TestAggregatesApplication(TestCase):
 class TestBankAccountAggregatesApplications(TestCase):
     started_ats: ClassVar[dict[type[TestCase], datetime]] = {}
     counts: ClassVar[dict[type[TestCase], int]] = {}
-    expected_factory_topic = "eventsourcing.popo:POPOFactoryStreams"
+    expected_factory_topic = "eventsourcing.popo:POPOStreamsFactory"
 
     def test_with_dataclasses(self) -> None:
         self._test_application(cls=BankAccountAggregatesWithDataclasses)

@@ -38,8 +38,8 @@ from eventsourcing.sqlite import (
     SQLiteApplicationRecorder,
     SQLiteConnectionPool,
     SQLiteDatastore,
-    SQLiteFactoryStreams,
     SQLiteProcessRecorder,
+    SQLiteStreamsFactory,
     SQLiteTrackingRecorder,
     SQLiteTransaction,
 )
@@ -440,11 +440,11 @@ class TestSQLiteProcessRecorderErrors(TestCase):
 
 
 class TestSQLiteInfrastructureFactory(
-    InfrastructureFactoryTestCase[SQLiteFactoryStreams]
+    InfrastructureFactoryTestCase[SQLiteStreamsFactory]
 ):
     @override
-    def expected_factory_class(self) -> type[SQLiteFactoryStreams]:
-        return SQLiteFactoryStreams
+    def expected_factory_class(self) -> type[SQLiteStreamsFactory]:
+        return SQLiteStreamsFactory
 
     @override
     def expected_aggregate_recorder_class(self) -> type[AbstractAggregateRecorder]:
@@ -487,23 +487,23 @@ class TestSQLiteInfrastructureFactory(
     def setUp(self) -> None:
         self.env = Environment("TestCase")
         self.env[StreamsInfrastructureFactory.PERSISTENCE_MODULE] = (
-            SQLiteFactoryStreams.__module__
+            SQLiteStreamsFactory.__module__
         )
-        self.env[SQLiteFactoryStreams.SQLITE_DBNAME] = ":memory:"
-        self.env[SQLiteFactoryStreams.MAPPER_TOPIC] = get_topic(StreamedDecisionMapper)
-        self.env[SQLiteFactoryStreams.TRANSCODER_TOPIC] = get_topic(Transcoder)
+        self.env[SQLiteStreamsFactory.SQLITE_DBNAME] = ":memory:"
+        self.env[SQLiteStreamsFactory.MAPPER_TOPIC] = get_topic(StreamedDecisionMapper)
+        self.env[SQLiteStreamsFactory.TRANSCODER_TOPIC] = get_topic(Transcoder)
         super().setUp()
 
     @override
     def tearDown(self) -> None:
         super().tearDown()
-        if SQLiteFactoryStreams.SQLITE_DBNAME in self.env:
-            del self.env[SQLiteFactoryStreams.SQLITE_DBNAME]
-        if SQLiteFactoryStreams.SQLITE_LOCK_TIMEOUT in self.env:
-            del self.env[SQLiteFactoryStreams.SQLITE_LOCK_TIMEOUT]
+        if SQLiteStreamsFactory.SQLITE_DBNAME in self.env:
+            del self.env[SQLiteStreamsFactory.SQLITE_DBNAME]
+        if SQLiteStreamsFactory.SQLITE_LOCK_TIMEOUT in self.env:
+            del self.env[SQLiteStreamsFactory.SQLITE_LOCK_TIMEOUT]
 
     def test_construct_raises_environment_error_when_dbname_missing(self) -> None:
-        del self.env[SQLiteFactoryStreams.SQLITE_DBNAME]
+        del self.env[SQLiteStreamsFactory.SQLITE_DBNAME]
         with self.assertRaises(EnvironmentError) as cm:
             StreamsInfrastructureFactory.construct(self.env)
         self.assertEqual(
@@ -513,9 +513,9 @@ class TestSQLiteInfrastructureFactory(
         )
 
     def test_environment_error_raised_when_lock_timeout_not_an_int(self) -> None:
-        self.env[SQLiteFactoryStreams.SQLITE_LOCK_TIMEOUT] = "abc"
+        self.env[SQLiteStreamsFactory.SQLITE_LOCK_TIMEOUT] = "abc"
         with self.assertRaises(EnvironmentError) as cm:
-            SQLiteFactoryStreams(self.env)
+            SQLiteStreamsFactory(self.env)
         self.assertEqual(
             cm.exception.args[0],
             "SQLite environment value for key 'SQLITE_LOCK_TIMEOUT' "
@@ -523,23 +523,23 @@ class TestSQLiteInfrastructureFactory(
         )
 
     def test_lock_timeout_value(self) -> None:
-        factory = SQLiteFactoryStreams(self.env)
+        factory = SQLiteStreamsFactory(self.env)
         self.assertEqual(factory.datastore.pool.lock_timeout, None)
 
-        self.env[SQLiteFactoryStreams.SQLITE_LOCK_TIMEOUT] = ""
-        factory = SQLiteFactoryStreams(self.env)
+        self.env[SQLiteStreamsFactory.SQLITE_LOCK_TIMEOUT] = ""
+        factory = SQLiteStreamsFactory(self.env)
         self.assertEqual(factory.datastore.pool.lock_timeout, None)
 
-        self.env[SQLiteFactoryStreams.SQLITE_LOCK_TIMEOUT] = "10"
-        factory = SQLiteFactoryStreams(self.env)
+        self.env[SQLiteStreamsFactory.SQLITE_LOCK_TIMEOUT] = "10"
+        factory = SQLiteStreamsFactory(self.env)
         self.assertEqual(factory.datastore.pool.lock_timeout, 10)
 
     def test_single_row_tracking(self) -> None:
-        factory = SQLiteFactoryStreams(self.env)
+        factory = SQLiteStreamsFactory(self.env)
         self.assertEqual(factory.datastore.single_row_tracking, True)
 
-        self.env[SQLiteFactoryStreams.SQLITE_SINGLE_ROW_TRACKING] = "f"
-        factory = SQLiteFactoryStreams(self.env)
+        self.env[SQLiteStreamsFactory.SQLITE_SINGLE_ROW_TRACKING] = "f"
+        factory = SQLiteStreamsFactory(self.env)
         self.assertEqual(factory.datastore.single_row_tracking, False)
 
 

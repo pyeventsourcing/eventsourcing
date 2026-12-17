@@ -721,7 +721,7 @@ class PostgresProcessRecorder(
             return self._execute_db_function_insert_events(curs, pg_stored_events)
 
 
-class PostgresFactoryStreams(
+class PostgresStreamsFactory(
     BasePostgresFactory, StreamsInfrastructureFactory[PostgresTrackingRecorder]
 ):
     """
@@ -813,4 +813,4 @@ class PostgresFactoryStreams(
         return recorder
 
 
-Factory = PostgresFactoryStreams
+Factory = PostgresStreamsFactory

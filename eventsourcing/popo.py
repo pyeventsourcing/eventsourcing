@@ -293,7 +293,7 @@ class POPOProcessRecorder(
         return notification_ids
 
 
-class POPOFactoryStreams(StreamsInfrastructureFactory[POPOTrackingRecorder]):
+class POPOStreamsFactory(StreamsInfrastructureFactory[POPOTrackingRecorder]):
     """Infrastructure factory constructing in-memory stream-based recorders."""
 
     @override
@@ -511,7 +511,7 @@ class POPODcbSubscription(DcbListenNotifySubscription[POPODcbRecorder]):
         self._recorder.unlisten(self._has_been_notified)
 
 
-class POPOFactoryDcb(DcbInfrastructureFactory):
+class POPODcbFactory(DcbInfrastructureFactory):
     """Infrastructure factory constructing in-memory DCB recorders."""
 
     @override

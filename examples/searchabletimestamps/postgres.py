@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any, cast, override
 from psycopg.sql import SQL, Identifier
 
 from eventsourcing.postgres import PostgresProcessRecorder
-from eventsourcing.postgres.streams import PostgresFactoryStreams
+from eventsourcing.postgres.streams import PostgresStreamsFactory
 from examples.searchabletimestamps.persistence import SearchableTimestampsRecorder
 
 if TYPE_CHECKING:
@@ -99,7 +99,7 @@ class PostgresSearchableTimestampsRecorder(
             return None
 
 
-class SearchableTimestampsInfrastructureFactory(PostgresFactoryStreams):
+class SearchableTimestampsInfrastructureFactory(PostgresStreamsFactory):
     @override
     def process_recorder(self) -> PostgresSearchableTimestampsRecorder:
         prefix = self.env.name.lower() or "stored"
@@ -114,4 +114,4 @@ class SearchableTimestampsInfrastructureFactory(PostgresFactoryStreams):
         return recorder
 
 
-del PostgresFactoryStreams
+del PostgresStreamsFactory
