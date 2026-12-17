@@ -815,19 +815,19 @@ files = [
 
 [[package]]
 name = "eventsourcing-umadb"
-version = "0.5.0b11"
+version = "0.5.0b12"
 description = "Python package for eventsourcing with UmaDB"
 optional = true
 python-versions = ">=3.12"
 groups = ["main"]
 markers = "extra == \"umadb\""
 files = [
-    {file = "eventsourcing_umadb-0.5.0b11-py3-none-any.whl", hash = "sha256:70de49a99a7d8d96eeaec228d1f799e9f325b3343da1b6788734f2d51fbe810d"},
-    {file = "eventsourcing_umadb-0.5.0b11.tar.gz", hash = "sha256:cfc16d1fbe792d80a804ca9faaf047472d694046cf3248e3f303403479ad7eff"},
+    {file = "eventsourcing_umadb-0.5.0b12-py3-none-any.whl", hash = "sha256:badd72c869c4d82445d3461534afbfd1b05c86f7d88a7cd68ead54d8f8eb3839"},
+    {file = "eventsourcing_umadb-0.5.0b12.tar.gz", hash = "sha256:47f5a0d0cf4019a0b285f9e8965c5b687690bfffa889f9aac1914684ccd71952"},
 ]
 
 [package.dependencies]
-eventsourcing = ">=10.0.0b1"
+eventsourcing = ">=10.0.0b2"
 pyrefly = ">=0.60.0"
 umadb = ">=0.8.3"
 
