@@ -67,16 +67,19 @@ class Environment(dict[str, str]):
         return Environment(name, _env)
 
     @overload
-    def get(self, key: str, default: None = None, /) -> str | None:
-        """Overload 1: No default provided, or explicitly None"""
+    def get(self, key: str, default: None = None, /) -> str | None: ...
+
+    # Overload 1: No default provided, or explicitly None.
 
     @overload
-    def get(self, key: str, default: str, /) -> str:
-        """Overload 2: Default is explicitly a string"""
+    def get(self, key: str, default: str, /) -> str: ...
+
+    # Overload 2: Default is explicitly a string
 
     @overload
-    def get[T](self, key: str, default: T, /) -> str | T:
-        """# Overload 3: Default is some other type (PEP 695 syntax)"""
+    def get[T](self, key: str, default: T, /) -> str | T: ...
+
+    # Overload 3: Default is some other type (PEP 695 syntax)
 
     @override
     def get[T](self, key: str, default: str | T | None = None, /) -> str | T | None:

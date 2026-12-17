@@ -93,14 +93,14 @@ class ImmutableAggregateProtocol(Protocol):
     """
 
     @property
-    def id(self) -> str: ...
-
-    """Unique identifier of the aggregate stream."""
+    def id(self) -> str:
+        """Unique identifier of the aggregate stream."""
+        ...
 
     @property
-    def version(self) -> int: ...
-
-    """Current 1-based stream version of the aggregate."""
+    def version(self) -> int:
+        """Current 1-based stream version of the aggregate."""
+        ...
 
 
 @runtime_checkable
@@ -113,7 +113,6 @@ class MutatorProtocol(Protocol):
         """
         Evolves ``obj`` (or initialises state from None) and returns the updated state.
         """
-        ...
 
 
 @runtime_checkable
