@@ -9,7 +9,7 @@
 ## Date time
 
 ```{eval-rst}
-.. autofunction:: eventsourcing.datetime_now_with_tzinfo
+.. autofunction:: eventsourcing.timestamp.datetime_now_with_tzinfo
 ```
 
 ## Metadata

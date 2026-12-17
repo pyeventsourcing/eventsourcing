@@ -59,15 +59,16 @@ Core decorators, envelopes, metadata helpers, testing helpers, and common except
 
 | v9 | v10 |
 | --- | --- |
-| `eventsourcing.domain.event` (`@event` decorator)| `eventsourcing.decorator.event` |
+| `eventsourcing.domain.event` (`@event` decorator)| `eventsourcing.event` |
 | `eventsourcing.domain.datetime_now_with_tzinfo` | `eventsourcing.datetime_now_with_tzinfo` |
 | `eventsourcing.application.AggregateNotFoundError` | `eventsourcing.NotFoundError` |
 | `eventsourcing.persistence.IntegrityError` | `eventsourcing.IntegrityError` |
-| `eventsourcing.dcb.domain.Selector` | `eventsourcing.domain.Selector` |
-| `eventsourcing.projection.Projection`| `eventsourcing.projection.ReadModelPolicy` |
+| `eventsourcing.dcb.domain.Selector` | `eventsourcing.Selector` |
+| `eventsourcing.projection.Projection`| `eventsourcing.ReadModelPolicy` |
 | `eventsourcing.projection.ProjectionRunner` / `eventsourcing.projection.EventSourcedProjectionRunner` | `eventsourcing.EventProcessor` |
-| *(new in v10)* infrastructural metadata| `eventsourcing.metadata.set_metadata`, `eventsourcing.metadata.get_metadata` |
+| *(new in v10)* infrastructural metadata| `eventsourcing.set_metadata`, `eventsourcing.get_metadata` |
 | *(new in v10)* GWTs for DCB slices| `eventsourcing.given`, `eventsourcing.when` |
+| *(new in v10)* decider pattern| `eventsourcing.Decider` |
 | *(new in v10)* GWTs for decider pattern| `eventsourcing.DeciderSpecification` |
 
 
@@ -75,7 +76,7 @@ Core decorators, envelopes, metadata helpers, testing helpers, and common except
 
 | v9  | v10 |
 | --- | --- |
-| `eventsourcing.domain.DomainEvent` | {py:class}`eventsourcing.domain.Tagged` and {py:class}`eventsourcing.domain.Streamed` (persistence coordinates and infrastructural metadata) |
+| `eventsourcing.domain.DomainEvent` | {py:class}`eventsourcing.Tagged` and {py:class}`eventsourcing.Streamed` (persistence coordinates and infrastructural metadata) |
 | `eventsourcing.application.Application` | `eventsourcing.application.GenericAggregatesApplication` |
 | `eventsourcing.domain.Aggregate` | `eventsourcing.domain.GenericAggregate` |
 | `eventsourcing.dcb.application.DcbApplication` | `eventsourcing.application.GenericDcbApplication` |
@@ -203,7 +204,7 @@ The separate `eventsourcing.dcb` package from v9 has been folded into the main a
 
 In v9, `eventsourcing.system` (`System`, `ProcessApplication`, `SingleThreadedRunner`, `MultiThreadedRunner`) coordinated components through in-memory prompts and application-level notification logs. This module started as demonstration of the principle of "exactly-once semantics". While convenient inside a single process, this approach to propagating state is poorly suited to horizontally scaled web servers accompanied by eventually consistent read models—the most common deployment pattern—because when multiple stateless web workers write concurrently, there is no single upstream application object for a downstream processor to connect to.
 
-v10 removes `eventsourcing.system` in continues with a greatly improved `eventsourcing.projection` module. Instead of coupling to a live upstream application instance, downstream event-processing components subscribe directly to the upstream event store database (via `application_subscription()`, e.g. PostgreSQL `LISTEN`/`NOTIFY` or UmaDB subscriptions). Any number of web workers can append events concurrently, while standalone read-model or workflow workers follow the database sequence directly—preserving the exact same atomic tracking and "exactly-once semantics" (atomically committing downstream state updates and the upstream tracking position in the same database transaction, plus resuming from the last recorded upstream position) as v9.
+v10 removes `eventsourcing.system` and continues with a greatly improved `eventsourcing.projection` module. Instead of coupling to a live upstream application instance, downstream event-processing components subscribe directly to the upstream event store database (via `application_subscription()`, e.g. PostgreSQL `LISTEN`/`NOTIFY` or UmaDB subscriptions). Any number of web workers can append events concurrently, while standalone read-model or workflow workers follow the database sequence directly—preserving the exact same atomic tracking and "exactly-once semantics" (atomically committing downstream state updates and the upstream tracking position in the same database transaction, plus resuming from the last recorded upstream position) as v9.
 
 Downstream processing is expressed through **policies** driven by an **`EventProcessor`**:
 

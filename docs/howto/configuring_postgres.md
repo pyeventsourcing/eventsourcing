@@ -89,7 +89,7 @@ You can also set them as OS environment variables instead of passing `env`.
 | `POSTGRES_IDLE_TX_TIMEOUT` | No | `5` | Idle-in-transaction session timeout in seconds (`"0"` disables). |
 | `POSTGRES_LOCK_TIMEOUT` | No | `0` | Lock timeout in seconds used during exclusive table locks (`"0"` disables). |
 | `SINGLE_ROW_TRACKING` | No | `t` | Store one tracking row per upstream context (`"t"`). Set to `"f"` for legacy multi-row tracking. |
-| `POSTGRES_ENABLE_DB_FUNCTIONS` | No | `no` | For stream-based applications, insert events via the `es_insert_events` PL/pgSQL function instead of pipelined SQL. |
+| `POSTGRES_ENABLE_DB_FUNCTIONS` | No | `no` | For stream-based applications, insert events via the `<events_table>_insert_events` PL/pgSQL function instead of pipelined SQL. |
 
 ## Dynamic passwords (e.g., IAM authentication)
 
@@ -122,7 +122,8 @@ POSTGRES_PASSWORD="eventsourcing"
 
 Table names are derived automatically from the application's lower-case context name (e.g. `orders` for `OrdersApp`):
 
-* **DCB (`DcbApplication`):** `<context>_events_event`, `<context>_events_tag`, and `<context>_events_tracking` (default prefix: `dcb_events`).
+* **DCB (`DcbApplication`):** `<context>_events`, `<context>_events_tags`, and `<context>_tracking`
+  (defaults: `dcb_events`, `dcb_events_tags`, `dcb_tracking`).
 * **Streams (`AggregatesApplication`):** `<context>_events`, `<context>_snapshots`, and `<context>_tracking` (defaults: `stored_events`, `stored_snapshots`, `notification_tracking`).
 
 See the [PostgreSQL reference](../reference/postgres.md) for recorder and datastore classes.

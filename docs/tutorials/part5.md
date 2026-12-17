@@ -127,8 +127,10 @@ Trick leaderboard: [('roll over', 2), ('sit', 1)]
 ```
 
 ```{note}
-If you want to project directly into a custom SQL table, Redis, or another external store instead of a downstream `DcbApplication`, subclass `eventsourcing.projection.ReadModelPolicy` with an `AbstractTrackingRecorder`. The `policy.process(app)` and `processor.wait(...)` workflow is identical.
+If you want to project directly into a custom SQL table, Redis, or another external store instead of a downstream `DcbApplication`, subclass `eventsourcing.ReadModelPolicy` to define an event-processing policy and extend a tracking recorder to define a read model that it can work with. The
+`policy.process(app)` and `processor.wait(...)` workflow is identical.
 ```
+
 ## Next steps
 
 Everything so far has run in memory. In **Part 6: Switching Persistence Backends**, you will run your Dog School application against **PostgreSQL** and **UmaDB** without changing a single line of domain or application code.

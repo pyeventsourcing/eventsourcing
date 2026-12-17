@@ -60,7 +60,7 @@ The **Decider** pattern (popularised by Jérémie Chassaing and TypeScript's Emm
 **Trade-offs**
 
 * **Higher ceremony in Python:** Requires defining command classes, event unions, state unions, and `match` blocks. Immutable dictionary updates are also more verbose in Python than in functional-first languages.
-* **Manual application wiring:** You write the `read -> fold -> decide -> append` loop in your `DcbApplication` subclass, including passing `cb` and `after=response.head` to `self.events.append()`.
+* **Manual application wiring:** You may need to write the `read -> fold -> decide -> append` loop in your `DcbApplication` subclass, including passing `cb` and `after=response.head` to `self.events.append()`, although [`Decider`](eventsourcing.decider.Decider), [`DcbApplication.decide()`](eventsourcing.application.GenericDcbApplication.decide), and [`DcbRepository.project()`](eventsourcing.application.DcbRepository.project) are provided to help with this.
 * **Unfamiliar to OO-first teams:** Algebraic data types and functional folds can feel foreign to developers accustomed to Django or SQLAlchemy models.
 
 See [How to Build a Functional Decider (Emmett Style)](../howto/functional_decider.md) for a complete implementation.
