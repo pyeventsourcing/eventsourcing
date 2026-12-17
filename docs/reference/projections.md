@@ -7,7 +7,7 @@ Event-processing policies and event processors.
 ```{eval-rst}
 .. autoclass:: eventsourcing.projection.DownstreamPolicy
 
-.. autoclass:: eventsourcing.TrackingRecorderPolicy
+.. autoclass:: eventsourcing.projection.TrackingRecorderPolicy
 
 .. autoclass:: eventsourcing.projection.GenericDownstreamDcbPolicy
 

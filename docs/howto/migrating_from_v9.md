@@ -59,14 +59,14 @@ Core decorators, envelopes, metadata helpers, testing helpers, and common except
 
 | v9 | v10 |
 | --- | --- |
-| `eventsourcing.domain.event` (`@event` decorator)| `eventsourcing.event` |
+| `eventsourcing.domain.event` (`@event` decorator)| `eventsourcing.decorator.event` |
 | `eventsourcing.domain.datetime_now_with_tzinfo` | `eventsourcing.datetime_now_with_tzinfo` |
 | `eventsourcing.application.AggregateNotFoundError` | `eventsourcing.NotFoundError` |
 | `eventsourcing.persistence.IntegrityError` | `eventsourcing.IntegrityError` |
-| `eventsourcing.dcb.domain.Selector` | `eventsourcing.Selector` |
-| `eventsourcing.projection.Projection`| `eventsourcing.TrackingRecorderPolicy` |
+| `eventsourcing.dcb.domain.Selector` | `eventsourcing.domain.Selector` |
+| `eventsourcing.projection.Projection`| `eventsourcing.projection.TrackingRecorderPolicy` |
 | `eventsourcing.projection.ProjectionRunner` / `eventsourcing.projection.EventSourcedProjectionRunner` | `eventsourcing.EventProcessor` |
-| *(new in v10)* infrastructural metadata| `eventsourcing.set_metadata`, `eventsourcing.get_metadata` |
+| *(new in v10)* infrastructural metadata| `eventsourcing.metadata.set_metadata`, `eventsourcing.metadata.get_metadata` |
 | *(new in v10)* GWTs for DCB slices| `eventsourcing.given`, `eventsourcing.when` |
 | *(new in v10)* GWTs for decider pattern| `eventsourcing.DeciderSpecification` |
 
@@ -75,7 +75,7 @@ Core decorators, envelopes, metadata helpers, testing helpers, and common except
 
 | v9  | v10 |
 | --- | --- |
-| `eventsourcing.domain.DomainEvent` | {py:class}`eventsourcing.Tagged` and {py:class}`eventsourcing.Streamed` (persistence coordinates and infrastructural metadata) |
+| `eventsourcing.domain.DomainEvent` | {py:class}`eventsourcing.domain.Tagged` and {py:class}`eventsourcing.domain.Streamed` (persistence coordinates and infrastructural metadata) |
 | `eventsourcing.application.Application` | `eventsourcing.application.GenericAggregatesApplication` |
 | `eventsourcing.domain.Aggregate` | `eventsourcing.domain.GenericAggregate` |
 | `eventsourcing.dcb.application.DcbApplication` | `eventsourcing.application.GenericDcbApplication` |

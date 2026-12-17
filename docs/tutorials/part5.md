@@ -127,7 +127,7 @@ Trick leaderboard: [('roll over', 2), ('sit', 1)]
 ```
 
 ```{note}
-If you want to project directly into a custom SQL table, Redis, or another external store instead of a downstream `DcbApplication`, subclass `eventsourcing.TrackingRecorderPolicy` with an `AbstractTrackingRecorder`. The `policy.process(app)` and `processor.wait(...)` workflow is identical.
+If you want to project directly into a custom SQL table, Redis, or another external store instead of a downstream `DcbApplication`, subclass `eventsourcing.projection.TrackingRecorderPolicy` with an `AbstractTrackingRecorder`. The `policy.process(app)` and `processor.wait(...)` workflow is identical.
 ```
 ## Next steps
 

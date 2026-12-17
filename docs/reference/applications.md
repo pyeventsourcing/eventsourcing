@@ -19,7 +19,7 @@
 ## DCB applications
 
 ```{eval-rst}
-.. autoclass:: eventsourcing.BasicDcbApplication
+.. autoclass:: eventsourcing.application.BasicDcbApplication
 
 .. autoclass:: eventsourcing.application.GenericDcbApplication
 

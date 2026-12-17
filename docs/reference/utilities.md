@@ -15,9 +15,9 @@
 ## Metadata
 
 ```{eval-rst}
-.. autofunction:: eventsourcing.get_metadata
+.. autofunction:: eventsourcing.metadata.get_metadata
 
-.. autofunction:: eventsourcing.set_metadata
+.. autofunction:: eventsourcing.metadata.set_metadata
 
 .. autofunction:: eventsourcing.metadata.clear_metadata
 ```
@@ -31,9 +31,9 @@
 ## Topics
 
 ```{eval-rst}
-.. autofunction:: eventsourcing.get_topic
+.. autofunction:: eventsourcing.utils.get_topic
 
-.. autofunction:: eventsourcing.register_topic
+.. autofunction:: eventsourcing.utils.register_topic
 
 .. autofunction:: eventsourcing.utils.construct_topic
 
