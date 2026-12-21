@@ -475,7 +475,7 @@ class Section:
     The :data:`items` attribute contains a list of
     :class:`~eventsourcing.persistence.streams.Notification` objects.
     The :data:`id` attribute is the section ID, two integers
-    separated by a comma that described the first and last
+    separated by a comma that describe the first and last
     notification ID that are included in the section.
     The :data:`next_id` attribute describes the section ID
     of the next section, and will be set if the section contains
@@ -484,7 +484,7 @@ class Section:
     Constructor arguments:
 
     :param Optional[str] id: section ID of this section e.g. "1,10"
-    :param list[Notification] items: a list of event notifications
+    :param Sequence[Notification] items: a sequence of event notifications
     :param Optional[str] next_id: section ID of the following section
     """
 
@@ -531,7 +531,7 @@ class LocalNotificationLog(NotificationLog):
         recorder: AbstractApplicationRecorder,
         section_size: int = DEFAULT_SECTION_SIZE,
     ):
-        """Initialises a local notification object with given
+        """Initialises a local notification log object with given
         :class:`~eventsourcing.persistence.streams.AbstractApplicationRecorder`
         and an optional section size.
 
@@ -554,7 +554,7 @@ class LocalNotificationLog(NotificationLog):
         the returned section, and may vary from the
         requested section ID if there are fewer notifications
         in the recorder than were requested, or if there
-        are gaps in the sequence of recorded event notification.
+        are gaps in the sequence of recorded event notifications.
         """
         # Interpret the section ID.
         parts = section_id.split(",")
@@ -799,11 +799,10 @@ class AggregatesApplicationSubscription[TDecision](
     def __next__(
         self,
     ) -> tuple[Streamed[TDecision], TrackingInfo]:
-        """Returns the next stored event from subscription to the application's
-        recorder. Constructs a tracking object that identifies the position of
-        the event in the application sequence. Constructs a domain event object
-        from the stored event object using the application's mapper. Returns a
-        tuple of the domain event object and the tracking object.
+        """
+        Returns a tuple of the next deserialised event from a subscription to the
+        application's recorder and a tracking object that identifies the position of
+        the event in the application sequence.
         """
         notification = next(self.subscription)
         tracking = TrackingInfo(self.context_name, notification.id)
@@ -1143,11 +1142,10 @@ class DcbApplicationSubscription[TDecision](
     def __next__(
         self,
     ) -> tuple[Tagged[TDecision], TrackingInfo]:
-        """Returns the next stored event from subscription to the application's
-        recorder. Constructs a tracking object that identifies the position of
-        the event in the application sequence. Constructs a domain event object
-        from the stored event object using the application's mapper. Returns a
-        tuple of the domain event object and the tracking object.
+        """
+        Returns a tuple of the next deserialised event from a subscription to the
+        application's recorder and a tracking object that identifies the position of
+        the event in the application sequence.
         """
         sequenced = next(self.subscription)
         tracking = TrackingInfo(self.context_name, sequenced.position)
@@ -1392,8 +1390,8 @@ class DcbRepository[TDecision](WorksWithDecisions[TDecision]):
         tracking: TrackingInfo | None = None,
     ) -> int:
         """
-        Collects pending `~eventsourcing.domain.Tagged` events from ``p`` and appends
-        them to the event store conditional on
+        Collects pending `~eventsourcing.domain.Tagged` events from ``perspective``
+        and appends them to the event store conditional on
         `~eventsourcing.domain.GenericPerspective.consistency_boundary` and
         `~eventsourcing.domain.GenericPerspective.last_known_position` (along with
         optional ``tracking`` info), returning the new sequence position.
@@ -1495,21 +1493,22 @@ class DcbRepository[TDecision](WorksWithDecisions[TDecision]):
         )
         return group
 
-    def advance[TState: GenericPerspective[Any]](self, p: TState) -> TState:
+    def advance[TState: GenericPerspective[Any]](self, perspective: TState) -> TState:
         """
-        Reads any events matching ``p.consistency_boundary()`` recorded after
-        ``p.last_known_position``, mutates ``p``, updates ``p.last_known_position``
-        to the read head, and returns ``p``.
+        Reads any events matching ``perspective.consistency_boundary()`` recorded after
+        ``perspective.last_known_position``, mutates ``perspective``, updates
+        ``perspective.last_known_position`` to the read head, and returns
+        ``perspective``.
         """
         read_response = self.event_store.read(
-            cb=p.consistency_boundary(),
-            after=p.last_known_position,
+            cb=perspective.consistency_boundary(),
+            after=perspective.last_known_position,
         )
         for event in read_response:
             assert isinstance(event, MutatorProtocol)
-            event.mutate(p)
-        p.last_known_position = read_response.head
-        return p
+            event.mutate(perspective)
+        perspective.last_known_position = read_response.head
+        return perspective
 
     def project[TState, TEvent](
         self,

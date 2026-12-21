@@ -25,10 +25,6 @@ class TopicError(EventSourcingError):
     """Raised when topic doesn't resolve."""
 
 
-class TranscodingNotRegisteredError(EventSourcingError, TypeError):
-    """Raised when a transcoding isn't registered with LegacyJSONTranscoder."""
-
-
 class MapperDeserialisationError(EventSourcingError, ValueError):
     """Raised when deserialization fails in a mapper."""
 
@@ -50,7 +46,7 @@ class ProgrammingError(EventSourcingError):
 
 
 class PersistenceError(EventSourcingError):
-    """The base class of the other exceptions in this module.
+    """The base class of exceptions having to do with database errors.
 
     Exception class names follow https://www.python.org/dev/peps/pep-0249/#exceptions
     """

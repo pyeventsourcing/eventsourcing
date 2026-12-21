@@ -295,10 +295,9 @@ class GenericDownstreamDcbPolicy[
         self, envelope: TUpstreamEnvelope, tracking: TrackingInfo
     ) -> None:
         """
-        Calls :func:`~eventsourcing.projection.GenericDownstreamDcbPolicy.policy`
-        method with the given domain event, and saves the returned
-        :class:`eventsourcing.domain.GenericPerspective` along with
-        :class:`~eventsourcing.persistence.common.TrackingInfo` information.
+        Calls :meth:`~eventsourcing.projection.GenericDownstreamDcbPolicy.policy`
+        method with the given ``envelope``, and saves the returned
+        :class:`~eventsourcing.domain.GenericPerspective` along with ``tracking``.
         """
         perspective = self.policy(envelope)
         # TODO: Performance: checkpoint only at intervals when perspective is None.
@@ -424,17 +423,17 @@ class GenericDownstreamAggregatesPolicy[
         self, envelope: TUpstreamEnvelope, tracking: TrackingInfo
     ) -> None:
         """
-        Calls :func:`~eventsourcing.projection.GenericDownstreamAggregatesPolicy.policy`
-        method with the given event envelope and a new
+        Calls :meth:`~eventsourcing.projection.GenericDownstreamAggregatesPolicy.policy`
+        method with the given ``envelope`` and a new
         :class:`~eventsourcing.application.ProcessingEvent`
-        constructed with the given tracking object.
+        constructed with the given ``tracking`` object.
 
         The policy method should collect any new aggregate events on the
-        process event object.
+        ``processing_event`` object.
 
-        After the policy method returns, the processing event object
+        After the policy method returns, the ``processing_event`` object
         will be recorded by calling
-        :py:func:`~eventsourcing.application.GenericAggregatesApplication.save`.
+        :meth:`~eventsourcing.application.GenericAggregatesApplication.save`.
         """
         processing_event = ProcessingEvent[TDownstreamDecision](tracking=tracking)
         self.policy(envelope, processing_event)
@@ -447,16 +446,12 @@ class GenericDownstreamAggregatesPolicy[
         envelope: TUpstreamEnvelope,
         processing_event: ProcessingEvent[TDownstreamDecision],
     ) -> None:
-        """Abstract domain event processing policy method. Must be implemented by event
-        processing applications. When processing the given domain event, event
-        processing applications must use the
-        :meth:`~eventsourcing.application.ProcessingEvent.save` method of the given
-        `~eventsourcing.application.ProcessingEvent` object (not the application's
-        :meth:`~eventsourcing.application.GenericAggregatesApplication.save`
-        method) so that the new domain events will be recorded atomically
-        and uniquely with tracking information about the position of the processed
-        event in its application sequence, so that the upstream event will be
-        processed only once.
+        """Abstract event processing policy method. When processing the given
+        event, use the :meth:`~eventsourcing.application.ProcessingEvent.save`
+        method of the given `~eventsourcing.application.ProcessingEvent` object (not
+        :meth:`~eventsourcing.application.GenericAggregatesApplication.save` of the
+        application object) so that the events will be recorded atomically and uniquely
+        with upstream tracking information.
         """
 
     def close(self) -> None:
@@ -623,9 +618,11 @@ class EventProcessor[
             has_been_stopped.set()
 
     def run_forever(self, *, timeout: float | None = None) -> None:
-        """Blocks until timeout and then raises `TimeoutError`, or
-        until the processor errors when that error is raised, or
-        if stopped raises `~eventsourcing.errors.CancelledByUserError`.
+        """
+        Blocks until ``timeout`` and then raises `TimeoutError`,
+        or until the processor errors then raises that error,
+        or until the processor is stopped
+        then raises `~eventsourcing.errors.CancelledByUserError`.
         """
         if not self._has_been_stopped.wait(timeout=timeout):
             self.stop()
@@ -636,9 +633,13 @@ class EventProcessor[
         raise CancelledByUserError(msg)
 
     def wait_for(self, position: int | None, *, timeout: float = 1.0) -> None:
-        """Blocks until tracking info greater than or equal to the given
-        position has been recorded, then returns `None`. If ``timeout`` is not `None`,
-        this method will raise a `TimeoutError` when blocked for that duration.
+        """
+        Blocks until tracking info greater than or equal to the given ``position`` has
+        been recorded then returns `None`,
+        or until ``timeout`` and then raises `TimeoutError`,
+        or until the processor errors then raises that error,
+        or until the processor is stopped
+        then raises `~eventsourcing.errors.CancelledByUserError`.
         """
         if self._tracking_recorder is None:  # pragma: no cover
             msg = "Event processor doesn't have a tracking recorder to wait on"

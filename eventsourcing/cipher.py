@@ -45,9 +45,9 @@ class AESCipher(AbstractCipher):
         return os.urandom(num_bytes)
 
     def __init__(self, environment: Environment):
-        """Initialises AES cipher with ``cipher_key``.
-
-        :param str cipher_key: 16, 24, or 32 bytes encoded as base64
+        """
+        Initialises AES cipher with ``environment``, reading
+        `CIPHER_KEY` a 16, 24, or 32 bytes encoded as base64
         """
         cipher_key = environment.get(self.CIPHER_KEY)
         if not cipher_key:

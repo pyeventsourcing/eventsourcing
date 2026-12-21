@@ -85,7 +85,7 @@ In a typical production deployment, stateless web processes handle HTTP requests
 Because command methods such as [`app.do(cmd)`](eventsourcing.application.GenericDcbApplication.do), [`app.save(...)`](eventsourcing.application.DcbRepository.save), and [`app.save(...)`](eventsourcing.application.GenericAggregatesApplication.save) return the sequence `position` of the newly recorded events, you can achieve **read-your-own-writes consistency** without coupling your web servers to an [`EventProcessor`](eventsourcing.projection.EventProcessor) instance:
 
 1. Return the recorded `position` from the command handler (for example, as a query parameter on a `303 See Other` redirect, in a session cookie, or as an API causal-consistency token).
-2. In the view handler, call [`wait(context_name, position, timeout=...)`](eventsourcing.persistence.common.AbstractTrackingRecorder.wait) directly on the downstream's tracking recorder before querying.
+2. In the view handler, call [`wait_for_tracked_position(context_name, position, timeout=...)`](eventsourcing.persistence.common.AbstractTrackingRecorder.wait_for_tracked_position) directly on the downstream's tracking recorder before querying.
 
 ```python
 # 1. Command handler (Web Worker A): executes command and redirects with position.
@@ -108,7 +108,7 @@ except TimeoutError:
 rows = read_model.get_leaderboard()
 ```
 
-Two details make [`recorder.wait()`](eventsourcing.persistence.common.AbstractTrackingRecorder.wait) convenient in request handlers:
+Two details make [`recorder.wait_for_tracked_position()`](eventsourcing.persistence.common.AbstractTrackingRecorder.wait_for_tracked_position) convenient in request handlers:
 
 * **`None`-safe positions:** Passing `position=None` (for example, when no `?after=` parameter was supplied, or when an idempotent command recorded no events) returns immediately without querying the database.
 * **Works for all downstream policy types:** For a [`ReadModelPolicy`](eventsourcing.projection.ReadModelPolicy), the read model itself is a tracking recorder. Event-sourced downstream applications ([`DownstreamDcbPolicy`](eventsourcing.pydantic.DownstreamDcbPolicy) or [`DownstreamAggregatesPolicy`](eventsourcing.pydantic.DownstreamAggregatesPolicy)) have a tracking recorder, so call `downstream_app.recorder.wait(...)`.

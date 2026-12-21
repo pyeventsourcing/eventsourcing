@@ -32,13 +32,13 @@ if TYPE_CHECKING:
 
 
 class AbstractAggregateRecorder(Recorder, ABC):
-    """Abstract base class for inserting and selecting stored events."""
+    """Abstract base class for inserting and selecting serialised events."""
 
     @abstractmethod
     def insert_events(
         self, stored_events: Sequence[StreamEvent], **kwargs: Any
     ) -> int | None:
-        """Writes stored events into database."""
+        """Writes events into database."""
 
     @abstractmethod
     def select_events(
@@ -50,7 +50,7 @@ class AbstractAggregateRecorder(Recorder, ABC):
         desc: bool = False,
         limit: int | None = None,
     ) -> Sequence[StreamEvent]:
-        """Reads stored events from database."""
+        """Reads events from database."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -109,7 +109,7 @@ class AbstractApplicationRecorder(AbstractAggregateRecorder):
     @abstractmethod
     def head(self) -> int | None:
         """Returns the largest notification ID in an application sequence,
-        or None if no stored events have been recorded.
+        or None if no events have been recorded.
         """
 
     @abstractmethod

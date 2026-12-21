@@ -293,7 +293,7 @@ class CommandMethodDecorator:
 
 
 class UnboundCommandMethodDecorator[TDecision]:
-    """Wraps a CommandMethodDecorator instance when accessed on an aggregate class."""
+    """Wraps a CommandMethodDecorator instance when accessed on an class."""
 
     def __init__(self, event_decorator: CommandMethodDecorator):
         """:param CommandMethodDecorator event_decorator:"""
@@ -337,7 +337,7 @@ class BoundCommandMethodDecorator[TDecision]:
         obj: SupportsEventDecorator[TDecision],
     ):
         """:param CommandMethodDecorator event_decorator:
-        :param Aggregate aggregate:
+        :param SupportsEventDecorator[TDecision] `obj`:
         """
         self.event_decorator = event_decorator
         self.__module__ = event_decorator.decorated_func.__module__

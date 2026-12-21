@@ -206,7 +206,7 @@ class AbstractCipher(ABC):
 
     @abstractmethod
     def __init__(self, environment: Environment):
-        """Initialises cipher with given environment."""
+        """Initialises cipher with given ``environment``."""
 
     @abstractmethod
     def encrypt(self, plaintext: bytes) -> bytes:
@@ -471,16 +471,20 @@ class AbstractConnectionPool[TConnection: AbstractConnection[Any]](ABC):
 
         The 'max_age' argument specifies the time in seconds until a
         connection will automatically be closed. Connections are only closed
-        in this way after are not in use. Connections that are in use will
-        not be closed automatically. The default value in None, meaning
+        in this way after they are not in use. Connections that are in use will
+        not be closed automatically. The default value is None, meaning
         connections will not be automatically closed in this way.
 
-        The 'mutually_exclusive_read_write' argument specifies whether
-        requests for connections for writing whilst connections for reading
-        are in use. It also specifies whether requests for connections for reading
-        will be kept waiting whilst a connection for writing is in use. The default
-        value is false, meaning reading and writing will not be mutually exclusive
-        in this way.
+        The 'pre_ping' argument specifies whether connections obtained
+        from the pool are working, for example by executing "SELECT 1" on
+        SQL databases.
+
+        The 'mutually_exclusive_read_write' argument specifies whether requests
+        for connections for writing will be kept waiting  whilst connections for
+        reading are in use. It also specifies whether requests for connections for
+        reading will be kept waiting whilst a connection for writing is in use. The
+        default value is False, meaning reading and writing will not be mutually
+        exclusive in this way.
         """
         self.pool_size = pool_size
         self.max_overflow = max_overflow
@@ -839,7 +843,8 @@ class AbstractTrackingRecorder(Recorder, ABC):
         event is set. Returns immediately if ``position`` is ``None`` or has
         already been tracked.
 
-        Raises `TimeoutError` if ``timeout`` is reached first.
+        This method will raise a `TimeoutError` when blocked for the duration
+        of `timeout` which is 1.0s by default.
 
         Raises `~eventsourcing.errors.CancelledByUserError` if ``interrupt``
         is set before ``position`` is tracked.

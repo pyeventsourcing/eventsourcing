@@ -76,7 +76,7 @@ class DcbAppendCondition:
 class DcbEvent:
     """
     Serialised `Decision <eventsourcing.domain.AbstractDecision>`
-    appended or read from a `AbstractDcbRecorder`.
+    appended or read from an `AbstractDcbRecorder`.
     """
 
     type: str
@@ -152,7 +152,7 @@ class AbstractDcbRecorder(AbstractTrackingRecorder, ABC):
         condition: DcbAppendCondition | None = None,
         tracking: TrackingInfo | None = None,
     ) -> int:
-        """Atomically append ``events`` and optional ``tracking`` notification.
+        """Atomically append ``events`` and ``tracking``.
 
         Returns the sequence position of the last appended event, or ``0`` if
         ``events`` is empty. Raises :class:`~eventsourcing.errors.IntegrityError`
