@@ -13,7 +13,7 @@ By the end of Part 6, you will have:
 Add the `postgres` and `umadb` extras to your project:
 
 ```bash
-uv add "eventsourcing[pydantic,postgres,umadb]~=10.0.0b3"
+uv add "eventsourcing[pydantic,postgres,umadb]~=10.0.0b4"
 ```
 
 ## 2. Make the integration test persistence-friendly

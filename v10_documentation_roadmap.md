@@ -118,6 +118,6 @@ Small alignment fixes between existing docs, exports, and docstrings spotted dur
 - [ ] **Resolve `@event(..., topic=...)` note in `eventsourcing/decorator.py`:**
   - Either wire up `topic` registration in `decorator.py` and remove `(*not yet implemented in v10*)` from the docstring, or remove the `topic` parameter before `10.0.0` so the public signature doesn't advertise an unimplemented option.
 - [ ] **Update version specifiers at release time:**
-  - In `part1.md` and `part6.md`, update `~=10.0.0b3` to `~=10.0` (or `>=10.0,<11.0`) when cutting `10.0.0`.
+  - In `part1.md` and `part6.md`, update `~=10.0.0b4` to `~=10.0` (or `>=10.0,<11.0`) when cutting `10.0.0`.
 - [ ] **Run Sphinx link and reference verification:**
   - Build docs with `-W --keep-going -n` (nitpicky mode) to catch any broken `{py:class}` / Markdown cross-references before tagging `10.0.0`.

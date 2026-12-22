@@ -25,9 +25,9 @@ experience. Please [read the latest v10 docs](https://eventsourcing.readthedocs.
 
 Add the Python `eventsourcing` package to your project. Run `uv init` to start a new project.
 
-    uv add "eventsourcing[pydantic,postgres,umadb]~=10.0.0b3"
+    uv add "eventsourcing[pydantic,postgres,umadb]~=10.0.0b4"
 
-Alternatively, install directly into a Python virtual environment from the [Python Package Index](https://pypi.org/project/eventsourcing/10.0.0b3/).
+Alternatively, install directly into a Python virtual environment from the [Python Package Index](https://pypi.org/project/eventsourcing/10.0.0b4/).
 We recommend installing version 10 with the optional extras `pydantic`, `postgres`, `umadb`.
 
 * `pydantic` - modeling events with [Pydantic](https://pydantic.dev/docs/validation/latest/get-started).
