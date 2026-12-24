@@ -37,6 +37,7 @@ class TestListNotifySubscriptionSubscription(TestCase):
                 stream_position=1,
                 topic="",
                 state=b"",
+                event_id=uuid4(),
             ),
             Notification(
                 id=2,
@@ -44,6 +45,7 @@ class TestListNotifySubscriptionSubscription(TestCase):
                 stream_position=1,
                 topic="",
                 state=b"",
+                event_id=uuid4(),
             ),
             Notification(
                 id=3,
@@ -51,6 +53,7 @@ class TestListNotifySubscriptionSubscription(TestCase):
                 stream_position=1,
                 topic="",
                 state=b"",
+                event_id=uuid4(),
             ),
         ]
         subscription._notifications_index = 0
@@ -72,6 +75,7 @@ class TestListNotifySubscriptionSubscription(TestCase):
                 stream_position=1,
                 topic="",
                 state=b"",
+                event_id=uuid4(),
             ),
             Notification(
                 id=5,
@@ -79,6 +83,7 @@ class TestListNotifySubscriptionSubscription(TestCase):
                 stream_position=1,
                 topic="",
                 state=b"",
+                event_id=uuid4(),
             ),
             Notification(
                 id=6,
@@ -86,6 +91,7 @@ class TestListNotifySubscriptionSubscription(TestCase):
                 stream_position=1,
                 topic="",
                 state=b"",
+                event_id=uuid4(),
             ),
         ]
         subscription._notifications_index = 0

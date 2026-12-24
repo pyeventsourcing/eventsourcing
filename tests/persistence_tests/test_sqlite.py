@@ -285,6 +285,7 @@ class TestSQLiteApplicationRecorderErrors(TestCase):
             stream_position=1,
             topic="topic1",
             state=b"",
+            event_id=uuid4(),
         )
         with self.assertRaises(OperationalError):
             # Haven't created table.
@@ -426,6 +427,7 @@ class TestSQLiteProcessRecorderErrors(TestCase):
             stream_position=1,
             topic="topic1",
             state=b"",
+            event_id=uuid4(),
         )
         with self.assertRaises(OperationalError):
             recorder.insert_events([stored_event1])

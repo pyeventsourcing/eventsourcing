@@ -60,12 +60,14 @@ class TestPOPOApplicationRecorder(ApplicationRecorderTestCase[POPOApplicationRec
             stream_position=self.INITIAL_VERSION,
             topic="topic1",
             state=b"state1",
+            event_id=uuid4(),
         )
         stored_event2 = StreamEvent(
             stream_id=str(uuid4()),
             stream_position=self.INITIAL_VERSION,
             topic="topic2",
             state=b"state2",
+            event_id=uuid4(),
         )
         recorder.insert_events([stored_event1, stored_event2])
 
@@ -112,6 +114,7 @@ class TestPOPOApplicationRecorder(ApplicationRecorderTestCase[POPOApplicationRec
                         stream_position=self.INITIAL_VERSION,
                         topic="topic1",
                         state=b"state1",
+                        event_id=uuid4(),
                     )
                     events.append(stored_event)
                 recorder.insert_events(events)

@@ -7,7 +7,7 @@ from threading import Event, Thread
 from typing import TYPE_CHECKING, Any, Self, get_origin, override
 
 from eventsourcing.common import WorksWithDecisions
-from eventsourcing.domain import NIL_UUID, Streamed
+from eventsourcing.domain import Streamed
 from eventsourcing.errors import (
     CancelledByUserError,
     MapperDeserialisationError,
@@ -69,7 +69,7 @@ class StreamEvent:
     """Topic of a `Decision <eventsourcing.domain.AbstractDecision>` object class."""
     state: bytes
     """Serialised state of a `Decision <eventsourcing.domain.AbstractDecision>`."""
-    event_id: UUID = NIL_UUID
+    event_id: UUID
     """Optional event ID."""
     metadata: dict[str, str] = field(default_factory=dict)
     """Serialised metadata."""

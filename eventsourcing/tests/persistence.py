@@ -184,6 +184,7 @@ class AggregateRecorderTestCase(RecorderTestCase, ABC):
             stream_position=0,
             topic="topic4",
             state=b"state4",
+            event_id=uuid4(),
         )
         recorder.insert_events([event4])
         self.assert_events_eq(recorder.select_events(stream_id2), [event4])
@@ -200,6 +201,7 @@ class AggregateRecorderTestCase(RecorderTestCase, ABC):
                 stream_position=self.INITIAL_VERSION,
                 topic="topic1",
                 state=b"state1",
+                event_id=uuid4(),
             )
             recorder.insert_events([event])
 
@@ -439,6 +441,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
                 stream_position=self.INITIAL_VERSION,
                 topic="topic1",
                 state=b"state1",
+                event_id=uuid4(),
             )
             recorder.insert_events([event])
 
@@ -491,6 +494,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
                     stream_position=i,
                     topic="topic",
                     state=b"state",
+                    event_id=uuid4(),
                 )
                 for i in range(num_events_per_write)
             ]
@@ -580,6 +584,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
                     stream_position=i,
                     topic="topic",
                     state=b"state",
+                    event_id=uuid4(),
                 )
                 for i in range(num_events_per_job)
             ]
@@ -632,12 +637,14 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
             stream_position=self.INITIAL_VERSION,
             topic="topic1",
             state=b"state1",
+            event_id=uuid4(),
         )
         event2 = StreamEvent(
             stream_id=stream_id1,
             stream_position=self.INITIAL_VERSION + 1,
             topic="topic2",
             state=b"state2",
+            event_id=uuid4(),
         )
 
         notification_ids = recorder.insert_events([event1, event2])
@@ -686,6 +693,7 @@ class ApplicationRecorderTestCase[TApplicationRecorder: AbstractApplicationRecor
                 stream_position=self.INITIAL_VERSION,
                 topic="topic3",
                 state=b"state3",
+                event_id=uuid4(),
             )
             notification_ids = recorder.insert_events([event3])
             if self.EXPECT_CONTIGUOUS_NOTIFICATION_IDS:
@@ -863,24 +871,28 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
             stream_position=1,
             topic="topic1",
             state=b"state1",
+            event_id=uuid4(),
         )
         event2 = StreamEvent(
             stream_id=stream_id1,
             stream_position=2,
             topic="topic2",
             state=b"state2",
+            event_id=uuid4(),
         )
         event3 = StreamEvent(
             stream_id=stream_id2,
             stream_position=1,
             topic="topic3",
             state=b"state3",
+            event_id=uuid4(),
         )
         event4 = StreamEvent(
             stream_id=stream_id2,
             stream_position=2,
             topic="topic4",
             state=b"state4",
+            event_id=uuid4(),
         )
         tracking1 = TrackingInfo(
             context_name="upstream_app",
@@ -1042,6 +1054,7 @@ class ProcessRecorderTestCase(RecorderTestCase, ABC):
                 stream_position=0,
                 topic="topic1",
                 state=b"state1",
+                event_id=uuid4(),
             )
             tracking1 = TrackingInfo(
                 context_name="upstream_app",
@@ -1134,6 +1147,7 @@ class NonInterleavingNotificationIDsBaseCase(RecorderTestCase, ABC):
                 stream_position=i,
                 topic="non-interleaving-test-event",
                 state=b"{}",
+                event_id=uuid4(),
             )
             for i in range(self.insert_num)
         ]

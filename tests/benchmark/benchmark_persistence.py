@@ -73,6 +73,7 @@ def test_stored_event(num_events: int, benchmark: BenchmarkFixture) -> None:
                 stream_position=i + 1,
                 topic="topic1",
                 state=b"state1",
+                event_id=uuid4(),
             )
             for i in range(num_events)
         ]
@@ -107,6 +108,7 @@ def test_recorder_insert_events_1(
                 stream_position=i + 1,
                 topic="topic1",
                 state=b"state1",
+                event_id=uuid4(),
             )
             for i in range(num_events)
         ]
@@ -143,6 +145,7 @@ def test_recorder_insert_events_2(
                 stream_position=i + 1,
                 topic="topic1",
                 state=b"state1",
+                event_id=uuid4(),
             )
             for i in range(num_events)
         ]
@@ -179,6 +182,7 @@ def test_recorder_insert_events_100(
                 stream_position=i + 1,
                 topic="topic1",
                 state=b"state1",
+                event_id=uuid4(),
             )
             for i in range(num_events)
         ]
@@ -215,6 +219,7 @@ def test_recorder_select_events(
             stream_position=i + 1,
             topic="topic1",
             state=b"state1",
+            event_id=uuid4(),
         )
         for i in range(num_events)
     ]

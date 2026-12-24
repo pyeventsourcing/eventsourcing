@@ -472,6 +472,7 @@ class TestPostgresAggregateRecorder(SetupPostgresDatastore, AggregateRecorderTes
             stream_position=0,
             topic="topic1",
             state=b"state1",
+            event_id=uuid4(),
         )
         recorder.insert_events([stored_event1])
 
@@ -576,6 +577,7 @@ class TestPostgresAggregateRecorderErrors(SetupPostgresDatastore, TestCase):
             stream_position=0,
             topic="topic1",
             state=b"state1",
+            event_id=uuid4(),
         )
         with self.assertRaises(ProgrammingError) as cm:
             recorder.insert_events([stored_event1])
@@ -616,6 +618,7 @@ class TestPostgresAggregateRecorderErrors(SetupPostgresDatastore, TestCase):
             stream_position=0,
             topic="topic1",
             state=b"state1",
+            event_id=uuid4(),
         )
         with self.assertRaises(ProgrammingError):
             recorder.insert_events([stored_event1])
@@ -737,6 +740,7 @@ class TestPostgresApplicationRecorder(
                         stream_position=self.INITIAL_VERSION,
                         topic="topic1",
                         state=b"state1",
+                        event_id=uuid4(),
                     )
                     events.append(stored_event)
                 recorder.insert_events(events)
@@ -816,6 +820,7 @@ class TestPostgresApplicationRecorder(
                         stream_position=self.INITIAL_VERSION,
                         topic="topic1",
                         state=b"state1",
+                        event_id=uuid4(),
                     )
                     events.append(stored_event)
                 recorder.insert_events(events)
@@ -911,6 +916,7 @@ class TestPostgresApplicationRecorder(
             stream_position=0,
             topic="topic1",
             state=b"state1",
+            event_id=uuid4(),
         )
         recorder.insert_events([stored_event1])
 
@@ -946,6 +952,7 @@ class TestPostgresApplicationRecorder(
             stream_position=0,
             topic="topic1",
             state=b"state1",
+            event_id=uuid4(),
         )
         recorder.insert_events([stored_event1])
 
@@ -971,12 +978,14 @@ class TestPostgresApplicationRecorder(
             stream_position=1,
             topic="topic1",
             state=b"state1",
+            event_id=uuid4(),
         )
         stored_event2 = StreamEvent(
             stream_id=str(uuid4()),
             stream_position=1,
             topic="topic1",
             state=b"state1",
+            event_id=uuid4(),
         )
 
         table_lock_acquired = Event()
@@ -1279,6 +1288,7 @@ class TestPostgresProcessRecorder(SetupPostgresDatastore, ProcessRecorderTestCas
             stream_position=0,
             topic="topic1",
             state=b"state1",
+            event_id=uuid4(),
         )
         recorder.insert_events([stored_event1], tracking=TrackingInfo("upstream", 1))
 

@@ -178,18 +178,22 @@ class TestAggregatesToReadModelWithPostgres(
         # Resume....
         # Construct separate instances of "write model" and "read model".
         with (
-            AggregatesApplication(env=self.env) as write_model,
+            AggregatesApplication(env=self.env, context_name="upstream") as write_model,
             StreamsInfrastructureFactory[StudentAnalyticsReadModel].construct(
                 environment=Environment(
-                    name=StudentAnalyticsReadModelPolicy.default_context_name,
+                    name="downstream",
                     env=self.env,
                 )
             ) as read_model_factory,
             StudentAnalyticsReadModelPolicy.construct(
                 read_model_class=self.read_model_class,
                 env=self.env,
+                context_name="downstream",
             ) as policy,
-            policy.process(AggregatesApplication(env=self.env), self.processor_name),
+            policy.process(
+                AggregatesApplication(env=self.env, context_name="upstream"),
+                self.processor_name,
+            ),
         ):
 
             # Construct separate instance of "read model".
@@ -233,15 +237,18 @@ class TestAggregatesToReadModelWithPostgres(
         with StudentAnalyticsReadModelPolicy.construct(
             read_model_class=self.read_model_class,
             env=self.env,
-        ).process(AggregatesApplication(env=self.env)) as processor:
+            context_name="upstream",
+        ).process(
+            AggregatesApplication(env=self.env, context_name="upstream")
+        ) as processor:
 
             # Construct separate instance of "write model".
-            write_model = AggregatesApplication(env=self.env)
+            write_model = AggregatesApplication(env=self.env, context_name="upstream")
 
             # Construct separate instance of "read model".
             factory = StreamsInfrastructureFactory[AbstractTrackingRecorder].construct(
                 environment=Environment(
-                    name=StudentAnalyticsReadModelPolicy.default_context_name,
+                    name="downstream",
                     env=self.env,
                 )
             )

@@ -251,10 +251,11 @@ class TestAggregatesToReadModel(ProcessorTestCase):
     def test_event_counters_projection_default_processor_name(self) -> None:
         # With default processor name.
         with (
-            AggregatesApplication(env=self.env) as upstream,
+            AggregatesApplication(env=self.env, context_name="upstream") as upstream,
             StudentAnalyticsReadModelPolicy.construct(
                 self.read_model_class,
                 self.env,
+                context_name="downstream",
             ) as policy,
             policy.process(upstream) as processor,
         ):
@@ -272,10 +273,11 @@ class TestAggregatesToReadModel(ProcessorTestCase):
     def test_event_counters_projection_no_error(self) -> None:
         # With unique processor name.
         with (
-            AggregatesApplication(env=self.env) as upstream,
+            AggregatesApplication(env=self.env, context_name="upstream") as upstream,
             StudentAnalyticsReadModelPolicy.construct(
                 self.read_model_class,
                 self.env,
+                context_name="downstream",
             ) as policy,
             policy.process(upstream, self.processor_name) as processor,
         ):
@@ -313,12 +315,13 @@ class TestAggregatesToReadModel(ProcessorTestCase):
         # When run_forever times out and raises TimeoutError,
         # then context manager exits quietly.
         with (
-            AggregatesApplication(env=self.env) as upstream,
+            AggregatesApplication(env=self.env, context_name="upstream") as upstream,
             StudentAnalyticsReadModelPolicy.construct(
                 self.read_model_class,
                 self.env,
+                context_name="downstream",
             ) as policy,
-            policy.process(upstream) as processor,
+            policy.process(upstream, self.processor_name) as processor,
             self.assertRaises(TimeoutError),
         ):
             self.assertFalse(processor.has_been_stopped)
@@ -330,12 +333,13 @@ class TestAggregatesToReadModel(ProcessorTestCase):
         # When run_forever times out and raises TimeoutError,
         # then context manager exits quietly.
         with (
-            AggregatesApplication(env=self.env) as upstream,
+            AggregatesApplication(env=self.env, context_name="upstream") as upstream,
             StudentAnalyticsReadModelPolicy.construct(
                 self.read_model_class,
                 self.env,
+                context_name="downstream",
             ) as policy,
-            policy.process(upstream) as processor,
+            policy.process(upstream, self.processor_name) as processor,
             self.assertRaises(TimeoutError),
         ):
             self.assertFalse(processor.has_been_stopped)
@@ -347,10 +351,11 @@ class TestAggregatesToReadModel(ProcessorTestCase):
 
     def test_waiting_after_processing_error_raises_processing_error(self) -> None:
         with (
-            AggregatesApplication(env=self.env) as upstream,
+            AggregatesApplication(env=self.env, context_name="upstream") as upstream,
             StudentAnalyticsReadModelPolicy.construct(
                 self.read_model_class,
                 self.env,
+                context_name="downstream",
             ) as policy,
             policy.process(upstream, self.processor_name) as processor,
         ):
@@ -380,10 +385,11 @@ class TestAggregatesToReadModel(ProcessorTestCase):
 
         # Context manager does not swallow unhandled processing error
         with (
-            AggregatesApplication(env=self.env) as upstream,
+            AggregatesApplication(env=self.env, context_name="upstream") as upstream,
             StudentAnalyticsReadModelPolicy.construct(
                 self.read_model_class,
                 self.env,
+                context_name="downstream",
             ) as policy,
             self.assertRaises(SpannerThrownError),
             policy.process(upstream, self.processor_name) as processor,
@@ -409,10 +415,11 @@ class TestAggregatesToReadModel(ProcessorTestCase):
         #   use the waiting methods that will raise, so we could
         #   sleep, but will wait for the internal stopped event...
         with (
-            AggregatesApplication(env=self.env) as upstream,
+            AggregatesApplication(env=self.env, context_name="upstream") as upstream,
             StudentAnalyticsReadModelPolicy.construct(
                 self.read_model_class,
                 self.env,
+                context_name="downstream",
             ) as policy,
             self.assertRaises(SpannerThrownError),
             policy.process(upstream, self.processor_name) as processor,
@@ -437,10 +444,11 @@ class TestAggregatesToReadModel(ProcessorTestCase):
     def test_waiting_when_stopped_raises_cancelled_by_user_error(self) -> None:
         # Context manager exits quietly when cancelled error has been handled.
         with (
-            AggregatesApplication(env=self.env) as upstream,
+            AggregatesApplication(env=self.env, context_name="upstream") as upstream,
             StudentAnalyticsReadModelPolicy.construct(
                 self.read_model_class,
                 self.env,
+                context_name="downstream",
             ) as policy,
             policy.process(upstream, self.processor_name) as processor,
         ):
@@ -458,10 +466,11 @@ class TestAggregatesToReadModel(ProcessorTestCase):
 
         # Context manager raises CancelledByUserError
         with (
-            AggregatesApplication(env=self.env) as upstream,
+            AggregatesApplication(env=self.env, context_name="upstream") as upstream,
             StudentAnalyticsReadModelPolicy.construct(
                 self.read_model_class,
                 self.env,
+                context_name="downstream",
             ) as policy,
             self.assertRaises(CancelledByUserError),
             policy.process(upstream, self.processor_name) as processor,
@@ -473,10 +482,11 @@ class TestAggregatesToReadModel(ProcessorTestCase):
 
     def test_exit_stops_event_processor(self) -> None:
         with (
-            AggregatesApplication(env=self.env) as upstream,
+            AggregatesApplication(env=self.env, context_name="upstream") as upstream,
             StudentAnalyticsReadModelPolicy.construct(
                 self.read_model_class,
                 self.env,
+                context_name="downstream",
             ) as policy,
             policy.process(upstream, self.processor_name) as processor,
         ):
@@ -489,10 +499,11 @@ class TestAggregatesToReadModel(ProcessorTestCase):
 
         with (
             self.assertRaises(TestError),
-            AggregatesApplication(env=self.env) as upstream,
+            AggregatesApplication(env=self.env, context_name="upstream") as upstream,
             StudentAnalyticsReadModelPolicy.construct(
                 self.read_model_class,
                 self.env,
+                context_name="downstream",
             ) as policy,
             policy.process(upstream, self.processor_name),
         ):

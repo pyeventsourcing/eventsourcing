@@ -75,6 +75,7 @@ class TestEventMetadata(TestCase):
                 stream_position=stored_event.stream_position,
                 topic=stored_event.topic,
                 state=stored_event.state,
+                event_id=uuid4(),
             )
             legacy_stored_events.append(legacy_stored_event)
         app.recorder.insert_events(legacy_stored_events)

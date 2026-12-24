@@ -28,6 +28,7 @@ class TestNotificationLog(TestCase):
                 stream_position=i,
                 topic="topic",
                 state=b"state",
+                event_id=uuid4(),
             )
             recorder.insert_events([stored_event])
 
@@ -67,6 +68,7 @@ class TestNotificationLog(TestCase):
                 stream_position=i,
                 topic="topic",
                 state=b"state",
+                event_id=uuid4(),
             )
             recorder.insert_events([stored_event])
 
@@ -170,6 +172,7 @@ class TestNotificationLog(TestCase):
                 stream_position=i,
                 topic="topic",
                 state=b"state",
+                event_id=uuid4(),
             )
             recorder.insert_events([stored_event])
 
@@ -203,6 +206,7 @@ class TestNotificationLog(TestCase):
                 stream_position=i,
                 topic="topic",
                 state=b"state",
+                event_id=uuid4(),
             )
             recorder.insert_events([stored_event])
 
