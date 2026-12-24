@@ -19,27 +19,24 @@ Each vertical slice focuses on a single use case and expresses up to four things
 1. **Parameters** in `__init__()`
 2. **Consistency boundary** in `consistency_boundary()`, returning one or more `Selector` objects specifying which event types and tags matter to this use case
 3. **Projection** using `@event` methods to build only the minimal state needed for this use case
-4. **Decision logic** in `execute()` (for `CommandSlice` only) that checks invariants and calls `self.trigger_event(...)`
+4. **Decision logic** in `execute()` (for [`CommandSlice`](eventsourcing.pydantic.CommandSlice) only) that checks invariants and calls `self.trigger_event(...)`
 
-`QuerySlice` omits `execute()` because queries only read and project state.
+[`QuerySlice`](eventsourcing.pydantic.QuerySlice) omits `execute()` because queries only read and project state.
 
 ## 2. Define the slices
 
 Create a file named `slices.py`:
 
 ```python
-from uuid import uuid4
-
 from eventsourcing import Selector, event
 from eventsourcing.pydantic import CommandSlice, QuerySlice
 
-from application import DogSummary
 from events import DogRegistered, TrickAdded
 
 
 class RegisterDog(CommandSlice):
-    def __init__(self, name: str) -> None:
-        self.dog_id = f"dog-{uuid4()}"
+    def __init__(self, dog_id: str, name: str) -> None:
+        self.dog_id = dog_id
         self.name = name
         self.was_registered = False
 
@@ -101,10 +98,6 @@ class DogView(QuerySlice):
     @event(TrickAdded)
     def _(self, trick: str) -> None:
         self.tricks.append(trick)
-
-    @property
-    def summary(self) -> DogSummary:
-        return {"name": self.name, "tricks": tuple(self.tricks)}
 ```
 
 Look closely at `AddTrick.consistency_boundary()` compared to `Dog`:
@@ -114,23 +107,31 @@ Look closely at `AddTrick.consistency_boundary()` compared to `Dog`:
 
 ## 3. Build the slice-based application
 
-`DcbApplication` provides a `do()` method tailored for vertical slices:
+[`DcbApplication`](eventsourcing.pydantic.DcbApplication) provides a [`do()`](eventsourcing.application.GenericDcbApplication.do) method tailored for vertical slices:
 
-* Passing a `CommandSlice` advances it with matching events from the store, calls `execute()`, saves any new events with the slice's consistency boundary as the append condition, and returns the new sequence position (`int`).
-* Passing a `QuerySlice` advances it with matching events and returns the slice instance itself.
+* Passing a [`CommandSlice`](eventsourcing.pydantic.CommandSlice) advances it with matching events from the store, calls `execute()`, saves any new events with the slice's consistency boundary as the append condition, and returns the new sequence position (`int`).
+* Passing a [`QuerySlice`](eventsourcing.pydantic.QuerySlice) advances it with matching events and returns the slice instance itself.
 
-Add `DogSchoolWithSlices` to `application.py` (or a new file—here we add it alongside `DogSchool` in `application.py`):
+Create a file named `application_with_slices.py`.
 
 ```python
+from typing import TypedDict
+from uuid import uuid4
+
 from eventsourcing import NotFoundError
 from eventsourcing.pydantic import DcbApplication
 
 from slices import AddTrick, DogView, RegisterDog
 
 
+class DogSummary(TypedDict):
+    name: str
+    tricks: tuple[str, ...]
+
+
 class DogSchoolWithSlices(DcbApplication):
     def register_dog(self, name: str) -> tuple[int, str]:
-        cmd = RegisterDog(name=name)
+        cmd = RegisterDog(dog_id=f"dog-{uuid4()!s}", name=name)
         return self.do(cmd), cmd.dog_id
 
     def add_trick(self, dog_id: str, trick: str) -> int:
@@ -140,7 +141,7 @@ class DogSchoolWithSlices(DcbApplication):
         view = self.do(DogView(dog_id))
         if not view.was_registered:
             raise NotFoundError(dog_id)
-        return view.summary
+        return {"name": view.name, "tricks": tuple(view.tricks)}
 ```
 
 ## 4. Prove event-level compatibility
@@ -152,7 +153,8 @@ Create `test_dog_school.py`:
 ```python
 from eventsourcing import NotFoundError, set_metadata
 
-from application import DogSchool, DogSchoolWithSlices
+from application import DogSchool
+from application_with_slices import DogSchoolWithSlices
 from events import DogRegistered, TrickAdded
 
 

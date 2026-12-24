@@ -1276,7 +1276,7 @@ class GenericDcbApplication[TDecision](
         """
         Collects pending `~eventsourcing.domain.Tagged` events from ``perspective``
         and appends them to the event store conditional on
-        `~eventsourcing.domain.GenericPerspective.consistency_boundary` and
+        :meth:`~eventsourcing.domain.GenericPerspective.consistency_boundary` and
         `~eventsourcing.domain.GenericPerspective.last_known_position` (along with
         optional ``tracking`` info), returning the new sequence position.
         """
@@ -1392,7 +1392,7 @@ class DcbRepository[TDecision](WorksWithDecisions[TDecision]):
         """
         Collects pending `~eventsourcing.domain.Tagged` events from ``perspective``
         and appends them to the event store conditional on
-        `~eventsourcing.domain.GenericPerspective.consistency_boundary` and
+        :meth:`~eventsourcing.domain.GenericPerspective.consistency_boundary` and
         `~eventsourcing.domain.GenericPerspective.last_known_position` (along with
         optional ``tracking`` info), returning the new sequence position.
         """

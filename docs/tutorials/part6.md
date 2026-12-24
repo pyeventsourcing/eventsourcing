@@ -1,12 +1,12 @@
 # Part 6: Switching Persistence Backends
 
-In Parts 1 through 5, your Dog School application ran entirely in memory using the default `eventsourcing.popo` persistence module. Because your domain model, slices, and application classes are completely independent of persistence infrastructure, you can switch to **PostgreSQL** or **UmaDB** by passing an environment dictionary—without changing a single line of domain or application code.
+In Parts 1 through 5, your Dog School application ran entirely in memory using the default [`eventsourcing.popo`](/reference/popo) persistence module. Because your domain model, slices, and application classes are completely independent of persistence infrastructure, you can switch to **PostgreSQL** or **UmaDB** by passing an environment dictionary—without changing a single line of domain or application code.
 
 By the end of Part 6, you will have:
 
 * Added the `postgres` and `umadb` optional extras to your project
 * Run your Dog School application against PostgreSQL and UmaDB
-* Verified optimistic concurrency control with `IntegrityError`
+* Verified optimistic concurrency control with [`IntegrityError`](eventsourcing.errors.IntegrityError)
 
 ## 1. Install the persistence extras
 
@@ -25,7 +25,8 @@ Create a file named `run_backends.py`:
 ```python
 from eventsourcing import NotFoundError, set_metadata
 
-from application import DogSchool, DogSchoolWithSlices
+from application import DogSchool
+from application_with_slices import DogSchoolWithSlices
 from events import DogRegistered, TrickAdded
 
 
@@ -73,7 +74,7 @@ def test_dog_school(
 
 ## 3. Run with PostgreSQL
 
-Make sure PostgreSQL is running locally with a database and user named `eventsourcing` (password `eventsourcing`), then configure `PERSISTENCE_MODULE` to `"eventsourcing.postgres"`.
+Make sure PostgreSQL is running locally with a database and user named `eventsourcing` (password `eventsourcing`), then configure `PERSISTENCE_MODULE` to [`eventsourcing.postgres`](/reference/postgres).
 
 Add the following to `run_backends.py`:
 
@@ -104,7 +105,8 @@ The first time `DogSchool` connects to PostgreSQL, the infrastructure factory au
 
 ## 4. Run with UmaDB
 
-[UmaDB](https://umadb.io) is a purpose-built event store for Dynamic Consistency Boundaries. Start the UmaDB server in a separate terminal:
+The [`eventsourcing_umadb`](/reference/umadb) persistence module adapts [UmaDB](https://umadb.io), a purpose-built
+event store for Dynamic Consistency Boundaries written in Rust. You can start the UmaDB server in a separate terminal:
 
 ```bash
 uv run umadb
@@ -130,21 +132,20 @@ Re-run `uv run python run_backends.py` to see both `DogSchool` and `DogSchoolWit
 
 ## 5. Optimistic concurrency control
 
-Every `DcbApplication` enforces optimistic concurrency using the consistency boundary of the enduring object or slice being saved. If another writer appends a matching event after your slice was read, `save()` raises `IntegrityError` rather than overwriting or corrupting state.
+Every [`DcbApplication`](eventsourcing.application.GenericDcbApplication) enforces optimistic concurrency using the consistency boundary of the enduring object or slice being saved. If another writer appends a matching event after your slice was read, [`save()`](eventsourcing.application.GenericDcbApplication.save) raises [`IntegrityError`](eventsourcing.errors.IntegrityError) rather than overwriting or corrupting state.
 
 Create `check_concurrency.py` to see this in action:
 
 ```python
 from eventsourcing import IntegrityError
 
-from application import DogSchoolWithSlices
+from application_with_slices import DogSchoolWithSlices
 from slices import RegisterDog
 
 with DogSchoolWithSlices() as app:
     # Two concurrent commands attempt to register the same dog ID.
-    cmd1 = RegisterDog(name="Fido")
-    cmd2 = RegisterDog(name="Rex")
-    cmd2.dog_id = cmd1.dog_id
+    cmd1 = RegisterDog(dog_id="dog-1", name="Fido")
+    cmd2 = RegisterDog(dog_id="dog-1", name="Rex")
 
     # Both advance to the same store position before either saves.
     app.repository.advance(cmd1).execute()
@@ -166,7 +167,7 @@ Run it:
 uv run python check_concurrency.py
 ```
 
-In production, you can wrap command handlers with `@retry(IntegrityError, max_attempts=5)` from `eventsourcing.utils` to automatically re-read and retry conflicting commands.
+In production, you can wrap command handlers with [`@retry(IntegrityError, max_attempts=5)`](eventsourcing.utils.retry) from [`eventsourcing.utils`](/reference/utilities) to automatically re-read and retry conflicting commands.
 
 ## Next steps
 
@@ -175,11 +176,11 @@ Congratulations—you have built, refactored, unit-tested, projected, and persis
 From here, explore the rest of the documentation:
 
 * **How-Tos:**
-  * Switching between `eventsourcing.pydantic`, `eventsourcing.msgspec`, and `eventsourcing.dataclasses`
-  * Enabling application-level encryption (`AESCipher`) and compression (`ZlibCompressor`)
+  * Switching between [`eventsourcing.pydantic`](/reference/pydantic), [`eventsourcing.msgspec`](/reference/msgspec), and [`eventsourcing.dataclasses`](/reference/dataclasses)
+  * Enabling [application-level encryption](/howto/encryption_and_compression) (`AESCipher`) and compression (`ZlibCompressor`)
   * Building traditional event-sourced aggregates with `Aggregate` and `AggregatesApplication`
-  * Migrating an existing application from v9 to v10
+  * Migrating an [existing application from v9 to v10](/howto/migrating_from_v9)
 * **Explanations:**
   * Decisions and Envelopes
   * Dynamic Consistency Boundaries vs. Event Streams
-  * Choosing between Enduring Objects and Vertical Slices
+  * [Choosing between Enduring Objects and Vertical Slices](/explanation/modeling_styles)

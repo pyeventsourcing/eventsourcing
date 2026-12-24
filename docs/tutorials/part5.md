@@ -2,7 +2,7 @@
 
 So far, every query in our Dog School application has looked up a single dog by its ID. What if you want a cross-cutting view—such as a leaderboard of the most popular tricks across all dogs—without scanning every dog's history on each request?
 
-In event sourcing, you solve this with a **read model** updated asynchronously by an **event processing policy**. Version 10 provides `DownstreamDcbPolicy` (for projecting into a downstream DCB application) and `ReadModelPolicy` (for projecting into a custom SQL or key-value store). Both track their progress automatically using `TrackingInfo` so every upstream event is processed with exactly-once semantics across crashes and restarts.
+In event sourcing, you solve this with a **read model** updated asynchronously by an **event processing policy**. Version 10 provides [`DownstreamDcbPolicy`](eventsourcing.pydantic.DownstreamDcbPolicy) (for projecting into a downstream DCB application) and [`ReadModelPolicy`](eventsourcing.projection.ReadModelPolicy) (for projecting into a custom SQL or key-value store). Both track their progress automatically using `TrackingInfo` so every upstream event is processed with exactly-once semantics across crashes and restarts.
 
 By the end of Part 5, you will have:
 
@@ -20,8 +20,8 @@ from collections import Counter
 from eventsourcing import Selector, Tagged, event
 from eventsourcing.pydantic import (
     CommandSlice,
-    DownstreamDcbPolicy,
     Decision,
+    DownstreamDcbPolicy,
     QuerySlice,
 )
 
@@ -66,7 +66,7 @@ class TrickLeaderboard(QuerySlice):
 
 ## 2. Define the event processing policy
 
-Next, add `TrickLeaderboardPolicy` to `read_model.py`. Subclass `DownstreamDcbPolicy[Tagged[Decision]]` and implement `policy(self, envelope)`:
+Next, add `TrickLeaderboardPolicy` to `read_model.py`. Subclass [`DownstreamDcbPolicy`](eventsourcing.pydantic.DownstreamDcbPolicy) and implement [`policy(self, envelope)`](eventsourcing.projection.GenericDownstreamDcbPolicy.policy):
 
 ```python
 class TrickLeaderboardPolicy(DownstreamDcbPolicy[Tagged[Decision]]):
@@ -80,16 +80,16 @@ class TrickLeaderboardPolicy(DownstreamDcbPolicy[Tagged[Decision]]):
                 return None
 ```
 
-Whenever `policy()` returns a perspective (such as `cmd`), `DownstreamDcbPolicy` atomically saves both the newly triggered events and the upstream `TrackingInfo` in its downstream application. Returning `None` skips the event while still recording the tracking position.
+Whenever `policy()` returns a perspective (such as `cmd`), [`DownstreamDcbPolicy`](eventsourcing.projection.GenericDownstreamDcbPolicy) atomically saves both the newly triggered events and the upstream [`TrackingInfo`](eventsourcing.persistence.common.TrackingInfo) in its downstream application. Returning `None` skips the event while still recording the tracking position.
 
 ## 3. Run the event processor
 
-Calling `policy.process(app)` starts a background `EventProcessor` that subscribes to `app` and feeds each new envelope into `policy`. Using both the policy and the processor as context managers ensures subscriptions and connections are closed cleanly.
+Calling [`policy.process(app)`](eventsourcing.projection.GenericDownstreamDcbPolicy.process) starts a background [`EventProcessor`](eventsourcing.projection.EventProcessor) that subscribes to `app` and feeds each new envelope into `policy()`. Using both the policy and the processor as context managers ensures subscriptions and connections are closed cleanly.
 
 Create a script named `run_projection.py`:
 
 ```python
-from application import DogSchoolWithSlices
+from application_with_slices import DogSchoolWithSlices
 from read_model import TrickLeaderboard, TrickLeaderboardPolicy
 
 with (
@@ -127,8 +127,7 @@ Trick leaderboard: [('roll over', 2), ('sit', 1)]
 ```
 
 ```{note}
-If you want to project directly into a custom SQL table, Redis, or another external store instead of a downstream `DcbApplication`, subclass `eventsourcing.ReadModelPolicy` to define an event-processing policy and extend a tracking recorder to define a read model that it can work with. The
-`policy.process(app)` and `processor.wait_for(...)` workflow is identical.
+If you want to project directly into a custom SQL table, Redis, or another external store instead of a downstream `DcbApplication`, subclass [`eventsourcing.ReadModelPolicy`](eventsourcing.projection.ReadModelPolicy) to define an event-processing policy and extend a tracking recorder to define a read model that it can work with. The [`policy.process(app)`](eventsourcing.projection.ReadModelPolicy.process) and [`processor.wait_for(...)`](eventsourcing.projection.EventProcessor.wait_for) workflow is identical.
 ```
 
 ## Next steps

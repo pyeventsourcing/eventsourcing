@@ -39,7 +39,7 @@ Our dog school needs to record two kinds of business facts:
 1. A dog was registered with a name.
 2. A dog learned a new trick.
 
-Create a file named `events.py` and define two subclasses of `eventsourcing.pydantic.Decision`:
+Create a file named `events.py` and define two subclasses of [`eventsourcing.pydantic.Decision`](eventsourcing.pydantic.Decision):
 
 ```python
 from eventsourcing.pydantic import Decision
@@ -59,7 +59,7 @@ Notice that `DogRegistered` and `TrickAdded` contain no infrastructure fields—
 
 ## 4. Inspect immutability and validation
 
-Because `eventsourcing.pydantic.Decision` is built on a frozen Pydantic `BaseModel`, your decisions are immutable, type-validated on construction, and ready for fast serialisation.
+Because [`eventsourcing.pydantic.Decision`](eventsourcing.pydantic.Decision) is built on a frozen Pydantic [`BaseModel`](pydantic.BaseModel), your decisions are immutable, type-validated on construction, and ready for fast serialisation.
 
 Create a quick check script `check_decisions.py` to try them out:
 

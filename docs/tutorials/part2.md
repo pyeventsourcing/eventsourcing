@@ -11,7 +11,7 @@ By the end of Part 2, you will have:
 
 ## 1. Define an enduring object
 
-The `eventsourcing.pydantic.EnduringObject` class gives you an aggregate-like developer experience on top of Dynamic Consistency Boundaries (DCB).
+The [`eventsourcing.pydantic.EnduringObject`](eventsourcing.pydantic.EnduringObject) class gives you an aggregate-like developer experience on top of Dynamic Consistency Boundaries (DCB).
 
 Each enduring object has an `id` (automatically generated as a UUID string when created) and uses the `@event` decorator to connect command methods to the decisions they trigger. When you call a decorated method, it both triggers the decision and applies the state change. When the object is reconstructed later from stored events, the same method body is replayed to rebuild its state.
 
@@ -35,11 +35,11 @@ class Dog(EnduringObject):
         self.tricks.append(trick)
 ```
 
-Notice that `Dog` does not need to pass `dog_id` manually to `DogRegistered` or `TrickAdded`. `EnduringObject` automatically associates the generated `id` with the decision and tags the resulting envelope with `[dog.id]`.
+Notice that `Dog` does not need to pass `dog_id` manually to `DogRegistered` or `TrickAdded`. [`EnduringObject`](eventsourcing.pydantic.EnduringObject) automatically associates the generated `id` with the decision and tags the resulting envelope with `[dog.id]`.
 
 ## 2. Build the application
 
-An application class encapsulates your domain model and wires up persistence infrastructure—an event store, a mapper, a transcoder, and a repository. By default, `DcbApplication` uses an in-memory store (`eventsourcing.popo`), so you can run and test it immediately with no database setup.
+An application class encapsulates your domain model and wires up persistence infrastructure—an event store, a mapper, a transcoder, and a repository. By default, [`DcbApplication`](eventsourcing.pydantic.DcbApplication) uses an in-memory store ([`eventsourcing.popo`](/reference/popo)), so you can run and test it immediately with no database setup.
 
 Create a file named `application.py`:
 
@@ -144,4 +144,4 @@ Registered Fido (a1b2c3d4-...) with tricks: ('roll over', 'play dead')
 
 ## Next steps
 
-You now have a working event-sourced application using an enduring object. In **Part 3: Refactoring to Vertical Slices**, you will split `Dog` into focused `CommandSlice` and `QuerySlice` classes—and see how both styles produce the exact same events.
+You now have a working event-sourced application using an enduring object. In **Part 3: Refactoring to Vertical Slices**, you will split `Dog` into focused [`CommandSlice`](eventsourcing.pydantic.CommandSlice) and [`QuerySlice`](eventsourcing.pydantic.QuerySlice) classes—and see how both styles produce the exact same events.

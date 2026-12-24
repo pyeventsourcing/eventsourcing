@@ -167,6 +167,27 @@ class WhenSlice[TSlice: GenericCommandSlice[Any] | GenericQuerySlice[Any]]:
             slice_=self.slice,
         )
 
+    # TODO: Cover this convenience method with a test.
+    def then(self, *expected: Any) -> TSlice:
+        """
+        Runs the slice, asserts that triggered events match
+        ``expected`` (decisions and tags), and returns the slice.
+        """
+        return self.given().then(*expected)
+
+    # TODO: Cover this convenience method with a test.
+    def then_raises(
+        self,
+        exc_type: type[Exception],
+        *,
+        match: str | None = None,
+    ) -> None:
+        """
+        Runs the slice and asserts that ``exc_type`` is
+        raised (optionally matching regex ``match``).
+        """
+        return self.given().then_raises(exc_type, match=match)
+
 
 def given(
     *events: Any,
